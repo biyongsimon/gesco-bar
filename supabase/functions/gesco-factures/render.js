@@ -130,12 +130,13 @@ export async function renderInvoice(PDFLib, inv, assets = {}) {
   const sy = y + payL.length * 13 + 15, sx = W - M - 180;
   txt(`Pour ${S.enseigne || "BISMO AGENCY"}`, sx + 90, sy, { f: B, z: 9, a: "c" });
   const sig = await img(assets.signature), stamp = await img(assets.cachet);
-  if (stamp) { const h = 70, w = stamp.width * h / stamp.height; page.drawImage(stamp, { x: sx + 90 - w / 2 - 25, y: sy - 82, width: w, height: h, opacity: 0.85 }); }
-  if (sig) { const h = 48, w = Math.min(160, sig.width * h / sig.height); page.drawImage(sig, { x: sx + 90 - w / 2, y: sy - 62, width: w, height: w * sig.height / sig.width }); }
-  txt(S.nom || "", sx + 90, sy - 78, { z: 9, a: "c" });
+  // cachet (4 cm environ) à gauche, signature qui le chevauche à droite, nom en dessous
+  if (stamp) { const h = 100, w = stamp.width * h / stamp.height; page.drawImage(stamp, { x: sx + 90 - w / 2 - 34, y: sy - 112, width: w, height: h, opacity: 0.9 }); }
+  if (sig) { const h = 50, w = Math.min(150, sig.width * h / sig.height); page.drawImage(sig, { x: sx + 90 - w / 2 + 30, y: sy - 78, width: w, height: w * sig.height / sig.width }); }
+  txt(S.nom || "", sx + 90, sy - 126, { z: 9, a: "c" });
 
   // Note de bas de document
-  y = Math.min(y, sy - 92) - 14;
+  y = Math.min(y, sy - 140) - 14;
   wrap(`Ce document certifie le paiement de l'abonnement GesCo Bar pour la période indiquée. Il est conservé dans votre espace GesCo, rubrique Abonnement, Historique. Conditions : ${S.site || "gescobar-cm.pages.dev"}/conditions · Remboursement : ${S.site || "gescobar-cm.pages.dev"}/remboursement`, R, 8, TW)
     .forEach(t => { txt(t, M, y, { z: 8, c: MUTED }); y -= 11; });
 

@@ -596,7 +596,7 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
     var C = window.GESCO_CONFIG; if (!C || C.mode !== "live" || !window.fetch) return;
     var tok = C.key; try { var a = JSON.parse(localStorage.getItem("gesco-auth") || "null"); if (a && a.access_token && a.expires_at * 1000 > Date.now()) tok = a.access_token; } catch (x) {}
     var body = JSON.stringify({ p_message: "DÉMARRAGE : GesCo ne s'est pas affiché" + (errs[0] ? " — " + errs[0].split("\n")[0] : " (délai dépassé)"), p_stack: errs.join("\n---\n") || null,
-      p_source: "app", p_url: location.pathname, p_tab: "démarrage", p_version: "7544f16f", p_ua: navigator.userAgent.slice(0, 200) });
+      p_source: "app", p_url: location.pathname, p_tab: "démarrage", p_version: "1e83e4e6", p_ua: navigator.userAgent.slice(0, 200) });
     var go = function (t) { return fetch(C.url + "/rest/v1/rpc/gb_log_error", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", apikey: C.key, Authorization: "Bearer " + t }, body: body }); };
     go(tok).then(function (r) { if (!r.ok && tok !== C.key) go(C.key); }).catch(function () {
       try { var q = JSON.parse(localStorage.getItem("gesco-errq") || "[]"); q.push(JSON.parse(body)); localStorage.setItem("gesco-errq", JSON.stringify(q.slice(-20))); } catch (x) {} });
@@ -632,7 +632,7 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
 "use strict";
 /* ═══════════════ Outils ═══════════════ */
 const CFG = window.GESCO_CONFIG;
-const APP_BUILD = "7544f16f";
+const APP_BUILD = "1e83e4e6";
 /* Remontée des erreurs inattendues vers la console éditeur (jamais les messages métier, réseau ou de session) */
 const ERR_SEEN = {};
 function reportErr(e, kind) {
@@ -1756,12 +1756,13 @@ async function renderInvoice(PDFLib, inv, assets = {}) {
   const sy = y + payL.length * 13 + 15, sx = W - M - 180;
   txt(`Pour ${S.enseigne || "BISMO AGENCY"}`, sx + 90, sy, { f: B, z: 9, a: "c" });
   const sig = await img(assets.signature), stamp = await img(assets.cachet);
-  if (stamp) { const h = 70, w = stamp.width * h / stamp.height; page.drawImage(stamp, { x: sx + 90 - w / 2 - 25, y: sy - 82, width: w, height: h, opacity: 0.85 }); }
-  if (sig) { const h = 48, w = Math.min(160, sig.width * h / sig.height); page.drawImage(sig, { x: sx + 90 - w / 2, y: sy - 62, width: w, height: w * sig.height / sig.width }); }
-  txt(S.nom || "", sx + 90, sy - 78, { z: 9, a: "c" });
+  // cachet (4 cm environ) à gauche, signature qui le chevauche à droite, nom en dessous
+  if (stamp) { const h = 100, w = stamp.width * h / stamp.height; page.drawImage(stamp, { x: sx + 90 - w / 2 - 34, y: sy - 112, width: w, height: h, opacity: 0.9 }); }
+  if (sig) { const h = 50, w = Math.min(150, sig.width * h / sig.height); page.drawImage(sig, { x: sx + 90 - w / 2 + 30, y: sy - 78, width: w, height: w * sig.height / sig.width }); }
+  txt(S.nom || "", sx + 90, sy - 126, { z: 9, a: "c" });
 
   // Note de bas de document
-  y = Math.min(y, sy - 92) - 14;
+  y = Math.min(y, sy - 140) - 14;
   wrap(`Ce document certifie le paiement de l'abonnement GesCo Bar pour la période indiquée. Il est conservé dans votre espace GesCo, rubrique Abonnement, Historique. Conditions : ${S.site || "gescobar-cm.pages.dev"}/conditions · Remboursement : ${S.site || "gescobar-cm.pages.dev"}/remboursement`, R, 8, TW)
     .forEach(t => { txt(t, M, y, { z: 8, c: MUTED }); y -= 11; });
 
