@@ -272,4 +272,5 @@ Chaque bar construit sa propre carte (onglet Stock) : bières, vins rouges, blan
 - Fonction `gesco-factures` (appelée par `pg_net`, en-tête `x-hook`) : PDF avec pdf-lib (`render.js`, même fichier inséré dans la démo par `build.py`), stockage privé `factures/<bar>/<numéro>.pdf`, envoi par Resend (secrets `RESEND_API_KEY`, `INVOICE_FROM`), reprise toutes les 10 minutes (`gesco-factures-reprise`). Signature et cachet de l'éditeur dans `factures/_bismo/` (privé, jamais dans le dépôt public).
 - Destinataires : mail du PDG + « E-mail de facturation » facultatif (Réglages). Le directeur qui paie est indiqué sur le document. Lecture : PDG et directeur (Abonnement → Historique, « Reçu PDF »), console (PDF, renvoi). Conservation dix ans, même si le bar est supprimé (036d).
 - Migrations 036, 036b, 036c, 036d.
+- v4.29.1 : notification « reçu disponible » au PDG et à la personne qui a payé (037) ; envoi par Gmail en attendant un domaine (secret `GMAIL_APP_PASSWORD`, et `GMAIL_USER` si autre que l'adresse par défaut ; SMTP chiffré port 465, vérifié joignable depuis Supabase) ; Resend reste prioritaire dès que `RESEND_API_KEY` existe.
 
