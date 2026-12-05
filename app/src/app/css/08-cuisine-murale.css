@@ -1,0 +1,25 @@
+/* Écran mural de la cuisine */
+.kds{min-height:calc(100vh - 28px)}
+body.kds-on .top,body.kds-on .bnav,body.kds-on .ptitle,body.kds-on .bismo.mini{display:none!important}
+body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px))!important}
+.kds-h{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.kds-brand{display:flex;align-items:center;gap:8px;font:800 22px var(--display)}.kds-brand .ico{width:26px;height:26px}
+.kds-stat{flex:1 1 260px;font-size:17px;color:var(--muted)}
+.kds-clock{font:800 34px var(--display);letter-spacing:.02em}
+.kds-alert{background:var(--warn-soft);color:var(--warn);padding:10px 14px;border-radius:12px;font-size:17px;margin-bottom:12px}
+.kds-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+.kds-col{background:var(--sunk);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:12px;min-height:70vh;min-width:0}
+.kds-col.pret{background:color-mix(in srgb,var(--ok) 14%,var(--sunk))}
+.kds-col h2{display:flex;justify-content:space-between;align-items:center;margin:4px 6px;font:800 19px var(--display);letter-spacing:.06em}
+.kds-col h2 span{font-size:26px}
+.kds .kdish{font-size:26px;line-height:1.2}.kds .kdish b{font-size:30px}.kds .kbon{font-size:24px}.kds .kwho{font-size:20px}.kds .ktab{font-size:19px}.kds .ktime{font-size:16px}
+.kds .kband{padding:10px 14px}.kds .pthumb{width:58px;height:76px}
+.kds .kcard .btn{min-height:54px;font-size:18px}
+.kds-empty{text-align:center;color:var(--muted);font-size:42px;padding:30px 0}
+@media (max-width:899px){.kds-cols{grid-template-columns:1fr}.kds-col{min-height:0}}
+.kview{padding:0 12px 12px;font-size:13px;color:var(--muted)}
+.kreuse{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 12px 10px;padding:8px 10px;border-radius:12px;background:var(--amber-soft);color:var(--warn);font-size:14px}
+.kreuse span{flex:1 1 180px}
+.kcard.haskept{border-color:var(--warn);box-shadow:0 0 0 2px color-mix(in srgb,var(--warn) 30%,transparent)}
+.kwall{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.ktabs b{margin-left:4px}

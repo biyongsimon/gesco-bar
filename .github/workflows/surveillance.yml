@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - name: Installation de Chrome
-        run: npm i --no-save --no-package-lock playwright@1.63.0 && npx playwright install --with-deps chromium
+        run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
       - name: Contrôle du site en ligne
         env:
           ATTENDRE_VERSION: ${{ github.event_name == 'push' && '1' || '0' }}

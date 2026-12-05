@@ -1,5 +1,5 @@
 # Tests automatiques à chaque envoi sur GitHub.
-# - Interface : la version démo est reconstruite, puis chaque rôle et les parcours clés sont vérifiés dans Chrome.
+# - Interface : la version démo est reconstruite, le code est contrôlé (ESLint), puis chaque rôle et les parcours clés sont vérifiés dans Chrome.
 # - Serveur : les règles de la base sont testées sur la vraie base dans une transaction annulée (rien n'est gardé).
 #   Ce second test ne tourne que si le secret SUPABASE_DB_URL existe (le même que pour la sauvegarde).
 name: Tests
@@ -21,8 +21,12 @@ jobs:
         run: |
           python3 app/build.py
           git diff --stat --exit-code -- dist || { echo "::error::dist/ n'est pas à jour : lancez python3 app/build.py puis envoyez dist/"; exit 1; }
+      - name: Outils de développement (versions figées par package-lock.json)
+        run: npm ci --no-audit --no-fund
+      - name: Contrôle du code (ESLint : variables inconnues, doublons, code mort…)
+        run: npm run lint
       - name: Installation de Chrome pour les tests
-        run: npm i --no-save --no-package-lock playwright@1.63.0 && npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium
       - name: Tests de l'interface
         run: node tests/ui.cjs
       - if: failure()

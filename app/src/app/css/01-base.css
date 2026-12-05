@@ -1,0 +1,57 @@
+/* Mise en page : une colonne tactile pour la serveuse, un tableau de bord à onglets pour la caisse.
+   Couleurs : vert bouteille (marque), ambre bière (action), neutres légèrement verdis. */
+:root{
+  --bg:#f3f6f3; --surface:#ffffff; --sunk:#e9efea; --ink:#13201a; --muted:#5b6a62; --line:#dbe3dd;
+  --brand:#0f5c3c; --brand-ink:#ffffff; --amber:#c98a12; --amber-soft:#fbf0d9;
+  --ok:#17804a; --ok-soft:#e1f3e8; --warn:#a8650b; --warn-soft:#fbecd3; --bad:#b4302a; --bad-soft:#f8e1df;
+  --shadow:0 1px 2px rgba(15,40,28,.06),0 4px 14px rgba(15,40,28,.06);
+  --display:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;
+  --body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --r:12px; --logo-shadow:drop-shadow(0 1px 1.5px rgba(4,40,48,.35));
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0c1411; --surface:#141f1a; --sunk:#0f1915; --ink:#e7efe9; --muted:#93a59b; --line:#25332c;
+  --brand:#38b87a; --brand-ink:#06150e; --amber:#f0b43c; --amber-soft:#3a2c10;
+  --ok:#4fd08b; --ok-soft:#123222; --warn:#f2b155; --warn-soft:#3a2a10; --bad:#ff7b72; --bad-soft:#3d1715;
+  --shadow:0 1px 2px rgba(0,0,0,.4); --logo-shadow:none; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c1411; --surface:#141f1a; --sunk:#0f1915; --ink:#e7efe9; --muted:#93a59b; --line:#25332c;
+  --brand:#38b87a; --brand-ink:#06150e; --amber:#f0b43c; --amber-soft:#3a2c10;
+  --ok:#4fd08b; --ok-soft:#123222; --warn:#f2b155; --warn-soft:#3a2a10; --bad:#ff7b72; --bad-soft:#3d1715;
+  --shadow:0 1px 2px rgba(0,0,0,.4); --logo-shadow:none; color-scheme:dark}
+:root[data-theme="light"]{color-scheme:light}
+*{box-sizing:border-box}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:15px/1.45 var(--body);-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+#app{max-width:1080px;margin:0 auto;padding-block:12px 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.num{font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance}
+h2{font-size:20px;letter-spacing:-.01em}
+h3{font-size:12px;font-family:var(--body);text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700}
+.mu{color:var(--muted);font-size:13px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row>.grow{flex:1 1 160px;min-width:0}
+.between{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;box-shadow:var(--shadow);min-width:0}
+.sub{background:var(--sunk);border-radius:10px;padding:10px 12px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+input[type=text],input[type=number],input[type=email],input[type=password],input[type=tel],input:not([type]),select,textarea{
+  width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 45%,transparent);outline-offset:1px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:600}
+.btn{min-height:46px;padding:10px 16px;border-radius:10px;border:1px solid transparent;background:var(--brand);color:var(--brand-ink);font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;white-space:nowrap}
+.btn.amber{background:var(--amber);color:#1d1404}
+.btn.ghost{background:transparent;border-color:var(--line);color:var(--ink)}
+.btn.soft{background:var(--sunk);color:var(--ink)}
+.btn.bad{background:transparent;border-color:color-mix(in srgb,var(--bad) 45%,transparent);color:var(--bad)}
+.btn.sm{min-height:36px;padding:6px 12px;font-size:14px}
+.btn.wide{width:100%}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--sunk);color:var(--muted);white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}.pill.amber{background:var(--amber-soft);color:var(--warn)}
+.pill.brand{background:color-mix(in srgb,var(--brand) 14%,transparent);color:var(--brand)}
+.ok-t{color:var(--ok)}.bad-t{color:var(--bad)}.warn-t{color:var(--warn)}
+

@@ -1,0 +1,34 @@
+/* Poste caisse : tablette en paysage, ordinateur, grand écran */
+@media (min-width:900px){
+  #app{max-width:1760px;padding-left:calc(232px + 28px);padding-right:28px;padding-block:12px 28px}
+  .bnav,.hb .bnav{top:0;bottom:0;left:0;right:auto;width:232px;flex-direction:column;justify-content:flex-start;align-items:stretch;border-top:0;border-right:1px solid var(--line);padding:84px 12px 16px;overflow:auto}
+  .bnav .in{flex-direction:column;max-width:none;gap:4px}
+  .bnav button{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;padding:11px 14px;font-size:14.5px;border-radius:12px}
+  .bnav button.on{background:color-mix(in srgb,var(--brand) 13%,transparent)}
+  .bnav button.on::before{display:none}
+  .bnav .bd{top:50%;right:12px;transform:translateY(-50%)}
+  .bnav,.hb .bnav{padding-top:14px}
+  .sb-who{display:flex;align-items:center;gap:10px;padding:8px 8px 14px;margin-bottom:10px;border-bottom:1px solid var(--line);min-width:0}
+  .sb-who b,.sb-who .mu{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sb-who .mu{font-size:12.5px}
+  .sb-foot{margin-top:auto;padding:14px 6px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:9px;font-size:13px}
+  .sb-foot .btn{width:100%;justify-content:center}.sb-foot .row .btn{width:auto;flex:1}
+  .top .who{visibility:hidden}
+  .kbd-hint{display:block;margin:0;font-size:12px;color:var(--muted);line-height:1.9}
+  .kpis{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .kpi b,.kpi .v{font-size:22px}
+}
+@media (min-width:900px) and (max-width:1399px){
+  .desk3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .desk3>:nth-child(3){grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:16px;align-items:start}
+}
+@media (min-width:900px) and (max-width:1199px){
+  #app{padding-left:calc(196px + 18px);padding-right:18px}
+  .bnav,.hb .bnav{width:196px;padding-inline:8px}
+  .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .kbd-hint{display:none}
+}
+@media (min-width:900px) and (max-height:780px){
+  .bnav button{padding:7px 12px;font-size:14px}.bnav .in{gap:2px}
+  .sb-who{padding:4px 6px 10px;margin-bottom:6px}.sb-who .avatar{width:36px;height:36px}
+  .sb-foot{gap:6px;padding-top:10px}.sb-foot .kbd-hint{display:none}
+}

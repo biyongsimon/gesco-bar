@@ -1,24 +1,77 @@
-"""Assemble les deux versions de GesCo Bar à partir de src/app.html.
-- dist/web/ : application en ligne (PWA) branchée sur Supabase, à déployer sur Netlify/Vercel.
-- dist/demo.html : version démo autonome (données locales), publiée comme page Claude.
+"""Assemble GesCo Bar à partir des sources découpées en modules.
+
+Sorties (dossier dist/, à envoyer sur GitHub avec les sources : le CI vérifie qu'il est à jour) :
+- dist/web/index.html    application en ligne (PWA) branchée sur Supabase, publiée par Cloudflare Pages
+- dist/web/console.html  console éditeur (BISMO Agency)
+- dist/web/*             fichiers statiques de app/public (pages légales, icônes, service worker, bibliothèques)
+- dist/demo.html         version démo autonome (données locales, sans réseau), publiée comme page Claude
+- dist/build-map.json    correspondance lignes générées → fichier source (utilisée par tests/lint.mjs)
+
+Sources :
+- app/src/app/index.html      squelette de l'application ; chaque ligne <!--#include chemin--> est remplacée
+                              par le contenu du fichier (css/*.css, js/*.js), dans l'ordre écrit
+- app/src/console/index.html  squelette de la console, même principe
+- app/src/logo.b64            logo BISMO (base64), partagé
+- supabase/functions/gesco-factures/render.js  mise en page des reçus, partagée avec le serveur
+
+Lancement : python3 app/build.py   (ou npm run build)
 """
-import json, pathlib, shutil
-ROOT = pathlib.Path(__file__).parent
+import base64
 import hashlib
-SRC = (ROOT / "src/app.html").read_text(encoding="utf-8").replace("__LOGO_B64__", (ROOT / "src/logo.b64").read_text().strip())
-# Mise en page des reçus / factures : le même fichier sert au serveur (gesco-factures) et à la démo
+import json
+import pathlib
 import re
+import shutil
+
+ROOT = pathlib.Path(__file__).parent
+SRC = ROOT / "src"
+OUT = ROOT.parent / "dist"
+INCLUDE = re.compile(r"^<!--#include (\S+)-->$")
+
+# Projet Supabase. La clé « publishable » est publique par nature (faite pour le navigateur) ; aucune clé secrète ici.
+SUPABASE_URL = "https://tkiuepleshsvptranoik.supabase.co"
+SUPABASE_KEY = "sb_publishable_GF4euX-Zbx3Bve-WSkgBWA_u4JoBY6w"
+SB_JS = '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>'
+
+
+def assemble(shell: pathlib.Path):
+    """Remplace les lignes <!--#include x--> du squelette par les fichiers. Renvoie (texte, segments).
+    segments : [{file, line, from, lines}] → la ligne `from` (1 = première) du texte assemblé est la ligne `line` de `file`."""
+    out, segs, n = [], [], 1
+    lines = shell.read_text(encoding="utf-8").split("\n")
+    for i, ln in enumerate(lines[:-1] if lines[-1] == "" else lines, 1):
+        m = INCLUDE.match(ln)
+        if not m:
+            out.append(ln); segs.append({"file": str(shell.relative_to(ROOT.parent)), "line": i, "from": n, "lines": 1}); n += 1
+            continue
+        part = shell.parent / m.group(1)
+        if not part.is_file():
+            raise SystemExit(f"Fichier inclus introuvable : {part} (ligne {i} de {shell})")
+        body = part.read_text(encoding="utf-8")
+        if not body.endswith("\n"):
+            raise SystemExit(f"{part} doit se terminer par un retour à la ligne")
+        body_lines = body[:-1].split("\n")
+        out.extend(body_lines)
+        segs.append({"file": str(part.relative_to(ROOT.parent)), "line": 1, "from": n, "lines": len(body_lines)}); n += len(body_lines)
+    return "\n".join(out) + "\n", segs
+
+
+def build_hash(text: str) -> str:
+    return hashlib.sha1(text.encode()).hexdigest()[:8]
+
+
+LOGO = (SRC / "logo.b64").read_text().strip()
+
+# ── Application ──────────────────────────────────────────────────────────────
+APP_RAW, APP_SEGS = assemble(SRC / "app/index.html")
+# Mise en page des reçus / factures : le même fichier sert au serveur (gesco-factures) et à l'application
 RENDER = (ROOT.parent / "supabase/functions/gesco-factures/render.js").read_text(encoding="utf-8")
 RENDER = re.sub(r"^export (async function|function|const) ", r"\1 ", RENDER, flags=re.M)
-SRC = SRC.replace("/*FACTURE_RENDER*/", RENDER)
-SRC = SRC.replace("__BUILD__", hashlib.sha1(SRC.encode()).hexdigest()[:8])
-SUPABASE_URL = "https://tkiuepleshsvptranoik.supabase.co"
-SUPABASE_KEY = "sb_publishable_GF4euX-Zbx3Bve-WSkgBWA_u4JoBY6w"  # clé publique (publishable), faite pour le navigateur
-SB_JS = '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>'
-OUT = ROOT.parent / "dist"
+APP = APP_RAW.replace("__LOGO_B64__", LOGO).replace("/*FACTURE_RENDER*/", RENDER)
+APP = APP.replace("__BUILD__", build_hash(APP))
 
 live_cfg = '{ mode: /[?&]demo\\b/.test(location.search) ? "demo" : "live", url: %s, key: %s }' % (json.dumps(SUPABASE_URL), json.dumps(SUPABASE_KEY))
-live = SRC.replace("/*CONFIG*/", live_cfg).replace("<!--SUPABASE-->", SB_JS).replace("<!--VIEWPORT_SIDES-->", "")
+live = APP.replace("/*CONFIG*/", live_cfg).replace("<!--SUPABASE-->", SB_JS).replace("<!--VIEWPORT_SIDES-->", "")
 head, body = live.split('<div id="app">', 1)
 doc = f"""<!doctype html>
 <html lang="fr">
@@ -49,19 +102,56 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {{
 </body>
 </html>
 """
-web = OUT / "web"; web.mkdir(parents=True, exist_ok=True)
+web = OUT / "web"
+web.mkdir(parents=True, exist_ok=True)
 (web / "index.html").write_text(doc, encoding="utf-8")
 for f in (ROOT / "public").iterdir():
-    if f.is_dir(): shutil.copytree(f, web / f.name, dirs_exist_ok=True)
-    else: shutil.copy(f, web / f.name)
+    if f.is_dir():
+        shutil.copytree(f, web / f.name, dirs_exist_ok=True)
+    else:
+        shutil.copy(f, web / f.name)
 (web / "_headers").write_text("/sw.js\n  Cache-Control: no-cache\n/\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n/console\n  Cache-Control: no-cache\n  X-Robots-Tag: noindex\n/console.html\n  Cache-Control: no-cache\n  X-Robots-Tag: noindex\n", encoding="utf-8")
-# Console éditeur (BISMO Agency)
-console = (ROOT / "src/admin.html").read_text(encoding="utf-8").replace("__BUILD__", hashlib.sha1((ROOT / "src/admin.html").read_bytes()).hexdigest()[:8]).replace("__LOGO_B64__", (ROOT / "src/logo.b64").read_text().strip()).replace("__URL__", SUPABASE_URL).replace("__KEY__", SUPABASE_KEY)
+
+# ── Console éditeur (BISMO Agency) ───────────────────────────────────────────
+CON_RAW, CON_SEGS = assemble(SRC / "console/index.html")
+console = CON_RAW.replace("__BUILD__", build_hash(CON_RAW)).replace("__LOGO_B64__", LOGO).replace("__URL__", SUPABASE_URL).replace("__KEY__", SUPABASE_KEY)
 (web / "console.html").write_text(console, encoding="utf-8")
 
-import base64
+# ── Démo autonome (photos des produits incluses, aucune connexion) ───────────
 PIMG = {f.stem: "data:image/webp;base64," + base64.b64encode(f.read_bytes()).decode() for f in sorted((ROOT / "public/produits").glob("*.webp"))}
-demo = SRC.replace("/*PIMG*/null", json.dumps(PIMG)).replace("/*CONFIG*/", '{ mode: "demo" }').replace("<!--SUPABASE-->", "").replace(
+demo = APP.replace("/*PIMG*/null", json.dumps(PIMG)).replace("/*CONFIG*/", '{ mode: "demo" }').replace("<!--SUPABASE-->", "").replace(
     "<!--VIEWPORT_SIDES-->", '<meta name="claude:viewport-fit-sides" content="cover">')
 (OUT / "demo.html").write_text(demo, encoding="utf-8")
+
+
+# ── Carte des lignes (pour situer une erreur dans le bon fichier source) ─────
+def page_map(final: str, assembled: str, segs, placeholder=None, inserted=None):
+    """Positions des segments dans la page finale (la page ajoute quelques lignes autour du squelette).
+    Si `placeholder` est remplacé par le fichier `inserted` (render.js), le segment qui le contient est coupé
+    en trois pour que les numéros de ligne restent justes."""
+    src = assembled.split("\n")
+    lines = final.split("\n")
+    expanded = []
+    for s in segs:
+        part_lines = (ROOT.parent / s["file"]).read_text(encoding="utf-8").split("\n") if s["lines"] > 1 else []
+        k = next((i for i, l in enumerate(part_lines) if placeholder and placeholder in l), None)
+        if k is None:
+            expanded.append(dict(s, first=src[s["from"] - 1])); continue
+        extra = inserted.read_text(encoding="utf-8").count("\n")
+        expanded.append(dict(s, lines=k, first=part_lines[0]))
+        expanded.append({"file": str(inserted.relative_to(ROOT.parent)), "line": 1, "lines": extra + 1, "first": None})
+        expanded.append(dict(s, line=k + 2, lines=s["lines"] - k - 1, first=part_lines[k + 1]))
+    res, cur = [], 0
+    for s in expanded:
+        # retrouve la première ligne du segment un peu plus loin si la page a ajouté des lignes
+        hit = next((j for j in range(cur, min(cur + 40, len(lines))) if s["first"] is not None and (s["lines"] > 1 or len(s["first"]) >= 20) and lines[j] == s["first"]), cur)
+        res.append({"file": s["file"], "line": s["line"], "from": hit + 1, "lines": s["lines"]})
+        cur = hit + s["lines"]
+    return res
+
+
+(OUT / "build-map.json").write_text(json.dumps({
+    "dist/web/index.html": page_map(doc, APP_RAW, APP_SEGS, "/*FACTURE_RENDER*/", ROOT.parent / "supabase/functions/gesco-factures/render.js"),
+    "dist/web/console.html": page_map(console, CON_RAW, CON_SEGS),
+}, ensure_ascii=False, indent=0), encoding="utf-8")
 print("ok", len(doc), len(demo))

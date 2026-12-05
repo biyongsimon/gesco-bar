@@ -1,0 +1,37 @@
+/* Barre de navigation du bas */
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:center;background:color-mix(in srgb,var(--surface) 90%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
+.bnav .in{display:flex;width:100%;max-width:560px;gap:2px}
+.bnav button{flex:1 1 0;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 2px 5px;border:0;background:none;color:var(--muted);font-size:11px;font-weight:700;border-radius:14px;cursor:pointer}
+.bnav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bnav button .ico{width:22px;height:22px;position:relative;z-index:1}
+.bnav button.on{color:var(--brand)}
+.bnav button.on::before{content:"";position:absolute;top:3px;left:50%;width:48px;height:30px;margin-left:-24px;border-radius:15px;background:color-mix(in srgb,var(--brand) 15%,transparent);animation:pop .35s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(0ms - var(--el,0ms))}
+.bnav .bd{top:0;right:calc(50% - 22px)}
+/* Menu latéral et recherche */
+.dscrim{position:fixed;inset:0;z-index:55;background:rgba(5,12,9,.5);animation:fade .25s both;animation-delay:calc(0ms - var(--el,0ms))}
+.drawer{position:fixed;top:0;right:0;bottom:0;z-index:56;width:min(380px,90vw);background:var(--surface);display:flex;flex-direction:column;gap:14px;overflow:auto;box-shadow:-20px 0 50px rgba(0,0,0,.25);
+  padding:calc(16px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) 16px;animation:slideIn .3s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(0ms - var(--el,0ms))}
+.srch{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:14px;padding:0 12px;background:var(--sunk);color:var(--muted)}
+.srch:focus-within{outline:3px solid color-mix(in srgb,var(--brand) 45%,transparent)}
+.srch input{border:0!important;background:transparent!important;outline:none!important;padding:0!important;color:var(--ink)}
+.nav-l,.sres{display:flex;flex-direction:column;gap:2px}
+.nav-l button,.sr,.todo{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:12px;background:none;color:var(--ink);cursor:pointer;text-align:left;position:relative}
+.nav-l button,.sr{animation:rise .4s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0) * 25ms + 60ms - var(--el,0ms))}
+.sr{animation-delay:calc(var(--i,0) * 25ms)}
+.nav-l button:hover,.sr:hover,.todo:hover{background:var(--sunk)}
+.nav-l button.on{background:color-mix(in srgb,var(--brand) 13%,transparent);color:var(--brand)}
+.nav-l b,.sr b,.todo b{display:block;font-weight:700}
+.nav-l small,.sr small,.todo small{display:block;color:var(--muted);font-size:12px;line-height:1.35}
+.nav-l .bd,.todo .bd{position:static;box-shadow:none}
+.todo{padding:12px 4px;border-radius:0}.todo>.ico:first-child{color:var(--brand)}.todo>.ico:last-child{color:var(--muted);width:18px}
+/* Bandeau du service du jour */
+.shb{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;border-radius:16px;padding:14px;border:1px solid var(--line);background:var(--surface);margin-bottom:14px;
+  animation:rise .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(60ms - var(--el,0ms))}
+.stack>.shb{margin-bottom:0}
+.shb b{display:block;font:700 17px/1.25 var(--display)}.shb .grow>span{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.shb.morning{background:linear-gradient(120deg,var(--amber-soft),var(--surface) 75%);border-color:color-mix(in srgb,var(--amber) 40%,var(--line))}
+.shb.afternoon{background:linear-gradient(120deg,var(--sky-soft),var(--surface) 75%);border-color:color-mix(in srgb,var(--sky) 35%,var(--line))}
+.shb.night{background:linear-gradient(120deg,var(--night-soft),var(--surface) 75%);border-color:color-mix(in srgb,var(--night) 35%,var(--line))}
+.lnk{background:none;border:0;color:var(--brand);font-weight:700;cursor:pointer;padding:6px 2px;min-height:36px}
+.banner-btn{border:0;width:100%;text-align:left;cursor:pointer;font:inherit}
