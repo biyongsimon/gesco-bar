@@ -23,7 +23,7 @@ jobs:
           git diff --stat --exit-code -- dist || { echo "::error::dist/ n'est pas à jour : lancez python3 app/build.py puis envoyez dist/"; exit 1; }
       - name: Outils de développement (versions figées par package-lock.json)
         run: npm ci --no-audit --no-fund
-      - name: Contrôle du code (ESLint : variables inconnues, doublons, code mort…)
+      - name: "Contrôle du code (ESLint, variables inconnues, doublons, code mort)"
         run: npm run lint
       - name: Installation de Chrome pour les tests
         run: npx playwright install --with-deps chromium
