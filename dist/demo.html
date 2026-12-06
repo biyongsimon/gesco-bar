@@ -602,6 +602,24 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
 .blg .f{min-width:0}
 .blg select,.blg input{width:100%}
 @media (max-width:560px){.blg{grid-template-columns:1fr 1fr}.blg .f:first-child{grid-column:1/-1}}
+/* ═══════════════ Contrôle : anomalies et score de vigilance (js/70-controle.js) ═══════════════ */
+.vg-an{border-left:4px solid var(--warn);padding-left:10px}
+.vg-an.rouge{border-left-color:var(--bad)}
+.vg-s{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.vg-s.verifier{border-color:var(--bad);background:var(--bad-soft)}
+.vg-s.surveiller{border-color:var(--warn);background:var(--warn-soft)}
+.vg-h{width:100%;display:flex;align-items:center;gap:12px;padding:10px 12px;background:none;border:0;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.vg-sc{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font:800 17px var(--display);background:var(--surface);border:3px solid var(--ok)}
+.vg-s.surveiller .vg-sc{border-color:var(--warn)}
+.vg-s.verifier .vg-sc{border-color:var(--bad)}
+.vg-s.peu .vg-sc{border-color:var(--line)}
+.vg-b{border-top:1px solid var(--line);padding:10px 12px;display:flex;flex-direction:column;gap:10px}
+.vg-sig{display:flex;flex-direction:column;gap:2px}
+.vg-h .vg-nm{flex:1 1 auto;min-width:0}
+.vg-h .pill{flex:none}
+.vg-per{flex:none;margin:0}
+.vg-per button{white-space:nowrap;padding:0 14px}
+@media (max-width:520px){.vg-per{width:100%}}
 </style>
 
 <div id="app"><div class="empty"><span class="spin"></span></div></div>
@@ -619,7 +637,7 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
     var C = window.GESCO_CONFIG; if (!C || C.mode !== "live" || !window.fetch) return;
     var tok = C.key; try { var a = JSON.parse(localStorage.getItem("gesco-auth") || "null"); if (a && a.access_token && a.expires_at * 1000 > Date.now()) tok = a.access_token; } catch (x) {}
     var body = JSON.stringify({ p_message: "DÉMARRAGE : GesCo ne s'est pas affiché" + (errs[0] ? " — " + errs[0].split("\n")[0] : " (délai dépassé)"), p_stack: errs.join("\n---\n") || null,
-      p_source: "app", p_url: location.pathname, p_tab: "démarrage", p_version: "b785c217", p_ua: navigator.userAgent.slice(0, 200) });
+      p_source: "app", p_url: location.pathname, p_tab: "démarrage", p_version: "3235cd06", p_ua: navigator.userAgent.slice(0, 200) });
     var go = function (t) { return fetch(C.url + "/rest/v1/rpc/gb_log_error", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", apikey: C.key, Authorization: "Bearer " + t }, body: body }); };
     go(tok).then(function (r) { if (!r.ok && tok !== C.key) go(C.key); }).catch(function () {
       try { var q = JSON.parse(localStorage.getItem("gesco-errq") || "[]"); q.push(JSON.parse(body)); localStorage.setItem("gesco-errq", JSON.stringify(q.slice(-20))); } catch (x) {} });
@@ -655,7 +673,7 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
 "use strict";
 /* ═══════════════ Outils ═══════════════ */
 const CFG = window.GESCO_CONFIG;
-const APP_BUILD = "b785c217";
+const APP_BUILD = "3235cd06";
 /* Remontée des erreurs inattendues vers la console éditeur (jamais les messages métier, réseau ou de session) */
 const ERR_SEEN = {};
 function reportErr(e, kind) {
@@ -973,6 +991,36 @@ function DemoBackend() {
       Object.assign(po, { status: "recu", items: got, total: got.reduce((a, i) => a + i.q * i.c, 0), received_at: now() });
       (po.empties || []).forEach(x => { if ((db.packagings || []).some(k => k.id === x.k)) db.pack_moves.push({ id: uuid(), packaging_id: x.k, kind: "retour", qty: x.q, theo: packTheo(x.k), po: po.number, note: "Rendus avec le bon N°" + po.number, by: c.name, at: now() }); });
       log(c, "livraison_recue", { numero: po.number, fournisseur: po.supplier, montant: po.total }); },
+    // Contrôle : mêmes faits que gb_private.vigilance (migration 042) ; l'historique de démo y ajoute quelques faits d'exemple
+    gb_vigilance({ p_days }) { const c = ctx(); if (!["pdg", "directeur"].includes(c.role)) E("Action réservée au directeur ou au PDG.");
+      const days = Math.min(60, Math.max(1, +p_days || 14)), td = bizDate(), from = plusJ(td, 1 - days), inP = d => d >= from && d <= td;
+      const dayOf = id => (db.days.find(d => d.id === id) || {}).business_date || td, nm = id => (db.staff.find(s => s.id === id) || {}).name || "?";
+      const hist = db.history.filter(h => inP(h.date)), share = days / 14;
+      const EX = { Carine: { manque: 3, n: 3, corr: 0.15, ret: 2 }, Brigitte: { manque: 0, n: 0, corr: 0.03, ret: 3, ann: 1 }, Aline: { manque: 0.2, n: 1, corr: 0.02 } };
+      const srv = db.staff.filter(s => s.role === "serveuse").map(s => {
+        const h = hist.filter(x => x.waitress === s.name), ts = db.tickets.filter(t => t.waitress_id === s.id && inP(dayOf(t.day_id)));
+        const sold = ts.filter(t => ["cashed", "paid"].includes(t.status)), ex = EX[s.name] || {};
+        const m = { id: s.id, nom: s.name, actif: s.active !== false, ventes: h.reduce((a, x) => a + x.total, 0) + sold.reduce((a, t) => a + t.total, 0),
+          tickets: h.reduce((a, x) => a + x.tickets, 0) + sold.length, corrections: ts.filter(t => t.status !== "draft").reduce((a, t) => a + (t.corrections || 0), 0),
+          annulations: ts.filter(t => t.status === "cancelled" && t.sent_at).length, brouillons: 0, brouillons_montant: 0, manque: 0, n_manques: 0, retards: 0 };
+        m.especes = Math.round(m.tickets * 0.7);
+        ts.filter(t => t.status === "draft" && t.total > 0 && Date.now() - new Date(t.created_at) > 72e5).forEach(t => { m.brouillons++; m.brouillons_montant += t.total; });
+        ts.filter(t => t.pay_method === "cash" && t.cashed_at && ((t.paid_at ? new Date(t.paid_at) : t.status === "cashed" ? Date.now() : 0) - new Date(t.cashed_at)) > 27e5).forEach(() => m.retards++);
+        db.remits.filter(r => r.waitress_id === s.id && r.ticket_count > 0 && r.diff < 0 && inP(dayOf(r.day_id))).forEach(r => { m.manque -= r.diff; m.n_manques++; });
+        if (h.length) { m.manque += Math.round(m.ventes * (ex.manque || 0) / 100 / 50) * 50; m.n_manques += Math.round((ex.n || 0) * share); m.corrections += Math.round(m.tickets * (ex.corr || 0));
+          m.retards += Math.round((ex.ret || 0) * share); m.annulations += Math.round((ex.ann || 0) * share); }
+        return m; }).filter(m => m.actif || m.tickets);
+      const an = [], F0 = BILAN.fcfa;
+      db.days.filter(d => d.status === "closed" && inP(d.business_date) && (d.counted_cash || 0) - (d.expected_cash || 0) <= -1000).forEach(d => { const e = d.counted_cash - d.expected_cash;
+        an.push({ code: "cloture", date: d.business_date, niveau: e <= -5000 ? "rouge" : "orange", texte: `Clôture : il manque ${F0(-e)} dans la caisse (clôturée par ${nm(d.closed_by)}).` }); });
+      if (hist.length && days >= 7) an.push({ code: "cloture", date: plusJ(td, -3), niveau: "orange", texte: "Clôture : il manque 3 500 FCFA dans la caisse (clôturée par Mireille)." });
+      const aud = db.audit.filter(a => inP(new Date(a.created_at).toLocaleDateString("sv-SE")));
+      const sup = {}; aud.filter(a => a.action === "ticket_supprime" && ["cashed", "paid"].includes(a.details.statut_avant)).forEach(a => { const o = sup[a.staff_id] = sup[a.staff_id] || { n: 0, m: 0, d: a.created_at }; o.n++; o.m += a.details.total || 0; });
+      Object.entries(sup).forEach(([id, o]) => an.push({ code: "suppression", date: new Date(o.d).toLocaleDateString("sv-SE"), niveau: "rouge", texte: `${nm(id)} a supprimé ${o.n} ticket(s) déjà encaissé(s), pour ${F0(o.m)}. Vérifiez chacun dans le Journal.` }));
+      aud.filter(a => a.action === "inventaire" && a.details.manquant_valeur > 0).forEach(a => an.push({ code: "inventaire", date: new Date(a.created_at).toLocaleDateString("sv-SE"), niveau: a.details.manquant_valeur >= 10000 ? "rouge" : "orange",
+        texte: `Inventaire de ${nm(a.staff_id)} : ${a.details.ecarts || 0} produit(s) en écart, ${F0(a.details.manquant_valeur)} de marchandise manquante au prix d'achat.` }));
+      an.sort((a, b) => (b.niveau === "rouge") - (a.niveau === "rouge") || (a.date < b.date ? 1 : -1));
+      return { periode: { du: from, au: td, jours: days }, serveuses: srv, anomalies: an }; },
     gb_bl_apply({ p_scan, p_supplier, p_items }) { const c = ctx(); caisse(c); const sc = (db.scans || []).find(x => x.id === p_scan) || E("Bon de livraison introuvable.");
       if (sc.status === "applique") E("Ce bon de livraison est déjà ajouté au stock."); if (sc.status !== "lu") E("Ce bon n’a pas pu être lu. Saisissez la livraison à la main.");
       if (!Array.isArray(p_items) || !p_items.length) E("Choisissez au moins un produit à ajouter."); const got = [];
@@ -2175,7 +2223,8 @@ A.close = () => { V.modal = null; render(); };
 A.okModal = () => { const m = V.modal; V.modal = null; render(); if (m && A[m.a]) A[m.a](m.d || {}); };
 A.go = d => { if (["day", "plats", "kitchen"].includes(d.v)) V.mk = undefined; if (d.v === "stock") V.pk = undefined; if (d.v === "kitchen") V.ks = undefined; V.menu = false; V.modal = null; V.f.gq = ""; if (V.tab !== d.v) { V.tab = d.v; V.secT = Date.now(); V.top = 1; } lazyLoad(); render(); if (V.top) { V.top = 0; try { scrollTo({ top: 0 }); } catch (e) {} } };
 A.tab = A.go;
-function lazyLoad() { const k = V.tab; if (k === "stock" && (!V.rea || !V.rea.at || Date.now() - V.rea.at > 60000)) A.reaLoad(); if ((k === "rev" || k === "home") && isPdg()) A.loadRev(); if (k === "acc") A.loadAcc(); if ((k === "pres" || k === "paie") && isMgr()) A.loadStats(); }
+function lazyLoad() { const k = V.tab; if (k === "stock" && (!V.rea || !V.rea.at || Date.now() - V.rea.at > 60000)) A.reaLoad(); if ((k === "rev" || k === "home") && isPdg()) A.loadRev(); if (k === "acc") A.loadAcc(); if ((k === "pres" || k === "paie") && isMgr()) A.loadStats();
+  if ((k === "ctrl" || k === "home" || k === "sup") && isMgr() && (!V.vig || Date.now() - V.vig.at > 300000)) A.vigLoad(); }
 A.wf = d => { V.wf = d.v; render(); };
 A.tog = d => { V.open[d.id] = !V.open[d.id]; render(); };
 A.togSales = d => { V.salesOpen[d.id] = !V.salesOpen[d.id]; render(); };
@@ -3414,7 +3463,7 @@ function wService() {
 }
 
 /* ═══════════════ Cadre commun : rubriques par rôle, menu, recherche ═══════════════ */
-const IC = { bilan: '<path d="M4 4v15h16"/><path d="M8 15l3-4 3 2 4-6"/><path d="M18.5 2.5l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z"/>', resa: '<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/>', porte: '<path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18M15 12h.01"/>', ardoise: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18M12 8h4M12 12h4M12 16h2"/>', phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+const IC = { ctrl: '<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>', bilan:'<path d="M4 4v15h16"/><path d="M8 15l3-4 3 2 4-6"/><path d="M18.5 2.5l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z"/>', resa: '<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/>', porte: '<path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18M15 12h.01"/>', ardoise: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18M12 8h4M12 12h4M12 16h2"/>', phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
   kitchen: '<path d="M5 12h14v6a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/><path d="M3 12h18"/><path d="M8.5 8.5c0-1.6 1-1.6 1-3.2M12 8.5c0-1.6 1-1.6 1-3.2M15.5 8.5c0-1.6 1-1.6 1-3.2"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
   service: '<path d="M4 7h16l-1.5 11a2 2 0 0 1-2 1.7H7.5a2 2 0 0 1-2-1.7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/>',
@@ -3456,6 +3505,7 @@ const SEC = {
   sup: ["Supervision", "eye", "Commandes prises et servies, équipe du jour"],
   home: ["Accueil", "home", "Vue d’ensemble de votre bar"],
   bilan: ["Bilan", "bilan", "Bilan intelligent de la semaine : ventes, ruptures, écarts, quoi faire"],
+  ctrl: ["Contrôle", "ctrl", "Anomalies du bar et score de vigilance de chaque serveuse"],
   stock: ["Stock", "stock", "Inventaire, approvisionnement, carte des produits"],
   vouch: ["Bons", "bon", "Vérifier et suivre les bons de reliquat"],
   ardoise: ["Ardoise", "ardoise", "Clients qui paient plus tard : soldes, plafonds, remboursements"],
@@ -3481,8 +3531,8 @@ const NAV = {
   serveuse: ["service", "qr", "planning", "moi"],
   cuisine: ["kitchen", "planning", "moi"],
   caisse: ["direct", "stock", "vouch", "sales", "day", "planning", "moi"],
-  directeur: ["sup", "pres", "planning", "team", "sales", "bilan", "day", "log", "abo", "moi"],
-  pdg: ["home", "bilan", "paie", "acc", "team", "sales", "rev", "pres", "planning", "day", "log", "abo", "settings"]
+  directeur: ["sup", "ctrl", "pres", "planning", "team", "sales", "bilan", "day", "log", "abo", "moi"],
+  pdg: ["home", "bilan", "ctrl", "paie", "acc", "team", "sales", "rev", "pres", "planning", "day", "log", "abo", "settings"]
 };
 function barBlock() { if (!S || !S.bar) return null; const b = S.bar; if (b.suspended) return "suspendu";
   if (b.plan && b.plan !== "beta" && b.plan_until) { const lim = new Date(b.plan_until + "T23:59:59"); lim.setDate(lim.getDate() + 3);
@@ -3701,7 +3751,7 @@ function vApp() {
   const VIEW = {
     service: () => wService(), direct: () => (ROLE() === "caisse" ? shiftBanner() : "") + hovBanner() + headLine() + cOps(), sup: () => headLine() + dSup(), home: pHome,
     stock: () => cStock(), vouch: () => keepCard() + cVouch(S.vouchers.filter(v => v.status === "active")), sales: () => cSales(dayT()),
-    rev: cRev, bilan: pBilan, acc: () => tier() >= 2 ? cAcc() : lockCard(2, "Compta du mois", "Recettes, dépenses, achats de stock et salaires réunis automatiquement chaque mois, avec le bénéfice net."), paie: () => tier() >= 2 ? pPaie() : lockCard(2, "Paie", "Salaires, primes, avances, retenues et fiches de paie de toute l’équipe."), qr: vQr, abo: vAbo, pres: mPres, planning: vPlanning, team: cTeam, day: () => cDay(dayT()), log: cLog, settings: cSettings, moi: vMoi, kitchen: () => vKitchen() + (S.bar.kitchen_on && !V.kds ? marketCard() : ""), plats: vPlats, ardoise: vArdoise, resa: vResa, porte: vPorte };
+    rev: cRev, bilan: pBilan, ctrl: pCtrl, acc: () => tier() >= 2 ? cAcc() : lockCard(2, "Compta du mois", "Recettes, dépenses, achats de stock et salaires réunis automatiquement chaque mois, avec le bénéfice net."), paie: () => tier() >= 2 ? pPaie() : lockCard(2, "Paie", "Salaires, primes, avances, retenues et fiches de paie de toute l’équipe."), qr: vQr, abo: vAbo, pres: mPres, planning: vPlanning, team: cTeam, day: () => cDay(dayT()), log: cLog, settings: cSettings, moi: vMoi, kitchen: () => vKitchen() + (S.bar.kitchen_on && !V.kds ? marketCard() : ""), plats: vPlats, ardoise: vArdoise, resa: vResa, porte: vPorte };
   const ask = "Notification" in window && Notification.permission === "default" && !LS.get("gesco-ntf-ask", 0) ? `<div class="note info between" style="flex-wrap:wrap;margin-bottom:12px"><span>${ico("alert")} Activez les notifications pour être prévenu(e) même quand le téléphone est en veille.</span><span class="row"><button class="btn sm" data-a="notifOn">Activer</button><button class="btn ghost sm" data-a="notifLater">Plus tard</button></span></div>` : "";
   return header(b) + `<main class="sec" style="--el:${elapsed(V.secT)}ms"><div class="ptitle"><h1>${l}</h1><p class="mu">${d}</p></div>${ask}${VIEW[V.tab]()}</main>`
     + bnav(nav, b) + (V.menu ? drawer(nav, b) : "");
@@ -4021,6 +4071,9 @@ function pHome() {
     unpaid.length && ["pay", `${unpaid.length} salaire(s) à payer`, monthName(cur), "paie"],
     (() => { const ps = planState(); return ps.essai ? (ps.expired ? ["star", "Essai gratuit terminé", "Choisissez votre formule", "abo"] : ["star", `Essai gratuit : ${ps.days} jour(s) restant(s)`, "Choisissez votre formule quand vous êtes prêt", "abo"]) : ps.expired ? ["star", "Abonnement expiré", "Renouvelez en un geste", "abo"] : ps.days != null && ps.days <= 7 ? ["star", `Abonnement : ${ps.days} jour(s) restant(s)`, "Renouvelez en un geste", "abo"] : null; })(),
     (() => { const r = (S.reports || [])[0]; return r && r.status === "pret" && r.ready_at && Date.now() - new Date(r.ready_at) < 3 * 864e5 ? ["bilan", "Bilan de la semaine prêt", (r.summary && r.summary.resume || "").slice(0, 90), "bilan"] : null; })(),
+    (() => { const v = vigAVerifier(), r = (V.vig && V.vig.data && V.vig.data.anomalies || []).filter(a => a.niveau === "rouge");
+      return v.length || r.length ? ["ctrl", v.length ? `Contrôle : ${v.length} serveuse(s) à vérifier` : `Contrôle : ${r.length} anomalie(s) grave(s)`,
+        v.length ? v.map(w => w.nom).join(", ") + " · " + (v[0].signaux[0] || {}).texte : r[0].texte, "ctrl"] : null; })(),
     !S.bar.niu && ["gear", "Identité légale à compléter", "Raison sociale et NIU (facultatif)", "settings"]].filter(Boolean);
   return `<div class="stack"><div class="hero-pdg"><div style="min-width:0"><span class="eyebrow">${dfr(td, { weekday: "long", day: "numeric", month: "long" })}</span><h2>${hello} ${esc(S.me.name)}</h2>
       <p>${esc(S.bar.name)} · ${here.length} employé(s) présent(s) sur ${planned.length} prévu(s)</p></div><div class="hero-num"><span>Ventes du jour</span><b class="num">${F(sum(DT.filter(sold), t => t.total))}</b></div></div>
@@ -5112,6 +5165,101 @@ A.blPhoto = d => run(async () => {
   const url = await B.blPhoto(blPath(d.id));
   if (!url) throw bizErr(CFG.mode === "live" ? "Photo introuvable : elle n’a peut-être pas pu être enregistrée." : "La démo ne garde pas les photos des bons.");
   V.modal = { type: "blPhoto", url }; render(); });
+/* ═══════════════ Contrôle : anomalies du bar et score de vigilance des serveuses (PDG, directeur) ═══════════════ */
+// La base compte les faits (gb_vigilance, migration 042) ; le score et les conseils viennent de app/src/regles/vigilance.js.
+// Toutes les formules. Un indicateur pour savoir où regarder, jamais une preuve.
+const VIG = (() => { // GesCo Bar · score de vigilance d'une serveuse (écran Contrôle du PDG et du directeur).
+// Entrée : les faits comptés par la base (gb_private.vigilance, migration 042) ou par la démo.
+// Sortie : un score de 0 à 100, un niveau, les signaux expliqués en français et une action concrète par signal.
+// C'est un indicateur pour savoir où regarder, jamais une preuve : on ne traite personne de voleuse.
+// Inséré dans l'application par build.py (repère /*VIGILANCE_JS*/) ; testé par tests/vigilance.mjs.
+
+const SEUIL_SURVEILLER = 25, SEUIL_VERIFIER = 50, MIN_TICKETS = 5;
+
+const fcfaV = n => Math.round(n || 0).toLocaleString("fr-FR").replace(/[  ]/g, " ") + " FCFA";
+const pctV = (a, b) => (b > 0 ? Math.round(a * 1000 / b) / 10 : 0).toLocaleString("fr-FR") + " %";
+
+// m : { ventes, tickets, especes, retards, corrections, annulations, brouillons, brouillons_montant, manque, n_manques }
+function scoreServeuse(m) {
+  const sig = [], add = (code, points, texte, action) => { const p = Math.round(Math.min(points, 100)); if (p > 0) sig.push({ code, points: p, texte, action }); };
+  const tickets = m.tickets || 0, ventes = Math.max(m.ventes || 0, 1);
+  if (m.manque > 0) {
+    const pct = m.manque * 100 / ventes;
+    add("manque", Math.min(45, pct * 15) + (m.n_manques >= 3 ? 10 : 0),
+      `${m.n_manques} versement(s) incomplet(s) : ${fcfaV(m.manque)} manquants, soit ${pctV(m.manque, ventes)} de ses ventes.`,
+      "Comptez chaque versement devant elle et faites-lui signer le manque, ou retenez-le selon votre règlement.");
+  }
+  if (m.brouillons > 0) {
+    add("brouillons", Math.min(30, m.brouillons * 10),
+      `${m.brouillons} commande(s) jamais envoyée(s) à la caisse${m.brouillons_montant ? ` (${fcfaV(m.brouillons_montant)})` : ""}.`,
+      "Demandez-lui ce qu'il s'est passé : une commande servie sans être envoyée n'est jamais encaissée.");
+  }
+  if (m.especes > 0 && m.retards > 0) {
+    add("retards", Math.min(15, m.retards / m.especes * 50),
+      `${m.retards} versement(s) plus de 45 minutes après l'encaissement (sur ${m.especes} paiement(s) en espèces).`,
+      "Exigez le versement à la caisse juste après chaque encaissement.");
+  }
+  if (tickets > 0 && m.corrections > 0) {
+    add("corrections", Math.min(20, m.corrections / tickets * 100),
+      `${m.corrections} correction(s) à la baisse après envoi, pour ${tickets} ticket(s) (${pctV(m.corrections, tickets)}).`,
+      "Regardez ces corrections dans le Journal : un article retiré après le service peut cacher une boisson vendue.");
+  }
+  if (m.annulations > 0) {
+    add("annulations", Math.min(20, m.annulations / (tickets + m.annulations) * 100),
+      `${m.annulations} commande(s) annulée(s) après envoi.`,
+      "Demandez à la caisse de confirmer chaque annulation avec la table concernée.");
+  }
+  sig.sort((a, b) => b.points - a.points);
+  const total = Math.min(100, sig.reduce((s, x) => s + x.points, 0));
+  if (tickets < MIN_TICKETS && !m.manque && !m.brouillons) return { score: null, niveau: "peu", signaux: [] };
+  return { score: total, niveau: total >= SEUIL_VERIFIER ? "verifier" : total >= SEUIL_SURVEILLER ? "surveiller" : "ok", signaux: sig };
+}
+
+const NIVEAUX = {
+  verifier: ["bad", "À vérifier"], surveiller: ["warn", "À surveiller"], ok: ["ok", "RAS"], peu: ["", "Peu d'activité"],
+};
+
+// Toute l'équipe, la plus à vérifier d'abord
+function classement(serveuses) {
+  return (serveuses || []).map(m => ({ ...m, ...scoreServeuse(m) }))
+    .sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || (b.ventes || 0) - (a.ventes || 0));
+}
+ ; return { scoreServeuse, classement, NIVEAUX, SEUIL_SURVEILLER, SEUIL_VERIFIER }; })(); // app/src/regles/vigilance.js
+
+A.vigLoad = async () => {
+  if (!S || !isMgr() || V.vigBusy) return; const days = (V.vig && V.vig.days) || 14; V.vigBusy = true;
+  try { const r = await B.rpc("gb_vigilance", { p_days: days }); V.vig = { days, data: r, rang: VIG.classement(r.serveuses), at: Date.now() }; }
+  catch (e) { V.vig = { days, err: e.message, at: Date.now() }; }
+  V.vigBusy = false; if (["ctrl", "home", "sup"].includes(V.tab)) render();
+};
+A.vigDays = d => { V.vig = { days: +d.v, at: 0 }; render(); A.vigLoad(); };
+const vigAVerifier = () => (V.vig && V.vig.rang || []).filter(w => w.niveau === "verifier");
+const vigDate = d => new Date(d + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
+
+function pCtrl() {
+  const g = V.vig || {}, days = g.days || 14, d = g.data;
+  const head = `<div class="card stack"><div class="bil-head"><div class="grow"><h3 style="margin:0">Contrôle</h3>
+      <span class="mu">Ce que GesCo a repéré sur les ${days} derniers jours. Ce sont des indicateurs pour savoir où regarder, pas des preuves : parlez-en avec la personne avant de conclure.</span></div>
+      <div class="seg vg-per" role="group" aria-label="Période">${[7, 14, 30].map(n => `<button class="${n === days ? "on" : ""}" data-a="vigDays" data-v="${n}" aria-pressed="${n === days}">${n} j</button>`).join("")}</div></div></div>`;
+  if (!d) return `<div class="stack">${head}<div class="card"><div class="mu">${g.err ? esc(g.err) + ` <button class="btn soft sm" data-a="vigDays" data-v="${days}">Réessayer</button>` : '<span class="spin"></span> Analyse en cours…'}</div></div></div>`;
+  const an = d.anomalies || [], rang = g.rang || [];
+  const anCard = `<div class="card stack"><div class="between"><h3>Anomalies du bar</h3><span class="pill ${an.some(a => a.niveau === "rouge") ? "bad" : an.length ? "warn" : "ok"}">${an.length || "Aucune"}</span></div>
+    ${an.length ? `<div class="list">${an.map(a => `<div class="li vg-an ${a.niveau === "rouge" ? "rouge" : "orange"}"><div class="grow"><b>${esc(vigDate(a.date))}</b><div>${esc(a.texte)}</div></div></div>`).join("")}</div>`
+      : `<p class="mu" style="margin:0">Rien d’anormal sur la période : clôtures justes, aucun ticket encaissé supprimé, inventaires sans manque, ventes régulières.</p>`}</div>`;
+  const srvCard = `<div class="card stack"><h3>Serveuses</h3>
+    ${rang.length ? `<div class="stack" style="gap:10px">${rang.map(vigRow).join("")}</div>` : '<p class="mu" style="margin:0">Aucune serveuse dans l’équipe.</p>'}
+    <p class="mu" style="margin:0;font-size:13px">Le score additionne : versements incomplets (jusqu’à 55 points), commandes jamais envoyées à la caisse (30), corrections à la baisse après envoi (20), annulations après envoi (20), versements tardifs (15). Moins de ${VIG.SEUIL_SURVEILLER} : rien à signaler ; de ${VIG.SEUIL_SURVEILLER} à ${VIG.SEUIL_VERIFIER - 1} : à surveiller ; ${VIG.SEUIL_VERIFIER} et plus : à vérifier.</p></div>`;
+  return `<div class="stack">${head}${anCard}${srvCard}</div>`;
+}
+function vigRow(w) {
+  const [cls, lab] = VIG.NIVEAUX[w.niveau] || ["", ""], open = !!V.open["vg_" + w.id];
+  return `<div class="vg-s ${w.niveau}"><button class="vg-h" data-a="tog" data-id="vg_${w.id}" aria-expanded="${open}">
+      <span class="vg-sc num">${w.score == null ? "–" : w.score}</span>
+      <span class="vg-nm"><b>${esc(w.nom)}</b>${w.actif === false ? ' <span class="mu">(partie)</span>' : ""}<span class="mu" style="display:block">${F(w.ventes)} · ${w.tickets} ticket(s)</span></span>
+      <span class="pill ${cls}">${lab}</span></button>
+    ${open ? `<div class="vg-b">${w.signaux.length ? w.signaux.map(s => `<div class="vg-sig"><div class="between"><b>${esc(s.texte)}</b><span class="mu num" style="white-space:nowrap">+${s.points}</span></div><div class="mu">À faire : ${esc(s.action)}</div></div>`).join("")
+      : `<p class="mu" style="margin:0">${w.niveau === "peu" ? "Trop peu de tickets sur la période pour juger." : "Rien à signaler : versements complets, peu de corrections et d’annulations."}</p>`}</div>` : ""}</div>`;
+}
 /* ═══════════════ Rendu principal et événements ═══════════════ */
 function render() {
   try { document.body.classList.toggle("kds-on", kdsActive()); } catch (e) {}

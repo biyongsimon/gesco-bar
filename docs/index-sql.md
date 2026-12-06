@@ -57,6 +57,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `040_bilan_semaine.sql` | 040 · Bilan intelligent de la semaine pour le PDG |
 | `040b_bilan_correctif.sql` | 040b · Correctif de la migration 040 : dans week_stats, l'alias de sous-requête « x » entrait en conflit avec la |
 | `041_bon_livraison_photo.sql` | 041 · Bon de livraison en photo. |
+| `042_vigilance.sql` | 042 · Contrôle : indicateurs de vigilance par serveuse et anomalies du bar. |
 
 ## Tables (49)
 
@@ -112,9 +113,9 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.vouchers` | 001_gesco_bar | 001_gesco_bar |
 | `public.weekly_reports` | 040_bilan_semaine | 040_bilan_semaine |
 
-## Fonctions (203)
+## Fonctions (205)
 
-### API de l'application (appelées par B.rpc, contrôle du rôle à l'intérieur) (87)
+### API de l'application (appelées par B.rpc, contrôle du rôle à l'intérieur) (88)
 
 | Fonction | Créée dans | Dernière version dans |
 |---|---|---|
@@ -202,6 +203,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_ticket_served` | 006_roles_planning_presence_paie | 006_roles_planning_presence_paie |
 | `public.gb_ticket_set_qty` | 001_gesco_bar | 034_lounge |
 | `public.gb_ticket_transfer` | 020_cheffe_releve_cuisine_marche | 020_cheffe_releve_cuisine_marche |
+| `public.gb_vigilance` | 042_vigilance | 042_vigilance |
 | `public.gb_voucher_check` | 001_gesco_bar | 001_gesco_bar |
 | `public.gb_voucher_issue` | 001_gesco_bar | 001_gesco_bar |
 | `public.gb_voucher_use` | 001_gesco_bar | 001_gesco_bar |
@@ -270,7 +272,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_admin_sub_push_start` | 013_abonnement_notchpay | 035_formules_par_etablissement * |
 | `public.gb_admin_sub_validate` | 007_paiements_qr_abonnement | 007_paiements_qr_abonnement |
 
-### Fonctions internes (gb_private) : contrôles, déclencheurs, tâches planifiées (62)
+### Fonctions internes (gb_private) : contrôles, déclencheurs, tâches planifiées (63)
 
 | Fonction | Créée dans | Dernière version dans |
 |---|---|---|
@@ -335,4 +337,5 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `gb_private.staff_of` | 022_notifications_push | 022_notifications_push |
 | `gb_private.tier_of` | 035_formules_par_etablissement | 035_formules_par_etablissement |
 | `gb_private.tiroir_out` | 028_caisse_plats_tiroir | 028_caisse_plats_tiroir |
+| `gb_private.vigilance` | 042_vigilance | 042_vigilance |
 | `gb_private.week_stats` | 040_bilan_semaine | 040b_bilan_correctif |

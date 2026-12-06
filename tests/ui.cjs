@@ -580,6 +580,28 @@ async function tousLesOnglets(page) {
     ok(await page.$$eval('[data-a="blPhoto"]', b => b.length) >= 2 && /Livraison saisie avec la photo du bon/.test(await page.textContent("#app")), "photo du bon absente du journal");
   });
 
+  await test("Contrôle : score de vigilance, commande jamais envoyée, anomalies, réservé à la direction", async page => {
+    await login(page, "Aline"); const id = await page.evaluate(() => crypto.randomUUID()), p = await page.evaluate(() => S.products.find(p => p.name.startsWith("Castel")).id);
+    await rpc(page, "gb_ticket_create", { p_id: id, p_client: "Table oubliée" }); await rpc(page, "gb_ticket_set_qty", { p_ticket: id, p_product: p, p_qty: 2 });
+    ok(!(await rpc(page, "gb_vigilance", { p_days: 14 })).ok, "une serveuse voit le contrôle");
+    await page.evaluate(id => { const k = Object.keys(localStorage).find(x => /^gesco-demo-v\d+$/.test(x)); const d = JSON.parse(localStorage.getItem(k));
+      d.tickets.find(t => t.id === id).created_at = new Date(Date.now() - 3 * 36e5).toISOString(); localStorage.setItem(k, JSON.stringify(d)); }, id);
+    await login(page, "Mireille"); ok(await page.evaluate(() => !navFor().includes("ctrl")), "la caissière voit le contrôle");
+    await login(page, "Marcel"); ok(await page.evaluate(() => navFor().includes("ctrl")), "le PDG n'a pas le contrôle");
+    await page.evaluate(() => A.go({ v: "ctrl" })); await page.waitForFunction(() => V.vig && V.vig.rang && document.querySelector(".vg-s"), null, { timeout: 5000 });
+    const r = await page.evaluate(() => V.vig.rang.map(w => ({ nom: w.nom, score: w.score, niveau: w.niveau, codes: w.signaux.map(s => s.code) })));
+    ok(r[0].nom === "Carine" && r[0].niveau === "verifier" && r[0].codes[0] === "manque", "classement incorrect : " + JSON.stringify(r));
+    const aline = r.find(w => w.nom === "Aline"); ok(aline && aline.codes.includes("brouillons"), "commande jamais envoyée non signalée : " + JSON.stringify(aline));
+    const txt = await page.textContent("#app"); ok(/Anomalies du bar/.test(txt) && /il manque 3\s500 FCFA/.test(txt) && /pas des preuves/.test(txt), "anomalies ou avertissement absents");
+    await page.click('.vg-s.verifier .vg-h'); await page.waitForTimeout(100);
+    ok(/À faire : Comptez chaque versement/.test(await page.textContent(".vg-s.verifier")), "conseil absent");
+    await page.click('[data-a="vigDays"][data-v="7"]'); await page.waitForFunction(() => V.vig && V.vig.days === 7 && V.vig.rang, null, { timeout: 5000 });
+    ok(await page.evaluate(() => V.vig.data.periode.jours === 7), "période de 7 jours non appliquée");
+    await page.evaluate(() => A.go({ v: "home" })); await page.waitForTimeout(150);
+    ok(/Contrôle : \d serveuse\(s\) à vérifier/.test(await page.textContent("#app")), "le PDG n'est pas prévenu sur l'accueil");
+    await login(page, "Hervé"); ok(await page.evaluate(() => navFor().includes("ctrl")), "le directeur n'a pas le contrôle");
+  });
+
   await browser.close();
   const ko = bilan.filter(b => !b[1]).length;
   console.log(`\n${bilan.length - ko} réussi(s), ${ko} échoué(s) sur ${bilan.length}.`);

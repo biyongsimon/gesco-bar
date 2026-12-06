@@ -2,6 +2,13 @@
 
 Les changements les plus récents en haut. Chaque entrée dit ce qui change pour l'utilisateur, puis les migrations et fonctions concernées.
 
+## v4.34 — Contrôle : anomalies du bar et score de vigilance des serveuses (6 décembre 2026)
+- Nouvelle rubrique **Contrôle** (PDG et directeur, toutes formules), sur 7, 14 ou 30 jours.
+- **Anomalies du bar** : clôture avec de l'argent en moins, ticket déjà encaissé supprimé, inventaire avec marchandise manquante, journée aux ventes anormalement basses par rapport aux mêmes jours des 4 semaines précédentes.
+- **Score de vigilance par serveuse** (0 à 100) : versements incomplets, commandes jamais envoyées à la caisse (servies sans être encaissées), corrections à la baisse et annulations après envoi, versements tardifs. Chaque signal est expliqué avec ses chiffres et une action concrète. RAS / à surveiller / à vérifier ; « peu d'activité » sous 5 tickets. Toujours présenté comme un indicateur, pas une preuve.
+- Le PDG est prévenu sur l'accueil quand une serveuse est « à vérifier » ou qu'une anomalie grave apparaît.
+- Migration 042 (`gb_vigilance`, `gb_private.vigilance`) ; règles partagées `app/src/regles/vigilance.js`. Tests : `tests/vigilance.mjs`, scénario d'interface « Contrôle » (34 au total), tests serveur (droits, commande jamais envoyée).
+
 ## v4.33 — Bon de livraison en photo ; impression par la caisse ; écran mural réservé au cuisinier (6 décembre 2026)
 - **Bon de livraison en photo** (caisse et PDG, toutes formules) : Stock → Approvisionnement → « Photo du bon de livraison ». GesCo lit les produits, quantités et prix ; les casiers deviennent des bouteilles, le prix par casier un prix par bouteille ; chaque ligne douteuse est en jaune (produit à choisir, chiffre peu lisible, prix inhabituel, nombre par casier différent, total qui ne correspond pas). La caisse corrige puis « Ajouter au stock » : rien n'entre avant, et un bon ne s'ajoute qu'une fois. Les lignes de consigne restent hors du stock.
 - Bon de commande : « Remplir avec la photo du bon » remplit les quantités et prix reçus ; la photo est jointe à la livraison.

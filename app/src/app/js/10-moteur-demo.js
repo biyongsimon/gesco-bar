@@ -213,6 +213,36 @@ function DemoBackend() {
       Object.assign(po, { status: "recu", items: got, total: got.reduce((a, i) => a + i.q * i.c, 0), received_at: now() });
       (po.empties || []).forEach(x => { if ((db.packagings || []).some(k => k.id === x.k)) db.pack_moves.push({ id: uuid(), packaging_id: x.k, kind: "retour", qty: x.q, theo: packTheo(x.k), po: po.number, note: "Rendus avec le bon N°" + po.number, by: c.name, at: now() }); });
       log(c, "livraison_recue", { numero: po.number, fournisseur: po.supplier, montant: po.total }); },
+    // Contrôle : mêmes faits que gb_private.vigilance (migration 042) ; l'historique de démo y ajoute quelques faits d'exemple
+    gb_vigilance({ p_days }) { const c = ctx(); if (!["pdg", "directeur"].includes(c.role)) E("Action réservée au directeur ou au PDG.");
+      const days = Math.min(60, Math.max(1, +p_days || 14)), td = bizDate(), from = plusJ(td, 1 - days), inP = d => d >= from && d <= td;
+      const dayOf = id => (db.days.find(d => d.id === id) || {}).business_date || td, nm = id => (db.staff.find(s => s.id === id) || {}).name || "?";
+      const hist = db.history.filter(h => inP(h.date)), share = days / 14;
+      const EX = { Carine: { manque: 3, n: 3, corr: 0.15, ret: 2 }, Brigitte: { manque: 0, n: 0, corr: 0.03, ret: 3, ann: 1 }, Aline: { manque: 0.2, n: 1, corr: 0.02 } };
+      const srv = db.staff.filter(s => s.role === "serveuse").map(s => {
+        const h = hist.filter(x => x.waitress === s.name), ts = db.tickets.filter(t => t.waitress_id === s.id && inP(dayOf(t.day_id)));
+        const sold = ts.filter(t => ["cashed", "paid"].includes(t.status)), ex = EX[s.name] || {};
+        const m = { id: s.id, nom: s.name, actif: s.active !== false, ventes: h.reduce((a, x) => a + x.total, 0) + sold.reduce((a, t) => a + t.total, 0),
+          tickets: h.reduce((a, x) => a + x.tickets, 0) + sold.length, corrections: ts.filter(t => t.status !== "draft").reduce((a, t) => a + (t.corrections || 0), 0),
+          annulations: ts.filter(t => t.status === "cancelled" && t.sent_at).length, brouillons: 0, brouillons_montant: 0, manque: 0, n_manques: 0, retards: 0 };
+        m.especes = Math.round(m.tickets * 0.7);
+        ts.filter(t => t.status === "draft" && t.total > 0 && Date.now() - new Date(t.created_at) > 72e5).forEach(t => { m.brouillons++; m.brouillons_montant += t.total; });
+        ts.filter(t => t.pay_method === "cash" && t.cashed_at && ((t.paid_at ? new Date(t.paid_at) : t.status === "cashed" ? Date.now() : 0) - new Date(t.cashed_at)) > 27e5).forEach(() => m.retards++);
+        db.remits.filter(r => r.waitress_id === s.id && r.ticket_count > 0 && r.diff < 0 && inP(dayOf(r.day_id))).forEach(r => { m.manque -= r.diff; m.n_manques++; });
+        if (h.length) { m.manque += Math.round(m.ventes * (ex.manque || 0) / 100 / 50) * 50; m.n_manques += Math.round((ex.n || 0) * share); m.corrections += Math.round(m.tickets * (ex.corr || 0));
+          m.retards += Math.round((ex.ret || 0) * share); m.annulations += Math.round((ex.ann || 0) * share); }
+        return m; }).filter(m => m.actif || m.tickets);
+      const an = [], F0 = BILAN.fcfa;
+      db.days.filter(d => d.status === "closed" && inP(d.business_date) && (d.counted_cash || 0) - (d.expected_cash || 0) <= -1000).forEach(d => { const e = d.counted_cash - d.expected_cash;
+        an.push({ code: "cloture", date: d.business_date, niveau: e <= -5000 ? "rouge" : "orange", texte: `Clôture : il manque ${F0(-e)} dans la caisse (clôturée par ${nm(d.closed_by)}).` }); });
+      if (hist.length && days >= 7) an.push({ code: "cloture", date: plusJ(td, -3), niveau: "orange", texte: "Clôture : il manque 3 500 FCFA dans la caisse (clôturée par Mireille)." });
+      const aud = db.audit.filter(a => inP(new Date(a.created_at).toLocaleDateString("sv-SE")));
+      const sup = {}; aud.filter(a => a.action === "ticket_supprime" && ["cashed", "paid"].includes(a.details.statut_avant)).forEach(a => { const o = sup[a.staff_id] = sup[a.staff_id] || { n: 0, m: 0, d: a.created_at }; o.n++; o.m += a.details.total || 0; });
+      Object.entries(sup).forEach(([id, o]) => an.push({ code: "suppression", date: new Date(o.d).toLocaleDateString("sv-SE"), niveau: "rouge", texte: `${nm(id)} a supprimé ${o.n} ticket(s) déjà encaissé(s), pour ${F0(o.m)}. Vérifiez chacun dans le Journal.` }));
+      aud.filter(a => a.action === "inventaire" && a.details.manquant_valeur > 0).forEach(a => an.push({ code: "inventaire", date: new Date(a.created_at).toLocaleDateString("sv-SE"), niveau: a.details.manquant_valeur >= 10000 ? "rouge" : "orange",
+        texte: `Inventaire de ${nm(a.staff_id)} : ${a.details.ecarts || 0} produit(s) en écart, ${F0(a.details.manquant_valeur)} de marchandise manquante au prix d'achat.` }));
+      an.sort((a, b) => (b.niveau === "rouge") - (a.niveau === "rouge") || (a.date < b.date ? 1 : -1));
+      return { periode: { du: from, au: td, jours: days }, serveuses: srv, anomalies: an }; },
     gb_bl_apply({ p_scan, p_supplier, p_items }) { const c = ctx(); caisse(c); const sc = (db.scans || []).find(x => x.id === p_scan) || E("Bon de livraison introuvable.");
       if (sc.status === "applique") E("Ce bon de livraison est déjà ajouté au stock."); if (sc.status !== "lu") E("Ce bon n’a pas pu être lu. Saisissez la livraison à la main.");
       if (!Array.isArray(p_items) || !p_items.length) E("Choisissez au moins un produit à ajouter."); const got = [];

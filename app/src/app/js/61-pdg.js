@@ -12,6 +12,9 @@ function pHome() {
     unpaid.length && ["pay", `${unpaid.length} salaire(s) à payer`, monthName(cur), "paie"],
     (() => { const ps = planState(); return ps.essai ? (ps.expired ? ["star", "Essai gratuit terminé", "Choisissez votre formule", "abo"] : ["star", `Essai gratuit : ${ps.days} jour(s) restant(s)`, "Choisissez votre formule quand vous êtes prêt", "abo"]) : ps.expired ? ["star", "Abonnement expiré", "Renouvelez en un geste", "abo"] : ps.days != null && ps.days <= 7 ? ["star", `Abonnement : ${ps.days} jour(s) restant(s)`, "Renouvelez en un geste", "abo"] : null; })(),
     (() => { const r = (S.reports || [])[0]; return r && r.status === "pret" && r.ready_at && Date.now() - new Date(r.ready_at) < 3 * 864e5 ? ["bilan", "Bilan de la semaine prêt", (r.summary && r.summary.resume || "").slice(0, 90), "bilan"] : null; })(),
+    (() => { const v = vigAVerifier(), r = (V.vig && V.vig.data && V.vig.data.anomalies || []).filter(a => a.niveau === "rouge");
+      return v.length || r.length ? ["ctrl", v.length ? `Contrôle : ${v.length} serveuse(s) à vérifier` : `Contrôle : ${r.length} anomalie(s) grave(s)`,
+        v.length ? v.map(w => w.nom).join(", ") + " · " + (v[0].signaux[0] || {}).texte : r[0].texte, "ctrl"] : null; })(),
     !S.bar.niu && ["gear", "Identité légale à compléter", "Raison sociale et NIU (facultatif)", "settings"]].filter(Boolean);
   return `<div class="stack"><div class="hero-pdg"><div style="min-width:0"><span class="eyebrow">${dfr(td, { weekday: "long", day: "numeric", month: "long" })}</span><h2>${hello} ${esc(S.me.name)}</h2>
       <p>${esc(S.bar.name)} · ${here.length} employé(s) présent(s) sur ${planned.length} prévu(s)</p></div><div class="hero-num"><span>Ventes du jour</span><b class="num">${F(sum(DT.filter(sold), t => t.total))}</b></div></div>

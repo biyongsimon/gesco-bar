@@ -1,0 +1,18 @@
+/* ═══════════════ Contrôle : anomalies et score de vigilance (js/70-controle.js) ═══════════════ */
+.vg-an{border-left:4px solid var(--warn);padding-left:10px}
+.vg-an.rouge{border-left-color:var(--bad)}
+.vg-s{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.vg-s.verifier{border-color:var(--bad);background:var(--bad-soft)}
+.vg-s.surveiller{border-color:var(--warn);background:var(--warn-soft)}
+.vg-h{width:100%;display:flex;align-items:center;gap:12px;padding:10px 12px;background:none;border:0;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.vg-sc{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font:800 17px var(--display);background:var(--surface);border:3px solid var(--ok)}
+.vg-s.surveiller .vg-sc{border-color:var(--warn)}
+.vg-s.verifier .vg-sc{border-color:var(--bad)}
+.vg-s.peu .vg-sc{border-color:var(--line)}
+.vg-b{border-top:1px solid var(--line);padding:10px 12px;display:flex;flex-direction:column;gap:10px}
+.vg-sig{display:flex;flex-direction:column;gap:2px}
+.vg-h .vg-nm{flex:1 1 auto;min-width:0}
+.vg-h .pill{flex:none}
+.vg-per{flex:none;margin:0}
+.vg-per button{white-space:nowrap;padding:0 14px}
+@media (max-width:520px){.vg-per{width:100%}}

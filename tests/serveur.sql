@@ -287,6 +287,23 @@ begin
   execute 'reset role';
   perform pg_temp.ok(total = 2, 'le PDG voit les bons photographiés de son bar');
 
+  -- Contrôle (042) : faits par serveuse et anomalies, réservés à la direction
+  insert into public.tickets(bar_id, day_id, number, waitress_id, client_label, status, total, created_at)
+    values (bar, (select day_id from public.tickets where id = t1), 99999, s_srv, 'Jamais envoyée', 'draft', 600, now() - interval '3 hours');
+  perform pg_temp.as_user(u_pdg);
+  r := public.gb_vigilance(14);
+  perform pg_temp.ok((r->'periode'->>'jours')::int = 14 and jsonb_typeof(r->'anomalies') = 'array'
+    and exists (select 1 from jsonb_array_elements(r->'serveuses') s where s->>'nom' = 'Serveuse Test' and (s->>'tickets')::int >= 1
+                and (s->>'brouillons')::int = 1 and (s->>'brouillons_montant')::int = 600),
+    'le PDG voit le contrôle : ventes et commande jamais envoyée de la serveuse');
+  perform pg_temp.as_user(u_srv);
+  e := pg_temp.err('select public.gb_vigilance(14)');
+  perform pg_temp.ok(e like '%directeur ou au PDG%', 'une serveuse ne voit pas le contrôle');
+  perform pg_temp.as_user(u_cai);
+  e := pg_temp.err('select public.gb_vigilance(14)');
+  perform pg_temp.ok(e like '%directeur ou au PDG%', 'la caisse ne voit pas le contrôle');
+  delete from public.tickets where number = 99999 and bar_id = bar;
+
   -- Suspension : tout est bloqué, sauf la demande de réactivation du PDG
   update public.bars set suspended = true, suspend_reason = 'Test de suspension' where id = bar;
   perform pg_temp.as_user(u_srv);
