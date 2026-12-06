@@ -609,7 +609,7 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
     var C = window.GESCO_CONFIG; if (!C || C.mode !== "live" || !window.fetch) return;
     var tok = C.key; try { var a = JSON.parse(localStorage.getItem("gesco-auth") || "null"); if (a && a.access_token && a.expires_at * 1000 > Date.now()) tok = a.access_token; } catch (x) {}
     var body = JSON.stringify({ p_message: "DÉMARRAGE : GesCo ne s'est pas affiché" + (errs[0] ? " — " + errs[0].split("\n")[0] : " (délai dépassé)"), p_stack: errs.join("\n---\n") || null,
-      p_source: "app", p_url: location.pathname, p_tab: "démarrage", p_version: "d59eff4f", p_ua: navigator.userAgent.slice(0, 200) });
+      p_source: "app", p_url: location.pathname, p_tab: "démarrage", p_version: "5efe36fd", p_ua: navigator.userAgent.slice(0, 200) });
     var go = function (t) { return fetch(C.url + "/rest/v1/rpc/gb_log_error", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", apikey: C.key, Authorization: "Bearer " + t }, body: body }); };
     go(tok).then(function (r) { if (!r.ok && tok !== C.key) go(C.key); }).catch(function () {
       try { var q = JSON.parse(localStorage.getItem("gesco-errq") || "[]"); q.push(JSON.parse(body)); localStorage.setItem("gesco-errq", JSON.stringify(q.slice(-20))); } catch (x) {} });
@@ -645,7 +645,7 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
 "use strict";
 /* ═══════════════ Outils ═══════════════ */
 const CFG = window.GESCO_CONFIG;
-const APP_BUILD = "d59eff4f";
+const APP_BUILD = "5efe36fd";
 /* Remontée des erreurs inattendues vers la console éditeur (jamais les messages métier, réseau ou de session) */
 const ERR_SEEN = {};
 function reportErr(e, kind) {
@@ -848,12 +848,14 @@ function DemoBackend() {
     },
     gb_ticket_reject_cancel({ p_ticket }) { const c = ctx(); caisse(c); const t = tk(p_ticket); t.cancel_requested = false; log(c, "annulation_refusee", { ticket: t.number, client: t.client_label }); },
     gb_ticket_reopen({ p_ticket }) { ctx(); E("Commande déjà payée : elle est close. Pour une nouvelle consommation, même à la même table, la serveuse ouvre un nouveau ticket."); },
-    gb_remit({ p_waitress, p_received }) {
-      const c = ctx(); caisse(c); if (p_received == null || p_received === "" || +p_received < 0) E("Saisissez le montant reçu.");
-      const w = member(p_waitress), ts = db.tickets.filter(t => t.waitress_id === p_waitress && t.status === "cashed" && t.pay_method === "cash");
+    gb_remit({ p_waitress, p_received, p_tickets = null, p_id = null }) {
+      const c = ctx(); caisse(c); const old = p_id && db.remits.find(r => r.id === p_id);
+      if (old) return { expected: old.expected, received: old.received, diff: old.diff, tickets: old.ticket_count, replay: true };
+      if (p_received == null || p_received === "" || +p_received < 0) E("Saisissez le montant reçu.");
+      const w = member(p_waitress), ts = db.tickets.filter(t => t.waitress_id === p_waitress && t.status === "cashed" && t.pay_method === "cash" && (!p_tickets || p_tickets.includes(t.id)));
       if (!ts.length) E(`Aucune espèce à recevoir de ${w.name}.`);
       const exp = ts.reduce((a, t) => a + (t.received ?? t.total), 0); ts.forEach(t => { t.status = "paid"; t.paid_at = now(); });
-      db.remits.push({ id: uuid(), day_id: curDay(c), waitress_id: p_waitress, expected: exp, received: +p_received, diff: +p_received - exp, ticket_count: ts.length, created_by: c.id, created_at: now() });
+      db.remits.push({ id: p_id || uuid(), day_id: curDay(c), waitress_id: p_waitress, expected: exp, received: +p_received, diff: +p_received - exp, ticket_count: ts.length, created_by: c.id, created_at: now() });
       log(c, "versement", { serveuse: w.name, attendu: exp, recu: +p_received, ecart: +p_received - exp, tickets: ts.length });
       return { expected: exp, received: +p_received, diff: +p_received - exp, tickets: ts.length };
     },
@@ -862,7 +864,8 @@ function DemoBackend() {
       t.status = "paid"; t.paid_at = now(); log(c, "momo_confirme", { ticket: t.number, client: t.client_label, total: t.total });
     },
     gb_change_given({ p_ticket }) {
-      const c = ctx(); caisse(c); const t = tk(p_ticket); if (!(t.status === "paid" && t.change_status === "pending")) E("Validez d’abord le versement de la serveuse.");
+      const c = ctx(); caisse(c); const t = tk(p_ticket); if (t.change_status === "given") return;
+      if (!(t.status === "paid" && t.change_status === "pending")) E("Validez d’abord le versement de la serveuse.");
       t.change_status = "given"; log(c, "monnaie_remise", { ticket: t.number, client: t.client_label, montant: t.change_due });
     },
     gb_voucher_issue({ p_ticket }) {
@@ -927,13 +930,15 @@ function DemoBackend() {
       if (p_min != null && (p_min < 0 || p_min > 100000)) E("Stock minimum invalide."); if (p_pack != null && (p_pack < 1 || p_pack > 500)) E("Taille du casier invalide.");
       p.reorder_min = p_min || null; p.pack = p_pack || null; log(c, "regle_reappro", { produit: p.name, minimum: p_min, casier: p_pack }); },
     gb_kitchen_step({ p_id, p_status }) { const c = ctx(), o = (db.kitchen || []).find(x => x.id === p_id) || E("Bon cuisine introuvable.");
+      if (o.status === p_status && ["prep", "pret", "servi", "attente"].includes(p_status)) return;
       if (!["attente", "prep", "pret"].includes(o.status)) E("Ce bon n’est plus en cours.");
       if (p_status === "servi") { if (o.waitress_id !== c.id && !c.head) E("Seule la serveuse de la table (ou la cheffe de salle) récupère ce plat.");
         if (o.status !== "pret") E("Le plat n’est pas encore prêt."); o.status = "servi"; o.served_at = now(); return; }
       if (!["prep", "pret", "attente"].includes(p_status)) E("Étape inconnue."); if (c.role !== "cuisine") E("Seule la cuisine indique qu’un plat est commencé ou prêt.");
       Object.assign(o, { status: p_status, started_at: ["prep", "pret"].includes(p_status) ? (o.started_at || now()) : null, ready_at: p_status === "pret" ? now() : null, cook_id: c.id }); },
     gb_kitchen_decide({ p_id, p_choice, p_note }) { const c = ctx(); if (c.role !== "cuisine") E("C’est la cuisine qui décide du sort d’un plat annulé.");
-      const o = (db.kitchen || []).find(x => x.id === p_id) || E("Bon cuisine introuvable."); if (!["a_decider", "revente"].includes(o.status)) E("Ce plat n’attend pas de décision.");
+      const o = (db.kitchen || []).find(x => x.id === p_id) || E("Bon cuisine introuvable."); if (o.status === p_choice && o.decided_at) return;
+      if (!["a_decider", "revente"].includes(o.status)) E("Ce plat n’attend pas de décision.");
       if (!["revente", "personnel", "perte"].includes(p_choice)) E("Choix inconnu."); Object.assign(o, { status: p_choice, decided_at: now(), decided_by: c.id, note: (p_note || "").trim() || o.note });
       const p = prod(o.product_id); log(c, "plat_" + p_choice, { plat: p.name, qte: o.qty, bon: o.bon, valeur: o.qty * (p.cost || 0), motif: p_note }); },
     gb_kitchen_reuse({ p_order, p_kept }) { const c = ctx(); if (c.role !== "cuisine") E("Seule la cuisine sert un plat gardé.");
@@ -1045,10 +1050,11 @@ function DemoBackend() {
     gb_resa_status({ p_id, p_status, p_ticket }) { const c = ctx(); const r = (db.resas || []).find(x => x.id === p_id) || E("Réservation introuvable.");
       if (c.role === "serveuse") { if (p_status !== "arrivee" || !p_ticket) E("La serveuse ouvre seulement le ticket de la table réservée."); } else if (!["caisse", "pdg", "directeur"].includes(c.role)) E("Action non autorisée.");
       r.status = p_status; if (p_ticket) r.ticket_id = p_ticket; log(c, "reservation_" + p_status, { client: r.name }); },
-    gb_door_sell({ p_label, p_price, p_qty, p_method = "cash" }) { const c = ctx(); caisse(c); if (!(db.bar.opts || {}).f_porte) E("Les entrées à la porte n’est pas activé (Réglages → Options du bar).");
+    gb_door_sell({ p_label, p_price, p_qty, p_method = "cash", p_id = null }) { const c = ctx(); caisse(c); if (!(db.bar.opts || {}).f_porte) E("Les entrées à la porte n’est pas activé (Réglages → Options du bar).");
+      const old = p_id && (db.door || []).find(x => x.id === p_id); if (old) return { id: old.id, total: old.total, replay: true };
       const q = Math.round(+p_qty), pr = Math.round(+p_price); if (!(q >= 1 && q <= 500)) E("Nombre d’entrées invalide."); const d = curDay(c), tot = q * pr; db.door = db.door || [];
       let rid = null; if (p_method !== "momo" && tot > 0) { rid = uuid(); db.remits.push({ id: rid, day_id: d, waitress_id: c.id, expected: tot, received: tot, diff: 0, ticket_count: 0, created_at: now() }); }
-      const e = { id: uuid(), day_id: d, label: p_label, qty: q, unit_price: pr, total: tot, method: p_method === "momo" ? "momo" : "cash", remittance_id: rid, created_by: c.id, created_at: now() }; db.door.unshift(e); return { id: e.id, total: tot }; },
+      const e = { id: p_id || uuid(), day_id: d, label: p_label, qty: q, unit_price: pr, total: tot, method: p_method === "momo" ? "momo" : "cash", remittance_id: rid, created_by: c.id, created_at: now() }; db.door.unshift(e); return { id: e.id, total: tot }; },
     gb_door_cancel({ p_id }) { const c = ctx(); caisse(c); const e = (db.door || []).find(x => x.id === p_id) || E("Entrée introuvable.");
       if (Date.now() - new Date(e.created_at) > 15 * 60000 && c.role !== "pdg") E("Après 15 minutes, seul le PDG peut annuler une entrée."); db.door = db.door.filter(x => x !== e); if (e.remittance_id) db.remits = db.remits.filter(r => r.id !== e.remittance_id); log(c, "entree_annulee", { montant: e.total }); },
     gb_keep_add({ p_client, p_phone, p_product, p_level, p_tag }) { const c = ctx(); caisse(c); if (!(db.bar.opts || {}).f_garde) E("Les bouteilles gardées n’est pas activé (Réglages → Options du bar)."); prod(p_product);
@@ -1856,9 +1862,43 @@ const dayT = () => S.tickets.filter(t => S.day && t.day_id === S.day.id);
 let toastTimer = null;
 function toast(msg, kind) { msg = String(msg || "").replace(/^ACCES_BLOQUE:\s*/, ""); V.toast = { msg, kind }; clearTimeout(toastTimer); toastTimer = setTimeout(() => { V.toast = null; render(); }, kind === "err" ? 5200 : 2600); render(); }
 
-/* File d'attente hors ligne : les gestes de service sont appliqués tout de suite à l'écran, puis envoyés dans l'ordre */
-const QUEUE = new Set(["gb_ticket_create", "gb_ticket_set_qty", "gb_ticket_send", "gb_ticket_cash", "gb_ticket_delete", "gb_ticket_served"]);
+/* File d'attente hors ligne : les gestes de service (serveuse, caisse, cuisine) sont appliqués tout de suite à l'écran,
+   gardés sur l'appareil, puis envoyés dans l'ordre au retour du réseau. Chaque fonction serveur de cette liste accepte
+   d'être rejouée sans compter deux fois le même geste (identifiants créés par l'appareil, migration 039 pour la caisse
+   et la cuisine). applyLocal() est rejouée après chaque rechargement : elle doit rester sans effet si le serveur a déjà le geste. */
+const QUEUE = new Set(["gb_ticket_create", "gb_ticket_set_qty", "gb_ticket_send", "gb_ticket_cash", "gb_ticket_delete", "gb_ticket_served",
+  "gb_remit", "gb_change_given", "gb_ticket_reject_cancel", "gb_kitchen_step", "gb_kitchen_decide", "gb_door_sell"]);
+function applyLocalOther(op) {
+  const a = op.a, now = new Date().toISOString();
+  if (op.n === "gb_remit") {
+    if ((S.remits || []).some(r => r.id === a.p_id)) return true;
+    const ts = S.tickets.filter(t => (a.p_tickets || []).includes(t.id) && t.status === "cashed" && t.pay_method === "cash"); if (!ts.length) return true;
+    const exp = sum(ts, cashOf); ts.forEach(t => { t.status = "paid"; t.paid_at = now; t._local = 1; });
+    (S.remits = S.remits || []).unshift({ id: a.p_id, day_id: S.day && S.day.id, waitress_id: a.p_waitress, expected: exp, received: a.p_received, diff: a.p_received - exp,
+      ticket_count: ts.length, created_by: S.me.id, created_at: now, _local: 1 });
+    return true;
+  }
+  if (op.n === "gb_kitchen_step" || op.n === "gb_kitchen_decide") {
+    const o = (S.kitchen || []).find(x => x.id === a.p_id); if (!o) return true;
+    if (op.n === "gb_kitchen_decide") { if (["a_decider", "revente"].includes(o.status) && o.status !== a.p_choice) Object.assign(o, { status: a.p_choice, decided_at: now, _local: 1 }); return true; }
+    if (a.p_status === "servi") { if (o.status === "pret") Object.assign(o, { status: "servi", served_at: now, _local: 1 }); return true; }
+    if (["attente", "prep", "pret"].includes(o.status) && o.status !== a.p_status)
+      Object.assign(o, { status: a.p_status, started_at: ["prep", "pret"].includes(a.p_status) ? (o.started_at || now) : null, ready_at: a.p_status === "pret" ? now : null, cook_id: S.me.id, _local: 1 });
+    return true;
+  }
+  if (op.n === "gb_door_sell") {
+    if ((S.door || []).some(e => e.id === a.p_id)) return true;
+    const tot = a.p_price * a.p_qty, cash = a.p_method !== "momo";
+    (S.door = S.door || []).unshift({ id: a.p_id, day_id: S.day && S.day.id, label: a.p_label, qty: a.p_qty, unit_price: a.p_price, total: tot, method: cash ? "cash" : "momo",
+      created_by: S.me.id, created_at: now, _local: 1 });
+    if (cash && tot > 0) (S.remits = S.remits || []).unshift({ id: "porte-" + a.p_id, day_id: S.day && S.day.id, waitress_id: S.me.id, expected: tot, received: tot, diff: 0,
+      ticket_count: 0, created_at: now, _local: 1 });
+    return true;
+  }
+  return false;
+}
 function applyLocal(op) {
+  if (applyLocalOther(op)) return;
   const a = op.a, t = S.tickets.find(x => x.id === (a.p_ticket || a.p_id));
   if (op.n === "gb_ticket_create") { if (!t) S.tickets.unshift({ id: a.p_id, number: null, client_label: a.p_client, waitress_id: S.me.id, day_id: S.day && S.day.id, status: "draft", total: 0, items: [],
     change_due: 0, change_status: "none", corrections: 0, cancel_requested: false, created_at: new Date().toISOString(), _local: 1 }); return; }
@@ -1873,11 +1913,14 @@ function applyLocal(op) {
   if (op.n === "gb_ticket_served" && ["sent", "cashed", "paid"].includes(t.status)) t.served_at = t.served_at || new Date().toISOString();
   if (op.n === "gb_ticket_cash" && (t.status === "sent" || (isCounter(t) && t.status === "draft" && t.total > 0))) { const r = a.p_method === "cash" ? (a.p_received ?? t.total) : t.total;
     Object.assign(t, { status: isCounter(t) ? "paid" : "cashed", pay_method: a.p_method, received: r, change_due: r - t.total, change_status: r > t.total ? "pending" : "none" }); }
+  if (op.n === "gb_change_given" && t.status === "paid" && t.change_status === "pending") t.change_status = "given";
+  if (op.n === "gb_ticket_reject_cancel") t.cancel_requested = false;
   if (op.n === "gb_ticket_delete") { if (isCaisse() || t.status === "draft") { t.items.forEach(i => { if (isCounter(t)) { const p = S.products.find(x => x.id === i.product_id); if (p) p.stock += i.qty; return; }
       const h = S.holdings.find(x => x.waitress_id === t.waitress_id && x.product_id === i.product_id); if (h) h.qty += i.qty; }); t.status = "cancelled"; }
     else if (t.status === "sent") t.cancel_requested = true; }
 }
 const saveOutbox = () => LS.set(OBX, V.outbox);
+const offNote = () => V.online ? "" : " Hors ligne : envoi automatique au retour du réseau.";
 let flushing = false;
 async function flush() {
   if (flushing) return; flushing = true; let changed = false;
@@ -1885,7 +1928,9 @@ async function flush() {
     while (V.outbox.length) {
       const op = V.outbox[0];
       try { await B.rpc(op.n, op.a); V.outbox.shift(); saveOutbox(); V.online = true; changed = true; }
-      catch (e) { if (e.net) { V.online = false; break; } if (e.auth) { V.outbox = []; saveOutbox(); break; } V.outbox.shift(); saveOutbox(); changed = true; toast(e.message, "err"); }
+      catch (e) { if (e.net) { V.online = false; break; } if (e.auth) { V.outbox = []; saveOutbox(); break; }
+        // Refus du serveur à l'envoi (la situation a changé entre-temps) : le geste est abandonné et l'écran le dit
+        V.outbox.shift(); saveOutbox(); changed = true; toast("Action non enregistrée : " + e.message, "err"); }
     }
   } finally { flushing = false; }
   if (changed) refreshSoon(50); else render();
@@ -1917,7 +1962,7 @@ async function enterApp() {
   try { S = await B.load(); LS.set(SNAP, S); V.outbox.forEach(applyLocal); }
   catch (e) {
     const snap = LS.get(SNAP, null);
-    if (e.net && snap) { S = snap; V.online = false; V.outbox.forEach(applyLocal); toast("Hors ligne : dernières données affichées. Vos tickets seront envoyés au retour du réseau."); }
+    if (e.net && snap) { S = snap; V.online = false; V.outbox.forEach(applyLocal); toast("Hors ligne : dernières données affichées. Vos gestes seront envoyés au retour du réseau."); }
     else { await logout(true); toast(e.message, "err"); return; }
   }
   V.tab = navFor()[0]; setTimeout(pushSub, 1500);
@@ -2073,13 +2118,19 @@ A.served = d => { call("gb_ticket_served", { p_ticket: d.t }); toast("Commande m
 A.showV = d => { const v = S.vouchers.find(x => x.id === d.v); if (v) { V.menu = false; V.modal = { type: "voucher", v }; render(); } };
 
 // Caisse
-A.remit = d => run(async () => { const r = num("rem_" + d.w); if (r == null) throw bizErr("Saisissez le montant reçu.");
-  const x = await call("gb_remit", { p_waitress: d.w, p_received: r }); delete V.f["rem_" + d.w];
-  toast(x.diff === 0 ? `Versement validé : ${F(x.received)}.` : `Versement validé avec un écart de ${F(x.diff)}.`, x.diff < 0 ? "err" : ""); await refresh(); });
+A.remit = d => run(async () => { const r = num("rem_" + d.w); if (r == null || r < 0) throw bizErr("Saisissez le montant reçu.");
+  // Seuls les tickets affichés à la caissière entrent dans ce versement (même hors ligne, même si la serveuse encaisse entre-temps)
+  const ts = S.tickets.filter(t => t.waitress_id === d.w && t.status === "cashed" && t.pay_method === "cash");
+  if (!ts.length) throw bizErr("Aucune espèce à recevoir de cette serveuse.");
+  const diff = r - sum(ts, cashOf);
+  await call("gb_remit", { p_waitress: d.w, p_received: r, p_tickets: ts.map(t => t.id), p_id: uuid() }); delete V.f["rem_" + d.w];
+  toast((diff === 0 ? `Versement validé : ${F(r)}.` : `Versement validé avec un écart de ${F(diff)}.`) + offNote(), diff < 0 ? "err" : ""); });
 A.momoOk = d => run(async () => { await call("gb_momo_confirm", { p_ticket: d.t }); toast("Paiement Mobile Money confirmé."); await refresh(); });
-A.changeGiven = d => run(async () => { await call("gb_change_given", { p_ticket: d.t }); toast("Monnaie remise à la serveuse."); await refresh(); });
-A.voucher = d => run(async () => { const v = await call("gb_voucher_issue", { p_ticket: d.t }); await refresh(); V.modal = { type: "voucher", v: S.vouchers.find(x => x.id === v.id) || v }; });
-A.rejectCancel = d => run(async () => { await call("gb_ticket_reject_cancel", { p_ticket: d.t }); toast("Annulation refusée."); await refresh(); });
+A.changeGiven = d => run(async () => { await call("gb_change_given", { p_ticket: d.t }); toast("Monnaie remise à la serveuse." + offNote()); });
+A.voucher = d => run(async () => {
+  if (!V.online) throw bizErr("Le bon de reliquat a besoin du réseau pour créer un code vérifiable. Gardez le reliquat en attente : vous pourrez remettre la monnaie ou émettre le bon au retour du réseau.");
+  const v = await call("gb_voucher_issue", { p_ticket: d.t }); await refresh(); V.modal = { type: "voucher", v: S.vouchers.find(x => x.id === v.id) || v }; });
+A.rejectCancel = d => run(async () => { await call("gb_ticket_reject_cancel", { p_ticket: d.t }); toast("Annulation refusée." + offNote()); });
 A.acceptCancel = d => run(async () => { await B.rpc("gb_ticket_delete", { p_ticket: d.t }); toast("Ticket annulé, bouteilles rendues à la serveuse."); await refresh(); });
 A.reopen = d => ask("Rouvrir ce ticket ?", "Le paiement sera annulé et le ticket redeviendra modifiable. Un bon éventuel sera invalidé.", "Rouvrir", "reopenGo", d);
 A.reopenGo = d => run(async () => { await call("gb_ticket_reopen", { p_ticket: d.t }); V.open[d.t] = true; toast("Ticket rouvert."); await refresh(); });
@@ -2719,8 +2770,9 @@ A.kdsOff = () => { V.kds = false; LS.del("gesco-kds"); try { if (document.fullsc
 A.kTab = d => { V.kt = d.v; render(); };
 A.kReuse = d => run(async () => { await B.rpc("gb_kitchen_reuse", { p_order: d.id, p_kept: d.k }); await refresh(); toast("Plat gardé servi : le bon passe en « Prêt », la serveuse est prévenue."); });
 setInterval(() => { if (kdsActive() && !V.modal && document.visibilityState === "visible") { lastAct = Date.now(); render(); } }, 15000);
-A.kStep = d => run(async () => { await B.rpc("gb_kitchen_step", { p_id: d.id, p_status: d.v }); await refresh(); if (d.v === "pret") toast("Plat prêt : la serveuse est prévenue."); });
-A.kPick = d => run(async () => { await B.rpc("gb_kitchen_step", { p_id: d.id, p_status: "servi" }); await refresh(); toast("Plat récupéré : servez-le à la bonne table."); });
+A.kStep = d => run(async () => { await call("gb_kitchen_step", { p_id: d.id, p_status: d.v });
+  if (d.v === "pret") toast(V.online ? "Plat prêt : la serveuse est prévenue." : "Plat prêt. Hors ligne : appelez la serveuse, son téléphone sera prévenu au retour du réseau."); });
+A.kPick = d => run(async () => { await call("gb_kitchen_step", { p_id: d.id, p_status: "servi" }); toast("Plat récupéré : servez-le à la bonne table." + offNote()); });
 A.kitchenToggle = () => run(async () => { const on = !S.bar.kitchen_on; await B.rpc("gb_kitchen_toggle", { p_on: on }); await refresh();
   toast(on ? "Module Cuisine activé : ajoutez vos plats (catégorie Cuisine) et un cuisinier dans Équipe." : "Module Cuisine désactivé."); });
 setInterval(() => { if (V.screen === "app" && V.tab === "kitchen" && !V.modal && document.visibilityState === "visible") render(); }, 30000);
@@ -2840,7 +2892,7 @@ function kDecide() {
   if (lost.length) h += `<div class="card"><div class="between"><h3>Pertes et repas du personnel (journée)</h3><b class="num">${F(sum(lost, valO))}</b></div><div class="list">${lost.map(o => `<div class="li"><div class="grow">${o.qty}× ${esc(prodName(o.product_id))} <span class="mu">· ${o.status === "perte" ? "perte" : "repas du personnel"}${o.note ? " · " + esc(o.note) : ""}</span></div><span class="mu num">${valO(o) ? F(valO(o)) : ""}</span></div>`).join("")}</div></div>`;
   return h;
 }
-const kDecGo = (id, v, note) => run(async () => { await B.rpc("gb_kitchen_decide", { p_id: id, p_choice: v, p_note: note }); V.modal = null; await refresh();
+const kDecGo = (id, v, note) => run(async () => { await call("gb_kitchen_decide", { p_id: id, p_choice: v, p_note: note }); V.modal = null;
   toast(v === "revente" ? "Plat gardé : il sera proposé (♻) dès qu’une serveuse commande le même plat." : v === "personnel" ? "Noté : repas du personnel." : "Perte enregistrée avec son coût."); });
 A.kDec = d => { if (d.v === "perte") { V.f.kd_note = ""; V.modal = { type: "kloss", id: d.id }; render(); return; } kDecGo(d.id, d.v, ""); };
 A.kLossGo = () => kDecGo(V.modal.id, "perte", V.f.kd_note || "");
@@ -3022,7 +3074,8 @@ function vPorte() {
 }
 A.dqStep = d => { V.f.dq_n = Math.max(1, Math.min(50, (num("dq_n") || 1) + +d.v)); render(); };
 A.doorSell = d => run(async () => { const t = doorTarifs()[+d.i], q = Math.max(1, num("dq_n") || 1);
-  await B.rpc("gb_door_sell", { p_label: t.l, p_price: t.p, p_qty: q, p_method: V.f.dq_m || "cash" }); V.f.dq_n = 1; await refresh(); toast(`${q} × ${t.l} : ${F(t.p * q)} enregistré.`); });
+  if ((V.f.dq_m || "cash") === "momo" && !V.online) throw bizErr("Hors ligne : le paiement Mobile Money ne peut pas être vérifié. Encaissez en espèces ou attendez le réseau.");
+  await call("gb_door_sell", { p_label: t.l, p_price: t.p, p_qty: q, p_method: V.f.dq_m || "cash", p_id: uuid() }); V.f.dq_n = 1; toast(`${q} × ${t.l} : ${F(t.p * q)} enregistré.` + offNote()); });
 A.doorX = d => run(async () => { await B.rpc("gb_door_cancel", { p_id: d.id }); await refresh(); toast("Entrée annulée."); });
 
 // Bouteilles gardées au nom du client

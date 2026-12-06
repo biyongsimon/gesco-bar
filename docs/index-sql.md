@@ -53,6 +53,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `036d_factures_conservation.sql` | 036d : un reçu ou une facture se conserve dix ans (pièce comptable), même si le bar ou le paiement est supprimé. |
 | `037_recu_notification.sql` | 037 : dès que le reçu PDF est prêt, notification au PDG (et à la personne qui a payé, si c'est le directeur), |
 | `038_durcissement.sql` | 038 · Durcissement (audit du 5 décembre 2026, conseils de sécurité et de performance Supabase) |
+| `039_hors_ligne_caisse_cuisine.sql` | 039 · Caisse et cuisine hors ligne : gestes rejouables sans doublon |
 
 ## Tables (47)
 
@@ -117,7 +118,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_bar_logo` | 030_logo_rapport_pdf | 030_logo_rapport_pdf |
 | `public.gb_bar_opts` | 029_rappel_versement | 036_factures * |
 | `public.gb_bar_update` | 001_gesco_bar | 001_gesco_bar |
-| `public.gb_change_given` | 001_gesco_bar | 001_gesco_bar |
+| `public.gb_change_given` | 001_gesco_bar | 039_hors_ligne_caisse_cuisine |
 | `public.gb_clock_in` | 006_roles_planning_presence_paie | 006_roles_planning_presence_paie |
 | `public.gb_clock_out` | 006_roles_planning_presence_paie | 020_cheffe_releve_cuisine_marche |
 | `public.gb_credit_client_save` | 032_ardoise | 032_ardoise |
@@ -127,7 +128,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_credit_validate` | 032_ardoise | 032_ardoise |
 | `public.gb_day_close` | 001_gesco_bar | 034_lounge |
 | `public.gb_door_cancel` | 034_lounge | 034_lounge |
-| `public.gb_door_sell` | 034_lounge | 034_lounge |
+| `public.gb_door_sell` | 034_lounge | 039_hors_ligne_caisse_cuisine |
 | `public.gb_dotation` | 001_gesco_bar | 001_gesco_bar |
 | `public.gb_feedback_send` | 012_avis | 012_avis |
 | `public.gb_fill_missing` | 001_gesco_bar | 001_gesco_bar |
@@ -135,10 +136,10 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_handover_confirm` | 020_cheffe_releve_cuisine_marche | 020_cheffe_releve_cuisine_marche |
 | `public.gb_keep_add` | 034_lounge | 034_lounge |
 | `public.gb_keep_close` | 034_lounge | 034_lounge |
-| `public.gb_kitchen_decide` | 020_cheffe_releve_cuisine_marche | 023_roles_cuisine_commande_close |
+| `public.gb_kitchen_decide` | 020_cheffe_releve_cuisine_marche | 039_hors_ligne_caisse_cuisine |
 | `public.gb_kitchen_reuse` | 021_cuisine_plat_garde_au_choix | 023_roles_cuisine_commande_close |
 | `public.gb_kitchen_stats` | 031_production_cuisine | 031_production_cuisine |
-| `public.gb_kitchen_step` | 018_module_cuisine | 023_roles_cuisine_commande_close |
+| `public.gb_kitchen_step` | 018_module_cuisine | 039_hors_ligne_caisse_cuisine |
 | `public.gb_kitchen_toggle` | 018_module_cuisine | 035_formules_par_etablissement * |
 | `public.gb_leave_decide` | 006_roles_planning_presence_paie | 007_paiements_qr_abonnement |
 | `public.gb_leave_request` | 006_roles_planning_presence_paie | 006_roles_planning_presence_paie |
@@ -169,7 +170,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_reactivation_state` | 025_reactivation_suspension | 025_reactivation_suspension |
 | `public.gb_reappro` | 016_reappro_bons_commande | 019_cuisine_reappro_planning_auto |
 | `public.gb_recipe_set` | 018_module_cuisine | 019_cuisine_reappro_planning_auto |
-| `public.gb_remit` | 001_gesco_bar | 001_gesco_bar |
+| `public.gb_remit` | 001_gesco_bar | 039_hors_ligne_caisse_cuisine |
 | `public.gb_resa_save` | 034_lounge | 034_lounge |
 | `public.gb_resa_status` | 034_lounge | 034_lounge |
 | `public.gb_revenue` | 001_gesco_bar | 001_gesco_bar |

@@ -14,7 +14,7 @@ function kDecide() {
   if (lost.length) h += `<div class="card"><div class="between"><h3>Pertes et repas du personnel (journée)</h3><b class="num">${F(sum(lost, valO))}</b></div><div class="list">${lost.map(o => `<div class="li"><div class="grow">${o.qty}× ${esc(prodName(o.product_id))} <span class="mu">· ${o.status === "perte" ? "perte" : "repas du personnel"}${o.note ? " · " + esc(o.note) : ""}</span></div><span class="mu num">${valO(o) ? F(valO(o)) : ""}</span></div>`).join("")}</div></div>`;
   return h;
 }
-const kDecGo = (id, v, note) => run(async () => { await B.rpc("gb_kitchen_decide", { p_id: id, p_choice: v, p_note: note }); V.modal = null; await refresh();
+const kDecGo = (id, v, note) => run(async () => { await call("gb_kitchen_decide", { p_id: id, p_choice: v, p_note: note }); V.modal = null;
   toast(v === "revente" ? "Plat gardé : il sera proposé (♻) dès qu’une serveuse commande le même plat." : v === "personnel" ? "Noté : repas du personnel." : "Perte enregistrée avec son coût."); });
 A.kDec = d => { if (d.v === "perte") { V.f.kd_note = ""; V.modal = { type: "kloss", id: d.id }; render(); return; } kDecGo(d.id, d.v, ""); };
 A.kLossGo = () => kDecGo(V.modal.id, "perte", V.f.kd_note || "");

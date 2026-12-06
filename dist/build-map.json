@@ -166,216 +166,216 @@
 "file": "app/src/app/js/10-moteur-demo.js",
 "line": 1,
 "from": 751,
-"lines": 767
+"lines": 773
 },
 {
 "file": "app/src/app/js/11-moteur-en-ligne.js",
 "line": 1,
-"from": 1518,
+"from": 1524,
 "lines": 119
 },
 {
 "file": "app/src/app/js/20-etat.js",
 "line": 1,
-"from": 1637,
+"from": 1643,
 "lines": 3
 },
 {
 "file": "supabase/functions/gesco-factures/render.js",
 "line": 1,
-"from": 1640,
+"from": 1646,
 "lines": 154
 },
 {
 "file": "app/src/app/js/20-etat.js",
 "line": 5,
-"from": 1794,
-"lines": 160
+"from": 1800,
+"lines": 199
 },
 {
 "file": "app/src/app/js/30-actions.js",
 "line": 1,
-"from": 1954,
-"lines": 211
+"from": 1999,
+"lines": 217
 },
 {
 "file": "app/src/app/js/40-connexion.js",
 "line": 1,
-"from": 2165,
+"from": 2216,
 "lines": 50
 },
 {
 "file": "app/src/app/js/41-composants.js",
 "line": 1,
-"from": 2215,
+"from": 2266,
 "lines": 241
 },
 {
 "file": "app/src/app/js/42-emballages.js",
 "line": 1,
-"from": 2456,
+"from": 2507,
 "lines": 54
 },
 {
 "file": "app/src/app/js/43-documents-pdf.js",
 "line": 1,
-"from": 2510,
+"from": 2561,
 "lines": 147
 },
 {
 "file": "app/src/app/js/44-cuisine.js",
 "line": 1,
-"from": 2657,
-"lines": 92
+"from": 2708,
+"lines": 93
 },
 {
 "file": "app/src/app/js/45-salle-et-releve.js",
 "line": 1,
-"from": 2749,
+"from": 2801,
 "lines": 78
 },
 {
 "file": "app/src/app/js/46-cuisine-marche.js",
 "line": 1,
-"from": 2827,
+"from": 2879,
 "lines": 69
 },
 {
 "file": "app/src/app/js/47-impression.js",
 "line": 1,
-"from": 2896,
+"from": 2948,
 "lines": 66
 },
 {
 "file": "app/src/app/js/48-lounge.js",
 "line": 1,
-"from": 2962,
-"lines": 90
+"from": 3014,
+"lines": 91
 },
 {
 "file": "app/src/app/js/49-ardoise-production-tickets.js",
 "line": 1,
-"from": 3052,
+"from": 3105,
 "lines": 187
 },
 {
 "file": "app/src/app/js/50-serveuse.js",
 "line": 1,
-"from": 3239,
+"from": 3292,
 "lines": 22
 },
 {
 "file": "app/src/app/js/51-rubriques.js",
 "line": 1,
-"from": 3261,
+"from": 3314,
 "lines": 80
 },
 {
 "file": "app/src/app/js/52-avis.js",
 "line": 1,
-"from": 3341,
+"from": 3394,
 "lines": 35
 },
 {
 "file": "app/src/app/js/53-aide.js",
 "line": 1,
-"from": 3376,
+"from": 3429,
 "lines": 56
 },
 {
 "file": "app/src/app/js/54-verrou-et-dates.js",
 "line": 1,
-"from": 3432,
+"from": 3485,
 "lines": 42
 },
 {
 "file": "app/src/app/js/55-entete-menu.js",
 "line": 1,
-"from": 3474,
+"from": 3527,
 "lines": 98
 },
 {
 "file": "app/src/app/js/56-caisse.js",
 "line": 1,
-"from": 3572,
+"from": 3625,
 "lines": 15
 },
 {
 "file": "app/src/app/js/57-directeur.js",
 "line": 1,
-"from": 3587,
+"from": 3640,
 "lines": 31
 },
 {
 "file": "app/src/app/js/58-presences.js",
 "line": 1,
-"from": 3618,
+"from": 3671,
 "lines": 30
 },
 {
 "file": "app/src/app/js/59-planning.js",
 "line": 1,
-"from": 3648,
+"from": 3701,
 "lines": 186
 },
 {
 "file": "app/src/app/js/60-mon-espace.js",
 "line": 1,
-"from": 3834,
+"from": 3887,
 "lines": 20
 },
 {
 "file": "app/src/app/js/61-pdg.js",
 "line": 1,
-"from": 3854,
+"from": 3907,
 "lines": 54
 },
 {
 "file": "app/src/app/js/62-vues-gestion.js",
 "line": 1,
-"from": 3908,
+"from": 3961,
 "lines": 156
 },
 {
 "file": "app/src/app/js/63-paiement-qr.js",
 "line": 1,
-"from": 4064,
+"from": 4117,
 "lines": 94
 },
 {
 "file": "app/src/app/js/64-abonnement-reglages.js",
 "line": 1,
-"from": 4158,
+"from": 4211,
 "lines": 215
 },
 {
 "file": "app/src/app/js/65-actions-gestion.js",
 "line": 1,
-"from": 4373,
+"from": 4426,
 "lines": 107
 },
 {
 "file": "app/src/app/js/66-comptabilite.js",
 "line": 1,
-"from": 4480,
+"from": 4533,
 "lines": 75
 },
 {
 "file": "app/src/app/js/67-fenetres.js",
 "line": 1,
-"from": 4555,
+"from": 4608,
 "lines": 97
 },
 {
 "file": "app/src/app/js/90-rendu-et-demarrage.js",
 "line": 1,
-"from": 4652,
+"from": 4705,
 "lines": 51
 },
 {
 "file": "app/src/app/index.html",
 "line": 61,
-"from": 4703,
+"from": 4756,
 "lines": 1
 }
 ],

@@ -2719,6 +2719,7 @@ AS $function$
 declare c record; t public.tickets;
 begin
   select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
+  if exists (select 1 from public.tickets where id = p_ticket and bar_id = c.bid and change_status = 'given') then return; end if;
   update public.tickets set change_status = 'given', updated_at = now()
   where id = p_ticket and bar_id = c.bid and change_status = 'pending' and status = 'paid' returning * into t;
   if t.id is null then raise exception 'Validez d''abord le versement de la serveuse.'; end if;
@@ -2979,17 +2980,21 @@ begin
 end $function$
 ;
 
--- public.gb_door_sell(p_label text, p_price integer, p_qty integer, p_method text) · exécutable par : authenticated
-CREATE OR REPLACE FUNCTION public.gb_door_sell(p_label text, p_price integer, p_qty integer, p_method text DEFAULT 'cash'::text)
+-- public.gb_door_sell(p_label text, p_price integer, p_qty integer, p_method text, p_id uuid) · exécutable par : authenticated
+CREATE OR REPLACE FUNCTION public.gb_door_sell(p_label text, p_price integer, p_qty integer, p_method text DEFAULT 'cash'::text, p_id uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-declare c record; d uuid; rid uuid; nid uuid;
+declare c record; d uuid; rid uuid; nid uuid; e public.door_entries;
 begin
   select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
   perform gb_private.need_opt(c.bid, 'f_porte', 'Les entrées à la porte');
+  if p_id is not null then
+    select * into e from public.door_entries where id = p_id and bar_id = c.bid;
+    if found then return jsonb_build_object('id', e.id, 'total', e.total, 'replay', true); end if;
+  end if;
   if length(trim(coalesce(p_label, ''))) = 0 then raise exception 'Choisissez le tarif.'; end if;
   if p_qty is null or p_qty < 1 or p_qty > 500 then raise exception 'Nombre d''entrées invalide.'; end if;
   if p_price is null or p_price < 0 then raise exception 'Prix invalide.'; end if;
@@ -2998,8 +3003,8 @@ begin
   if p_method = 'cash' and p_price * p_qty > 0 then
     insert into public.remittances(bar_id, day_id, waitress_id, expected, received, ticket_count, created_by) values (c.bid, d, c.sid, p_price * p_qty, p_price * p_qty, 0, c.sid) returning id into rid;
   end if;
-  insert into public.door_entries(bar_id, day_id, label, qty, unit_price, total, method, remittance_id, created_by)
-  values (c.bid, d, trim(p_label), p_qty, p_price, p_price * p_qty, p_method, rid, c.sid) returning id into nid;
+  insert into public.door_entries(id, bar_id, day_id, label, qty, unit_price, total, method, remittance_id, created_by)
+  values (coalesce(p_id, gen_random_uuid()), c.bid, d, trim(p_label), p_qty, p_price, p_price * p_qty, p_method, rid, c.sid) returning id into nid;
   return jsonb_build_object('id', nid, 'total', p_price * p_qty);
 end $function$
 ;
@@ -3234,6 +3239,7 @@ begin
   if c.srole <> 'cuisine' then raise exception 'C''est la cuisine qui décide du sort d''un plat annulé.'; end if;
   select * into o from public.kitchen_orders where id = p_id and bar_id = c.bid for update;
   if not found then raise exception 'Bon cuisine introuvable.'; end if;
+  if o.status = p_choice and o.decided_at is not null then return; end if;
   if o.status not in ('a_decider', 'revente') then raise exception 'Ce plat n''attend pas de décision.'; end if;
   if p_choice not in ('revente', 'personnel', 'perte') then raise exception 'Choix inconnu.'; end if;
   select * into p from public.products where id = o.product_id;
@@ -3314,6 +3320,7 @@ begin
   select * into c from gb_private.ctx();
   select * into o from public.kitchen_orders where id = p_id and bar_id = c.bid for update;
   if not found then raise exception 'Bon cuisine introuvable.'; end if;
+  if o.status = p_status and p_status in ('prep', 'pret', 'servi', 'attente') then return; end if;
   if o.status not in ('attente', 'prep', 'pret') then raise exception 'Ce bon n''est plus en cours.'; end if;
   if p_status = 'servi' then
     if o.waitress_id <> c.sid and not gb_private.is_head() then raise exception 'Seule la serveuse de la table (ou la cheffe de salle) récupère ce plat.'; end if;
@@ -4487,27 +4494,33 @@ begin
 end $function$
 ;
 
--- public.gb_remit(p_waitress uuid, p_received integer) · exécutable par : authenticated
-CREATE OR REPLACE FUNCTION public.gb_remit(p_waitress uuid, p_received integer)
+-- public.gb_remit(p_waitress uuid, p_received integer, p_tickets uuid[], p_id uuid) · exécutable par : authenticated
+CREATE OR REPLACE FUNCTION public.gb_remit(p_waitress uuid, p_received integer, p_tickets uuid[] DEFAULT NULL::uuid[], p_id uuid DEFAULT NULL::uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-declare c record; exp int; n int; d uuid; w text;
+declare c record; exp int; n int; d uuid; w text; r public.remittances;
 begin
   select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
+  if p_id is not null then
+    select * into r from public.remittances where id = p_id and bar_id = c.bid;
+    if found then return jsonb_build_object('expected', r.expected, 'received', r.received, 'diff', r.diff, 'tickets', r.ticket_count, 'replay', true); end if;
+  end if;
   if p_received is null or p_received < 0 then raise exception 'Saisissez le montant reçu.'; end if;
   select name into w from public.staff where id = p_waitress and bar_id = c.bid;
   if w is null then raise exception 'Serveuse introuvable.'; end if;
   select coalesce(sum(coalesce(received, total)), 0), count(*) into exp, n
-  from public.tickets where bar_id = c.bid and waitress_id = p_waitress and status = 'cashed' and pay_method = 'cash';
+  from public.tickets where bar_id = c.bid and waitress_id = p_waitress and status = 'cashed' and pay_method = 'cash'
+    and (p_tickets is null or id = any(p_tickets));
   if n = 0 then raise exception 'Aucune espèce à recevoir de %.', w; end if;
   update public.tickets set status = 'paid', paid_at = now(), updated_at = now()
-  where bar_id = c.bid and waitress_id = p_waitress and status = 'cashed' and pay_method = 'cash';
+  where bar_id = c.bid and waitress_id = p_waitress and status = 'cashed' and pay_method = 'cash'
+    and (p_tickets is null or id = any(p_tickets));
   d := gb_private.current_day(c.bid, c.sid);
-  insert into public.remittances(bar_id, day_id, waitress_id, expected, received, ticket_count, created_by)
-  values (c.bid, d, p_waitress, exp, p_received, n, c.sid);
+  insert into public.remittances(id, bar_id, day_id, waitress_id, expected, received, ticket_count, created_by)
+  values (coalesce(p_id, gen_random_uuid()), c.bid, d, p_waitress, exp, p_received, n, c.sid);
   perform gb_private.log(c.bid, c.sid, 'versement', jsonb_build_object('serveuse', w, 'attendu', exp, 'recu', p_received, 'ecart', p_received - exp, 'tickets', n));
   return jsonb_build_object('expected', exp, 'received', p_received, 'diff', p_received - exp, 'tickets', n);
 end $function$

@@ -2,6 +2,14 @@
 
 Les changements les plus récents en haut. Chaque entrée dit ce qui change pour l'utilisateur, puis les migrations et fonctions concernées.
 
+## v4.31 — La caisse et la cuisine continuent sans réseau (6 décembre 2026)
+- Caisse hors ligne : valider un versement (seuls les tickets affichés à la caissière y entrent), marquer la monnaie remise, refuser une annulation, vendre des entrées à la porte en espèces. Les ventes au comptoir l'étaient déjà.
+- Cuisine hors ligne : plat commencé, prêt, sort d'un plat annulé ; la serveuse confirme aussi le retrait hors ligne.
+- Tout est gardé sur l'appareil et envoyé dans l'ordre au retour du réseau ; un geste envoyé deux fois n'est compté qu'une fois.
+- Restent en ligne seulement : bon de reliquat (code vérifiable) et Mobile Money ; l'écran l'explique.
+- Migration 039 : `gb_remit` (tickets vus, identifiant de versement), `gb_door_sell` (identifiant d'entrée), `gb_change_given`, `gb_kitchen_step`, `gb_kitchen_decide` rejouables.
+- Tests : 2 scénarios d'interface avec coupure simulée (31 au total), tests serveur des gestes rejoués.
+
 ## v4.30 — Code remis en ordre pour la reprise par un développeur (5 décembre 2026)
 - Code source découpé en modules : `app/src/app/` (squelette, 8 feuilles de style, 37 modules JavaScript par domaine) et `app/src/console/`, assemblés par `app/build.py` ; pages générées identiques octet pour octet à la version précédente.
 - Contrôle automatique du code (ESLint) sur l'application, la console et les fonctions edge, au CI ; erreurs affichées avec le fichier source et la ligne (`dist/build-map.json`).

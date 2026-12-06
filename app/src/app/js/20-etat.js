@@ -67,9 +67,43 @@ const dayT = () => S.tickets.filter(t => S.day && t.day_id === S.day.id);
 let toastTimer = null;
 function toast(msg, kind) { msg = String(msg || "").replace(/^ACCES_BLOQUE:\s*/, ""); V.toast = { msg, kind }; clearTimeout(toastTimer); toastTimer = setTimeout(() => { V.toast = null; render(); }, kind === "err" ? 5200 : 2600); render(); }
 
-/* File d'attente hors ligne : les gestes de service sont appliqués tout de suite à l'écran, puis envoyés dans l'ordre */
-const QUEUE = new Set(["gb_ticket_create", "gb_ticket_set_qty", "gb_ticket_send", "gb_ticket_cash", "gb_ticket_delete", "gb_ticket_served"]);
+/* File d'attente hors ligne : les gestes de service (serveuse, caisse, cuisine) sont appliqués tout de suite à l'écran,
+   gardés sur l'appareil, puis envoyés dans l'ordre au retour du réseau. Chaque fonction serveur de cette liste accepte
+   d'être rejouée sans compter deux fois le même geste (identifiants créés par l'appareil, migration 039 pour la caisse
+   et la cuisine). applyLocal() est rejouée après chaque rechargement : elle doit rester sans effet si le serveur a déjà le geste. */
+const QUEUE = new Set(["gb_ticket_create", "gb_ticket_set_qty", "gb_ticket_send", "gb_ticket_cash", "gb_ticket_delete", "gb_ticket_served",
+  "gb_remit", "gb_change_given", "gb_ticket_reject_cancel", "gb_kitchen_step", "gb_kitchen_decide", "gb_door_sell"]);
+function applyLocalOther(op) {
+  const a = op.a, now = new Date().toISOString();
+  if (op.n === "gb_remit") {
+    if ((S.remits || []).some(r => r.id === a.p_id)) return true;
+    const ts = S.tickets.filter(t => (a.p_tickets || []).includes(t.id) && t.status === "cashed" && t.pay_method === "cash"); if (!ts.length) return true;
+    const exp = sum(ts, cashOf); ts.forEach(t => { t.status = "paid"; t.paid_at = now; t._local = 1; });
+    (S.remits = S.remits || []).unshift({ id: a.p_id, day_id: S.day && S.day.id, waitress_id: a.p_waitress, expected: exp, received: a.p_received, diff: a.p_received - exp,
+      ticket_count: ts.length, created_by: S.me.id, created_at: now, _local: 1 });
+    return true;
+  }
+  if (op.n === "gb_kitchen_step" || op.n === "gb_kitchen_decide") {
+    const o = (S.kitchen || []).find(x => x.id === a.p_id); if (!o) return true;
+    if (op.n === "gb_kitchen_decide") { if (["a_decider", "revente"].includes(o.status) && o.status !== a.p_choice) Object.assign(o, { status: a.p_choice, decided_at: now, _local: 1 }); return true; }
+    if (a.p_status === "servi") { if (o.status === "pret") Object.assign(o, { status: "servi", served_at: now, _local: 1 }); return true; }
+    if (["attente", "prep", "pret"].includes(o.status) && o.status !== a.p_status)
+      Object.assign(o, { status: a.p_status, started_at: ["prep", "pret"].includes(a.p_status) ? (o.started_at || now) : null, ready_at: a.p_status === "pret" ? now : null, cook_id: S.me.id, _local: 1 });
+    return true;
+  }
+  if (op.n === "gb_door_sell") {
+    if ((S.door || []).some(e => e.id === a.p_id)) return true;
+    const tot = a.p_price * a.p_qty, cash = a.p_method !== "momo";
+    (S.door = S.door || []).unshift({ id: a.p_id, day_id: S.day && S.day.id, label: a.p_label, qty: a.p_qty, unit_price: a.p_price, total: tot, method: cash ? "cash" : "momo",
+      created_by: S.me.id, created_at: now, _local: 1 });
+    if (cash && tot > 0) (S.remits = S.remits || []).unshift({ id: "porte-" + a.p_id, day_id: S.day && S.day.id, waitress_id: S.me.id, expected: tot, received: tot, diff: 0,
+      ticket_count: 0, created_at: now, _local: 1 });
+    return true;
+  }
+  return false;
+}
 function applyLocal(op) {
+  if (applyLocalOther(op)) return;
   const a = op.a, t = S.tickets.find(x => x.id === (a.p_ticket || a.p_id));
   if (op.n === "gb_ticket_create") { if (!t) S.tickets.unshift({ id: a.p_id, number: null, client_label: a.p_client, waitress_id: S.me.id, day_id: S.day && S.day.id, status: "draft", total: 0, items: [],
     change_due: 0, change_status: "none", corrections: 0, cancel_requested: false, created_at: new Date().toISOString(), _local: 1 }); return; }
@@ -84,11 +118,14 @@ function applyLocal(op) {
   if (op.n === "gb_ticket_served" && ["sent", "cashed", "paid"].includes(t.status)) t.served_at = t.served_at || new Date().toISOString();
   if (op.n === "gb_ticket_cash" && (t.status === "sent" || (isCounter(t) && t.status === "draft" && t.total > 0))) { const r = a.p_method === "cash" ? (a.p_received ?? t.total) : t.total;
     Object.assign(t, { status: isCounter(t) ? "paid" : "cashed", pay_method: a.p_method, received: r, change_due: r - t.total, change_status: r > t.total ? "pending" : "none" }); }
+  if (op.n === "gb_change_given" && t.status === "paid" && t.change_status === "pending") t.change_status = "given";
+  if (op.n === "gb_ticket_reject_cancel") t.cancel_requested = false;
   if (op.n === "gb_ticket_delete") { if (isCaisse() || t.status === "draft") { t.items.forEach(i => { if (isCounter(t)) { const p = S.products.find(x => x.id === i.product_id); if (p) p.stock += i.qty; return; }
       const h = S.holdings.find(x => x.waitress_id === t.waitress_id && x.product_id === i.product_id); if (h) h.qty += i.qty; }); t.status = "cancelled"; }
     else if (t.status === "sent") t.cancel_requested = true; }
 }
 const saveOutbox = () => LS.set(OBX, V.outbox);
+const offNote = () => V.online ? "" : " Hors ligne : envoi automatique au retour du réseau.";
 let flushing = false;
 async function flush() {
   if (flushing) return; flushing = true; let changed = false;
@@ -96,7 +133,9 @@ async function flush() {
     while (V.outbox.length) {
       const op = V.outbox[0];
       try { await B.rpc(op.n, op.a); V.outbox.shift(); saveOutbox(); V.online = true; changed = true; }
-      catch (e) { if (e.net) { V.online = false; break; } if (e.auth) { V.outbox = []; saveOutbox(); break; } V.outbox.shift(); saveOutbox(); changed = true; toast(e.message, "err"); }
+      catch (e) { if (e.net) { V.online = false; break; } if (e.auth) { V.outbox = []; saveOutbox(); break; }
+        // Refus du serveur à l'envoi (la situation a changé entre-temps) : le geste est abandonné et l'écran le dit
+        V.outbox.shift(); saveOutbox(); changed = true; toast("Action non enregistrée : " + e.message, "err"); }
     }
   } finally { flushing = false; }
   if (changed) refreshSoon(50); else render();
@@ -128,7 +167,7 @@ async function enterApp() {
   try { S = await B.load(); LS.set(SNAP, S); V.outbox.forEach(applyLocal); }
   catch (e) {
     const snap = LS.get(SNAP, null);
-    if (e.net && snap) { S = snap; V.online = false; V.outbox.forEach(applyLocal); toast("Hors ligne : dernières données affichées. Vos tickets seront envoyés au retour du réseau."); }
+    if (e.net && snap) { S = snap; V.online = false; V.outbox.forEach(applyLocal); toast("Hors ligne : dernières données affichées. Vos gestes seront envoyés au retour du réseau."); }
     else { await logout(true); toast(e.message, "err"); return; }
   }
   V.tab = navFor()[0]; setTimeout(pushSub, 1500);

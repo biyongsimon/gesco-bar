@@ -433,6 +433,72 @@ async function tousLesOnglets(page) {
     ok(await page.evaluate(() => !localStorage.getItem("gesco-errq")), "la file n'est pas vidée");
   });
 
+  // Coupure de réseau simulée : le moteur répond « connexion impossible » tant que window.__off est vrai
+  const couper = page => page.evaluate(() => { if (!window.__vrai) window.__vrai = { rpc: B.rpc, load: B.load };
+    const net = () => { const x = bizErr("Connexion impossible. Vérifiez internet."); x.net = true; return x; };
+    B.rpc = async (n, a) => { if (window.__off) throw net(); return window.__vrai.rpc(n, a); };
+    B.load = async () => { if (window.__off) throw net(); return window.__vrai.load(); };
+    window.__off = true; V.online = false; render(); });
+  const retablir = page => page.evaluate(async () => { window.__off = false; V.online = true; await flush(); await new Promise(r => setTimeout(r, 300)); await refresh(); });
+
+  await test("Caisse hors ligne : versement, monnaie et entrées gardés puis envoyés une seule fois", async page => {
+    await login(page, "Brigitte");
+    const id = await page.evaluate(() => crypto.randomUUID()), moi = await page.evaluate(() => S.me.id);
+    const biere = await page.evaluate(() => S.products.find(p => p.name.startsWith("Castel")).id);
+    for (const [n, a] of [["gb_ticket_create", { p_id: id, p_client: "Coupure" }], ["gb_ticket_set_qty", { p_ticket: id, p_product: biere, p_qty: 2 }], ["gb_ticket_send", { p_ticket: id }]])
+      ok((await rpc(page, n, a)).ok, n);
+    const total = await page.evaluate(id => S.tickets.find(t => t.id === id).total, id);
+    ok((await rpc(page, "gb_ticket_cash", { p_ticket: id, p_method: "cash", p_received: total + 500 })).ok, "encaissement avec reliquat");
+    await login(page, "Mireille");
+    const avant = await page.evaluate(w => S.tickets.filter(t => t.waitress_id === w && t.status === "cashed" && t.pay_method === "cash").reduce((a, t) => a + (t.received ?? t.total), 0), moi);
+    await couper(page);
+    // Versement hors ligne : saisi dans le champ, bouton « Valider »
+    await page.evaluate(([w, v]) => { A.go({ v: navFor().includes("cash") ? "cash" : navFor()[0] }); V.f["rem_" + w] = String(v); A.remit({ w }); }, [moi, avant]);
+    await page.waitForTimeout(300);
+    ok(await page.evaluate(id => S.tickets.find(t => t.id === id).status, id) === "paid", "hors ligne, le ticket n'apparaît pas payé");
+    ok(await page.evaluate(() => V.outbox.length === 1 && JSON.parse(localStorage.getItem("gesco-outbox")).length === 1), "le versement n'est pas gardé sur l'appareil");
+    ok(await page.evaluate(() => /Hors ligne/.test((V.toast || {}).msg || "")), "le message ne dit pas que l'envoi se fera au retour du réseau");
+    // Monnaie remise et entrée à la porte, toujours hors ligne ; le bon de reliquat est refusé avec une explication
+    await page.evaluate(id => A.voucher({ t: id }), id); await page.waitForTimeout(200);
+    ok(await page.evaluate(() => /besoin du réseau/.test((V.toast || {}).msg || "")), "le bon de reliquat hors ligne n'est pas expliqué");
+    await page.evaluate(id => A.changeGiven({ t: id }), id); await page.waitForTimeout(200);
+    await page.evaluate(() => { V.f.dq_m = "cash"; V.f.dq_n = 2; A.doorSell({ i: 0 }); }); await page.waitForTimeout(200);
+    ok(await page.evaluate(() => V.outbox.length === 3), "les trois gestes ne sont pas tous en attente");
+    const nDoor = await page.evaluate(() => (S.door || []).length);
+    // Retour du réseau : tout part, une seule fois
+    await retablir(page);
+    ok(await page.evaluate(() => V.outbox.length === 0), "des gestes restent en attente après le retour du réseau");
+    const etat = await page.evaluate(id => { const t = S.tickets.find(x => x.id === id); return { st: t.status, ch: t.change_status }; }, id);
+    ok(etat.st === "paid" && etat.ch === "given", "le serveur n'a pas reçu le versement et la monnaie : " + JSON.stringify(etat));
+    ok(await page.evaluate(() => (S.door || []).length) === nDoor, "l'entrée vendue hors ligne est absente ou en double");
+    // Même versement renvoyé une deuxième fois (réponse perdue) : pas de doublon
+    const r1 = await page.evaluate(() => S.remits.length);
+    const rejoue = await page.evaluate(async ([w, v, id]) => { const r = S.remits.find(x => x.waitress_id === w); return window.__vrai.rpc("gb_remit", { p_waitress: w, p_received: v, p_tickets: [id], p_id: r.id }); }, [moi, avant, id]);
+    await page.evaluate(() => refresh());
+    ok(rejoue.replay && await page.evaluate(() => S.remits.length) === r1, "le versement rejoué a été compté deux fois");
+  });
+
+  await test("Cuisine hors ligne : plat commencé puis prêt, envoyé au retour du réseau", async page => {
+    await login(page, "Aline");
+    const plat = await page.evaluate(() => (S.products.find(p => isDishP(p) && p.active !== false) || {}).id);
+    ok(plat, "aucun plat dans la démo");
+    const id = await page.evaluate(() => crypto.randomUUID());
+    for (const [n, a] of [["gb_ticket_create", { p_id: id, p_client: "Plat coupure" }], ["gb_ticket_set_qty", { p_ticket: id, p_product: plat, p_qty: 1 }], ["gb_ticket_send", { p_ticket: id }]])
+      ok((await rpc(page, n, a)).ok, n);
+    await login(page, "Paul");
+    const bon = await page.evaluate(id => (S.kitchen.find(o => o.ticket_id === id) || {}).id, id); ok(bon, "le bon cuisine n'existe pas");
+    await couper(page);
+    await page.evaluate(b => A.kStep({ id: b, v: "prep" }), bon); await page.waitForTimeout(200);
+    await page.evaluate(b => A.kStep({ id: b, v: "pret" }), bon); await page.waitForTimeout(200);
+    ok(await page.evaluate(b => S.kitchen.find(o => o.id === b).status, bon) === "pret", "hors ligne, le plat n'apparaît pas prêt");
+    ok(await page.evaluate(() => V.outbox.length === 2), "les étapes ne sont pas gardées");
+    await retablir(page);
+    ok(await page.evaluate(() => V.outbox.length === 0), "des étapes restent en attente");
+    ok(await page.evaluate(b => S.kitchen.find(o => o.id === b).status, bon) === "pret", "le serveur n'a pas reçu « prêt »");
+    const again = await page.evaluate(b => window.__vrai.rpc("gb_kitchen_step", { p_id: b, p_status: "pret" }).then(() => "ok", e => e.message), bon);
+    ok(again === "ok", "rejouer « prêt » provoque une erreur : " + again);
+  });
+
   await browser.close();
   const ko = bilan.filter(b => !b[1]).length;
   console.log(`\n${bilan.length - ko} réussi(s), ${ko} échoué(s) sur ${bilan.length}.`);

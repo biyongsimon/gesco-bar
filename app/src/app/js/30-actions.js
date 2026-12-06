@@ -120,13 +120,19 @@ A.served = d => { call("gb_ticket_served", { p_ticket: d.t }); toast("Commande m
 A.showV = d => { const v = S.vouchers.find(x => x.id === d.v); if (v) { V.menu = false; V.modal = { type: "voucher", v }; render(); } };
 
 // Caisse
-A.remit = d => run(async () => { const r = num("rem_" + d.w); if (r == null) throw bizErr("Saisissez le montant reçu.");
-  const x = await call("gb_remit", { p_waitress: d.w, p_received: r }); delete V.f["rem_" + d.w];
-  toast(x.diff === 0 ? `Versement validé : ${F(x.received)}.` : `Versement validé avec un écart de ${F(x.diff)}.`, x.diff < 0 ? "err" : ""); await refresh(); });
+A.remit = d => run(async () => { const r = num("rem_" + d.w); if (r == null || r < 0) throw bizErr("Saisissez le montant reçu.");
+  // Seuls les tickets affichés à la caissière entrent dans ce versement (même hors ligne, même si la serveuse encaisse entre-temps)
+  const ts = S.tickets.filter(t => t.waitress_id === d.w && t.status === "cashed" && t.pay_method === "cash");
+  if (!ts.length) throw bizErr("Aucune espèce à recevoir de cette serveuse.");
+  const diff = r - sum(ts, cashOf);
+  await call("gb_remit", { p_waitress: d.w, p_received: r, p_tickets: ts.map(t => t.id), p_id: uuid() }); delete V.f["rem_" + d.w];
+  toast((diff === 0 ? `Versement validé : ${F(r)}.` : `Versement validé avec un écart de ${F(diff)}.`) + offNote(), diff < 0 ? "err" : ""); });
 A.momoOk = d => run(async () => { await call("gb_momo_confirm", { p_ticket: d.t }); toast("Paiement Mobile Money confirmé."); await refresh(); });
-A.changeGiven = d => run(async () => { await call("gb_change_given", { p_ticket: d.t }); toast("Monnaie remise à la serveuse."); await refresh(); });
-A.voucher = d => run(async () => { const v = await call("gb_voucher_issue", { p_ticket: d.t }); await refresh(); V.modal = { type: "voucher", v: S.vouchers.find(x => x.id === v.id) || v }; });
-A.rejectCancel = d => run(async () => { await call("gb_ticket_reject_cancel", { p_ticket: d.t }); toast("Annulation refusée."); await refresh(); });
+A.changeGiven = d => run(async () => { await call("gb_change_given", { p_ticket: d.t }); toast("Monnaie remise à la serveuse." + offNote()); });
+A.voucher = d => run(async () => {
+  if (!V.online) throw bizErr("Le bon de reliquat a besoin du réseau pour créer un code vérifiable. Gardez le reliquat en attente : vous pourrez remettre la monnaie ou émettre le bon au retour du réseau.");
+  const v = await call("gb_voucher_issue", { p_ticket: d.t }); await refresh(); V.modal = { type: "voucher", v: S.vouchers.find(x => x.id === v.id) || v }; });
+A.rejectCancel = d => run(async () => { await call("gb_ticket_reject_cancel", { p_ticket: d.t }); toast("Annulation refusée." + offNote()); });
 A.acceptCancel = d => run(async () => { await B.rpc("gb_ticket_delete", { p_ticket: d.t }); toast("Ticket annulé, bouteilles rendues à la serveuse."); await refresh(); });
 A.reopen = d => ask("Rouvrir ce ticket ?", "Le paiement sera annulé et le ticket redeviendra modifiable. Un bon éventuel sera invalidé.", "Rouvrir", "reopenGo", d);
 A.reopenGo = d => run(async () => { await call("gb_ticket_reopen", { p_ticket: d.t }); V.open[d.t] = true; toast("Ticket rouvert."); await refresh(); });

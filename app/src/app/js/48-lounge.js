@@ -61,7 +61,8 @@ function vPorte() {
 }
 A.dqStep = d => { V.f.dq_n = Math.max(1, Math.min(50, (num("dq_n") || 1) + +d.v)); render(); };
 A.doorSell = d => run(async () => { const t = doorTarifs()[+d.i], q = Math.max(1, num("dq_n") || 1);
-  await B.rpc("gb_door_sell", { p_label: t.l, p_price: t.p, p_qty: q, p_method: V.f.dq_m || "cash" }); V.f.dq_n = 1; await refresh(); toast(`${q} × ${t.l} : ${F(t.p * q)} enregistré.`); });
+  if ((V.f.dq_m || "cash") === "momo" && !V.online) throw bizErr("Hors ligne : le paiement Mobile Money ne peut pas être vérifié. Encaissez en espèces ou attendez le réseau.");
+  await call("gb_door_sell", { p_label: t.l, p_price: t.p, p_qty: q, p_method: V.f.dq_m || "cash", p_id: uuid() }); V.f.dq_n = 1; toast(`${q} × ${t.l} : ${F(t.p * q)} enregistré.` + offNote()); });
 A.doorX = d => run(async () => { await B.rpc("gb_door_cancel", { p_id: d.id }); await refresh(); toast("Entrée annulée."); });
 
 // Bouteilles gardées au nom du client

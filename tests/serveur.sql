@@ -16,6 +16,7 @@ declare
   u_pdg uuid := gen_random_uuid(); u_srv uuid := gen_random_uuid(); u_cai uuid := gen_random_uuid(); u_cui uuid := gen_random_uuid();
   bar uuid; s_srv uuid; s_cai uuid; s_cui uuid; biere uuid; plat uuid; t1 uuid := gen_random_uuid(); t2 uuid := gen_random_uuid(); t3 uuid := gen_random_uuid(); t4 uuid := gen_random_uuid(); cl uuid; pk uuid; vb uuid;
   st text; total int; ko uuid; r jsonb; e text;
+  t5 uuid := gen_random_uuid(); t6 uuid := gen_random_uuid(); rid uuid := gen_random_uuid(); did uuid := gen_random_uuid();
 begin
   -- Bar d'essai : PDG, serveuse, caissière, cuisinier
   insert into auth.users(id, email, aud, role) values
@@ -77,6 +78,8 @@ begin
   perform pg_temp.as_user(u_srv);
   perform public.gb_kitchen_step(ko, 'servi');
   perform pg_temp.ok((select status from public.kitchen_orders where id = ko) = 'servi', 'la serveuse de la table confirme le retrait');
+  e := pg_temp.err(format('select public.gb_kitchen_step(%L, %L)', ko, 'servi'));
+  perform pg_temp.ok(e = 'OK', 'une étape cuisine rejouée (hors ligne) ne provoque pas d''erreur');
 
   -- Plats payés et courses payées avec le tiroir : la clôture retire les courses des espèces attendues
   perform public.gb_ticket_cash(t2, 'cash', 3000);
@@ -105,6 +108,19 @@ begin
   perform pg_temp.ok((select level from gb_private.remit_alerts where staff_id = s_srv) = 3, 'directeur prévenu après 90 minutes');
   perform pg_temp.as_user(u_cai); perform public.gb_remit(s_srv, 600); perform gb_private.remit_reminders();
   perform pg_temp.ok(not exists (select 1 from gb_private.remit_alerts where staff_id = s_srv), 'le rappel s''arrête dès le versement');
+
+  -- Hors ligne (039) : un versement ne compte que les tickets vus par la caissière, et peut être rejoué sans doublon
+  perform pg_temp.as_user(u_srv);
+  perform public.gb_ticket_create(t5, 'Hors ligne 1'); perform public.gb_ticket_set_qty(t5, biere, 1); perform public.gb_ticket_send(t5); perform public.gb_ticket_cash(t5, 'cash', 600);
+  perform public.gb_ticket_create(t6, 'Hors ligne 2'); perform public.gb_ticket_set_qty(t6, biere, 1); perform public.gb_ticket_send(t6); perform public.gb_ticket_cash(t6, 'cash', 1000);
+  perform pg_temp.as_user(u_cai);
+  r := public.gb_remit(s_srv, 600, array[t5], rid);
+  perform pg_temp.ok((r->>'expected')::int = 600 and (select status from public.tickets where id = t6) = 'cashed', 'le versement ne prend que les tickets vus par la caissière');
+  r := public.gb_remit(s_srv, 600, array[t5], rid);
+  perform pg_temp.ok((r->>'replay')::boolean and (select count(*) from public.remittances where id = rid) = 1, 'un versement rejoué n''est compté qu''une fois');
+  perform public.gb_remit(s_srv, 1000, array[t6], gen_random_uuid());
+  perform public.gb_change_given(t6); perform public.gb_change_given(t6);
+  perform pg_temp.ok((select change_status from public.tickets where id = t6) = 'given', 'la monnaie remise rejouée ne provoque pas d''erreur');
   e := pg_temp.err('select public.gb_bar_opts(''{"remit_r1":5}'')');
   perform pg_temp.ok(e like 'Seul le PDG%', 'seul le PDG règle les rappels');
   perform pg_temp.as_user(u_pdg);
@@ -159,6 +175,8 @@ begin
   perform pg_temp.ok((r->>'total')::int = 4000 and exists (select 1 from public.remittances where waitress_id = s_cai and received = 4000), 'les entrées en espèces entrent dans le tiroir');
   perform public.gb_door_cancel((r->>'id')::uuid);
   perform pg_temp.ok(not exists (select 1 from public.door_entries where id = (r->>'id')::uuid), 'une entrée se corrige dans les 15 minutes');
+  perform public.gb_door_sell('Entrée', 2000, 1, 'cash', did); r := public.gb_door_sell('Entrée', 2000, 1, 'cash', did);
+  perform pg_temp.ok((r->>'replay')::boolean and (select count(*) from public.door_entries where id = did) = 1, 'une entrée vendue hors ligne et rejouée n''est comptée qu''une fois');
   perform pg_temp.as_user(u_srv);
   e := pg_temp.err(format('select public.gb_door_sell(''Entrée'', 0, 50, ''cash'')'));
   perform pg_temp.ok(e <> 'OK', 'une serveuse ne vend pas d''entrées');

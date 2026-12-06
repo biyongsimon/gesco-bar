@@ -63,8 +63,9 @@ A.kdsOff = () => { V.kds = false; LS.del("gesco-kds"); try { if (document.fullsc
 A.kTab = d => { V.kt = d.v; render(); };
 A.kReuse = d => run(async () => { await B.rpc("gb_kitchen_reuse", { p_order: d.id, p_kept: d.k }); await refresh(); toast("Plat gardé servi : le bon passe en « Prêt », la serveuse est prévenue."); });
 setInterval(() => { if (kdsActive() && !V.modal && document.visibilityState === "visible") { lastAct = Date.now(); render(); } }, 15000);
-A.kStep = d => run(async () => { await B.rpc("gb_kitchen_step", { p_id: d.id, p_status: d.v }); await refresh(); if (d.v === "pret") toast("Plat prêt : la serveuse est prévenue."); });
-A.kPick = d => run(async () => { await B.rpc("gb_kitchen_step", { p_id: d.id, p_status: "servi" }); await refresh(); toast("Plat récupéré : servez-le à la bonne table."); });
+A.kStep = d => run(async () => { await call("gb_kitchen_step", { p_id: d.id, p_status: d.v });
+  if (d.v === "pret") toast(V.online ? "Plat prêt : la serveuse est prévenue." : "Plat prêt. Hors ligne : appelez la serveuse, son téléphone sera prévenu au retour du réseau."); });
+A.kPick = d => run(async () => { await call("gb_kitchen_step", { p_id: d.id, p_status: "servi" }); toast("Plat récupéré : servez-le à la bonne table." + offNote()); });
 A.kitchenToggle = () => run(async () => { const on = !S.bar.kitchen_on; await B.rpc("gb_kitchen_toggle", { p_on: on }); await refresh();
   toast(on ? "Module Cuisine activé : ajoutez vos plats (catégorie Cuisine) et un cuisinier dans Équipe." : "Module Cuisine désactivé."); });
 setInterval(() => { if (V.screen === "app" && V.tab === "kitchen" && !V.modal && document.visibilityState === "visible") render(); }, 30000);
