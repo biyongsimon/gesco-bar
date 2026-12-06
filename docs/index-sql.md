@@ -58,8 +58,9 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `040b_bilan_correctif.sql` | 040b · Correctif de la migration 040 : dans week_stats, l'alias de sous-requête « x » entrait en conflit avec la |
 | `041_bon_livraison_photo.sql` | 041 · Bon de livraison en photo. |
 | `042_vigilance.sql` | 042 · Contrôle : indicateurs de vigilance par serveuse et anomalies du bar. |
+| `043_multi_etablissements.sql` | 043 · Plusieurs établissements pour un même patron. |
 
-## Tables (49)
+## Tables (50)
 
 | Table | Créée dans | Dernière modification de la définition |
 |---|---|---|
@@ -75,6 +76,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `gb_private.staff_pins` | 001_gesco_bar | 001_gesco_bar |
 | `public.attendance` | 006_roles_planning_presence_paie | 006_roles_planning_presence_paie |
 | `public.audit_log` | 001_gesco_bar | 001_gesco_bar |
+| `public.bar_groups` | 043_multi_etablissements | 043_multi_etablissements |
 | `public.bars` | 001_gesco_bar | 001_gesco_bar |
 | `public.cash_handovers` | 020_cheffe_releve_cuisine_marche | 020_cheffe_releve_cuisine_marche |
 | `public.client_errors` | 026_remontee_erreurs | 026_remontee_erreurs |
@@ -113,9 +115,9 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.vouchers` | 001_gesco_bar | 001_gesco_bar |
 | `public.weekly_reports` | 040_bilan_semaine | 040_bilan_semaine |
 
-## Fonctions (205)
+## Fonctions (215)
 
-### API de l'application (appelées par B.rpc, contrôle du rôle à l'intérieur) (88)
+### API de l'application (appelées par B.rpc, contrôle du rôle à l'intérieur) (90)
 
 | Fonction | Créée dans | Dernière version dans |
 |---|---|---|
@@ -141,6 +143,8 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_dotation` | 001_gesco_bar | 001_gesco_bar |
 | `public.gb_feedback_send` | 012_avis | 012_avis |
 | `public.gb_fill_missing` | 001_gesco_bar | 001_gesco_bar |
+| `public.gb_group_overview` | 043_multi_etablissements | 043_multi_etablissements |
+| `public.gb_group_rename` | 043_multi_etablissements | 043_multi_etablissements |
 | `public.gb_handover` | 020_cheffe_releve_cuisine_marche | 028_caisse_plats_tiroir |
 | `public.gb_handover_confirm` | 020_cheffe_releve_cuisine_marche | 020_cheffe_releve_cuisine_marche |
 | `public.gb_keep_add` | 034_lounge | 034_lounge |
@@ -239,18 +243,22 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_pf_trial_days` | 011_essai_gratuit | 011_essai_gratuit |
 | `public.gb_pf_whoami` | 009_espace_editeur | 009_espace_editeur |
 
-### Appelées par les fonctions serveur (service role uniquement) (28)
+### Appelées par les fonctions serveur (service role uniquement) (32)
 
 | Fonction | Créée dans | Dernière version dans |
 |---|---|---|
 | `public.gb_admin_add_staff` | 001_gesco_bar | 018_module_cuisine |
 | `public.gb_admin_assist_context` | 010_assistance_ia | 010_assistance_ia |
 | `public.gb_admin_assist_quota` | 010_assistance_ia | 010_assistance_ia |
+| `public.gb_admin_bar_pdg` | 043_multi_etablissements | 043_multi_etablissements |
 | `public.gb_admin_bl_done` | 041_bon_livraison_photo | 041_bon_livraison_photo |
 | `public.gb_admin_caller` | 001_gesco_bar | 001_gesco_bar |
 | `public.gb_admin_check_pin` | 001_gesco_bar | 001_gesco_bar |
 | `public.gb_admin_claim_setup` | 009_espace_editeur | 009_espace_editeur |
 | `public.gb_admin_create_bar` | 001_gesco_bar | 011_essai_gratuit |
+| `public.gb_admin_group_link` | 043_multi_etablissements | 043_multi_etablissements |
+| `public.gb_admin_group_new_bar` | 043_multi_etablissements | 043_multi_etablissements |
+| `public.gb_admin_group_target` | 043_multi_etablissements | 043_multi_etablissements |
 | `public.gb_admin_invoice_claim` | 036_factures | 036_factures |
 | `public.gb_admin_invoice_done` | 036_factures | 037_recu_notification |
 | `public.gb_admin_momo_get` | 007_paiements_qr_abonnement | 014_qr_paiement_automatique |
@@ -262,7 +270,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_admin_push_admins_done` | 027_alertes_editeur | 027_alertes_editeur |
 | `public.gb_admin_push_config` | 022_notifications_push | 022_notifications_push |
 | `public.gb_admin_push_set_vapid` | 022_notifications_push | 022_notifications_push |
-| `public.gb_admin_report_claim` | 040_bilan_semaine | 040_bilan_semaine |
+| `public.gb_admin_report_claim` | 040_bilan_semaine | 043_multi_etablissements |
 | `public.gb_admin_report_done` | 040_bilan_semaine | 040_bilan_semaine |
 | `public.gb_admin_setup_open` | 009_espace_editeur | 009_espace_editeur |
 | `public.gb_admin_staff_list` | 001_gesco_bar | 001_gesco_bar |
@@ -272,12 +280,13 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_admin_sub_push_start` | 013_abonnement_notchpay | 035_formules_par_etablissement * |
 | `public.gb_admin_sub_validate` | 007_paiements_qr_abonnement | 007_paiements_qr_abonnement |
 
-### Fonctions internes (gb_private) : contrôles, déclencheurs, tâches planifiées (63)
+### Fonctions internes (gb_private) : contrôles, déclencheurs, tâches planifiées (67)
 
 | Fonction | Créée dans | Dernière version dans |
 |---|---|---|
 | `gb_private.bar` | 001_gesco_bar | 001_gesco_bar |
 | `gb_private.bar_block` | 009_espace_editeur | 011b_essai_message_blocage |
+| `gb_private.bar_summary` | 043_multi_etablissements | 043_multi_etablissements |
 | `gb_private.bars_keep_prev_until` | 036_factures | 036_factures |
 | `gb_private.bars_tier_guard` | 035_formules_par_etablissement | 035_formules_par_etablissement |
 | `gb_private.biz_date` | 001_gesco_bar | 001_gesco_bar |
@@ -289,7 +298,9 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `gb_private.ctx` | 001_gesco_bar | 009_espace_editeur |
 | `gb_private.current_day` | 001_gesco_bar | 001_gesco_bar |
 | `gb_private.fcfa` | 022_notifications_push | 022_notifications_push |
-| `gb_private.invoice_create` | 036_factures | 036b_titre_document * |
+| `gb_private.group_attach` | 043_multi_etablissements | 043_multi_etablissements |
+| `gb_private.group_caller` | 043_multi_etablissements | 043_multi_etablissements |
+| `gb_private.invoice_create` | 036_factures | 043_multi_etablissements |
 | `gb_private.invoice_kick` | 036_factures | 036_factures |
 | `gb_private.invoice_retry` | 036_factures | 036_factures |
 | `gb_private.is_caisse` | 001_gesco_bar | 006_roles_planning_presence_paie |
@@ -327,6 +338,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `gb_private.push_leave` | 022_notifications_push | 022_notifications_push |
 | `gb_private.push_tickets` | 022_notifications_push | 032_ardoise |
 | `gb_private.rand_code` | 001_gesco_bar | 001_gesco_bar |
+| `gb_private.real_mail` | 043_multi_etablissements | 043_multi_etablissements |
 | `gb_private.reappro` | 040_bilan_semaine | 040_bilan_semaine |
 | `gb_private.remit_reminders` | 029_rappel_versement | 029_rappel_versement |
 | `gb_private.report_kick` | 040_bilan_semaine | 040_bilan_semaine |

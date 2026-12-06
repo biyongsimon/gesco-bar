@@ -16,7 +16,7 @@ declare
   u_pdg uuid := gen_random_uuid(); u_srv uuid := gen_random_uuid(); u_cai uuid := gen_random_uuid(); u_cui uuid := gen_random_uuid();
   bar uuid; s_srv uuid; s_cai uuid; s_cui uuid; biere uuid; plat uuid; t1 uuid := gen_random_uuid(); t2 uuid := gen_random_uuid(); t3 uuid := gen_random_uuid(); t4 uuid := gen_random_uuid(); cl uuid; pk uuid; vb uuid;
   st text; total int; ko uuid; r jsonb; e text;
-  t5 uuid := gen_random_uuid(); t6 uuid := gen_random_uuid(); rid uuid := gen_random_uuid(); did uuid := gen_random_uuid(); bl uuid;
+  t5 uuid := gen_random_uuid(); t6 uuid := gen_random_uuid(); rid uuid := gen_random_uuid(); did uuid := gen_random_uuid(); bl uuid; u_pdg2 uuid := gen_random_uuid(); bar2 uuid;
 begin
   -- Bar d'essai : PDG, serveuse, caissière, cuisinier
   insert into auth.users(id, email, aud, role) values
@@ -303,6 +303,37 @@ begin
   e := pg_temp.err('select public.gb_vigilance(14)');
   perform pg_temp.ok(e like '%directeur ou au PDG%', 'la caisse ne voit pas le contrôle');
   delete from public.tickets where number = 99999 and bar_id = bar;
+
+  -- Plusieurs établissements (043) : création depuis le groupe, entrée dans l'autre bar, cloisonnement
+  perform pg_temp.as_user(u_pdg);
+  r := public.gb_group_overview();
+  perform pg_temp.ok(r->'groupe' = 'null'::jsonb and jsonb_array_length(r->'bars') = 1 and (r->'bars'->0->>'id')::uuid = bar, 'PDG sans groupe : son seul établissement');
+  insert into auth.users(id, email, aud, role) values (u_pdg2, u_pdg2 || '@staff.gescobar.app', 'authenticated', 'authenticated');
+  r := public.gb_admin_group_new_bar(u_pdg, u_pdg2, 'Deuxième bar', 'Douala', '5678'); bar2 := (r->>'bar_id')::uuid;
+  perform pg_temp.ok((select group_id is not null from public.bars where id = bar) and (select group_id from public.bars where id = bar) = (select group_id from public.bars where id = bar2)
+    and (select owner_user = u_pdg and opts->>'billing_email' = lower(u_pdg || '@test.gesco') from public.bars where id = bar2)
+    and exists (select 1 from public.staff where bar_id = bar2 and user_id = u_pdg2 and role = 'pdg' and name = 'PDG Test'),
+    'nouvel établissement : même groupe, reçus vers le vrai patron, PDG du même nom');
+  perform pg_temp.ok(gb_private.real_mail(u_pdg2 || '@staff.gescobar.app') is null and gb_private.real_mail(' A@B.CM ') = 'a@b.cm', 'adresses créées par GesCo jamais utilisées pour le courrier');
+  r := public.gb_group_overview();
+  perform pg_temp.ok(jsonb_array_length(r->'bars') = 2 and (r->'bars'->0->>'id')::uuid = bar and r->'bars'->1->>'nom' = 'Deuxième bar' and (r->'bars'->0->>'aujourdhui')::int >= 0,
+    'vue d''ensemble : les deux établissements, le bar courant en premier');
+  r := public.gb_admin_group_target(u_pdg, bar2);
+  perform pg_temp.ok((r->>'user_id')::uuid = u_pdg2, 'passage dans l''autre établissement : compte PDG de ce bar');
+  e := pg_temp.err(format('select public.gb_admin_group_target(%L, %L)', u_pdg, bar));
+  perform pg_temp.ok(e like '%déjà dans cet%', 'pas de passage vers le bar où l''on est');
+  e := pg_temp.err(format('select public.gb_admin_group_target(%L, %L)', u_srv, bar2));
+  perform pg_temp.ok(e like '%Réservé au PDG%', 'une serveuse ne passe pas dans un autre établissement');
+  e := pg_temp.err(format('select public.gb_admin_group_link(%L, %L)', u_cai, bar2));
+  perform pg_temp.ok(e like '%Réservé au PDG%', 'la caisse ne relie pas d''établissement');
+  perform pg_temp.as_user(u_pdg2);
+  execute 'set local role authenticated';
+  select count(*) into total from public.tickets;
+  execute 'reset role';
+  perform pg_temp.ok(total = 0 and public.gb_vigilance(7)->'serveuses' = '[]'::jsonb, 'dans le deuxième bar : aucune donnée du premier');
+  perform pg_temp.as_user(u_srv);
+  e := pg_temp.err('select public.gb_group_overview()');
+  perform pg_temp.ok(e like '%Réservé au PDG%', 'une serveuse ne voit pas la vue d''ensemble');
 
   -- Suspension : tout est bloqué, sauf la demande de réactivation du PDG
   update public.bars set suspended = true, suspend_reason = 'Test de suspension' where id = bar;

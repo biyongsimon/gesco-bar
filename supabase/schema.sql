@@ -103,6 +103,14 @@ create table public.audit_log (
   created_at timestamp with time zone default now() not null
 );
 
+create table public.bar_groups (
+  id uuid default gen_random_uuid() not null,
+  name text not null,
+  owner_user uuid,
+  created_at timestamp with time zone default now() not null
+);
+comment on table public.bar_groups is 'Groupe d''établissements d''un même patron (vue d''ensemble et passage d''un bar à l''autre).';
+
 create table public.bars (
   id uuid default gen_random_uuid() not null,
   name text not null,
@@ -136,7 +144,8 @@ create table public.bars (
   suspend_reason text,
   suspended_at timestamp with time zone,
   opts jsonb default '{}'::jsonb not null,
-  logo_path text
+  logo_path text,
+  group_id uuid
 );
 
 create table public.cash_handovers (
@@ -698,6 +707,8 @@ alter table public.attendance add constraint attendance_pkey PRIMARY KEY (id);
 alter table public.attendance add constraint attendance_staff_id_day_key UNIQUE (staff_id, day);
 alter table public.attendance add constraint attendance_status_check CHECK ((status = ANY (ARRAY['present'::text, 'retard'::text, 'absent'::text, 'permission'::text, 'repos'::text])));
 alter table public.audit_log add constraint audit_log_pkey PRIMARY KEY (id);
+alter table public.bar_groups add constraint bar_groups_name_check CHECK (((length(TRIM(BOTH FROM name)) >= 1) AND (length(TRIM(BOTH FROM name)) <= 60)));
+alter table public.bar_groups add constraint bar_groups_pkey PRIMARY KEY (id);
 alter table public.bars add constraint bars_cash_cap_check CHECK ((cash_cap >= 0));
 alter table public.bars add constraint bars_code_key UNIQUE (code);
 alter table public.bars add constraint bars_kyc_status_check CHECK ((kyc_status = ANY (ARRAY['non_renseigne'::text, 'a_verifier'::text, 'verifie'::text, 'refuse'::text])));
@@ -852,6 +863,8 @@ alter table public.attendance add constraint attendance_recorded_by_fkey FOREIGN
 alter table public.attendance add constraint attendance_staff_id_fkey FOREIGN KEY (staff_id) REFERENCES staff(id) ON DELETE CASCADE;
 alter table public.audit_log add constraint audit_log_bar_id_fkey FOREIGN KEY (bar_id) REFERENCES bars(id) ON DELETE CASCADE;
 alter table public.audit_log add constraint audit_log_staff_id_fkey FOREIGN KEY (staff_id) REFERENCES staff(id) ON DELETE SET NULL;
+alter table public.bar_groups add constraint bar_groups_owner_user_fkey FOREIGN KEY (owner_user) REFERENCES auth.users(id) ON DELETE SET NULL;
+alter table public.bars add constraint bars_group_id_fkey FOREIGN KEY (group_id) REFERENCES bar_groups(id) ON DELETE SET NULL;
 alter table public.bars add constraint bars_owner_user_fkey FOREIGN KEY (owner_user) REFERENCES auth.users(id) ON DELETE SET NULL;
 alter table public.cash_handovers add constraint cash_handovers_bar_id_fkey FOREIGN KEY (bar_id) REFERENCES bars(id) ON DELETE CASCADE;
 alter table public.cash_handovers add constraint cash_handovers_day_id_fkey FOREIGN KEY (day_id) REFERENCES service_days(id) ON DELETE CASCADE;
@@ -962,6 +975,7 @@ CREATE INDEX attendance_bar_day ON public.attendance USING btree (bar_id, day);
 CREATE INDEX attendance_recorded_by ON public.attendance USING btree (recorded_by);
 CREATE INDEX audit_log_bar ON public.audit_log USING btree (bar_id, created_at DESC);
 CREATE INDEX audit_log_staff ON public.audit_log USING btree (staff_id);
+CREATE INDEX bars_group_idx ON public.bars USING btree (group_id);
 CREATE INDEX bars_owner ON public.bars USING btree (owner_user);
 CREATE INDEX cash_handovers_bar_id_idx ON public.cash_handovers USING btree (bar_id);
 CREATE INDEX cash_handovers_day ON public.cash_handovers USING btree (day_id, created_at);
@@ -1062,6 +1076,7 @@ CREATE INDEX weekly_reports_requested_by_idx ON public.weekly_reports USING btre
 alter table gb_private.staff_pins enable row level security;
 alter table public.attendance enable row level security;
 alter table public.audit_log enable row level security;
+alter table public.bar_groups enable row level security;
 alter table public.bars enable row level security;
 alter table public.cash_handovers enable row level security;
 alter table public.client_errors enable row level security;
@@ -1232,6 +1247,36 @@ AS $function$
       case when b.plan = 'essai' then 'ACCES_BLOQUE: La période d''essai gratuite est terminée. Le PDG ou le directeur doit choisir une formule (rubrique Abonnement).'
            else 'ACCES_BLOQUE: L''abonnement du bar a expiré. Le PDG ou le directeur doit le renouveler (rubrique Abonnement).' end
   end from public.bars b where b.id = p_bar $function$
+;
+
+-- gb_private.bar_summary(p_bar uuid) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION gb_private.bar_summary(p_bar uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare b public.bars; td date := gb_private.biz_date(); m0 date; dj public.service_days; r jsonb;
+begin
+  select * into b from public.bars where id = p_bar; if not found then return null; end if;
+  m0 := date_trunc('month', td)::date;
+  select * into dj from public.service_days where bar_id = p_bar and business_date = td order by opened_at desc nulls last limit 1;
+  select jsonb_build_object('id', b.id, 'nom', b.name, 'ville', b.city, 'code', b.code, 'plan', b.plan, 'plan_until', b.plan_until, 'suspendu', b.suspended,
+    'journee', coalesce(dj.status, 'fermee'),
+    'aujourdhui', coalesce((select sum(t.total) from public.tickets t where t.day_id = dj.id and t.status in ('cashed', 'paid')), 0),
+    'tickets_jour', coalesce((select count(*) from public.tickets t where t.day_id = dj.id and t.status in ('cashed', 'paid')), 0),
+    'en_service', coalesce((select count(*) from public.tickets t where t.day_id = dj.id and t.status = 'sent'), 0),
+    'chez_serveuses', coalesce((select sum(t.total) from public.tickets t where t.bar_id = p_bar and t.status = 'cashed'), 0),
+    'mois', coalesce((select sum(t.total) from public.tickets t join public.service_days d on d.id = t.day_id
+                      where d.bar_id = p_bar and d.business_date between m0 and td and t.status in ('cashed', 'paid')), 0),
+    'mois_prec', coalesce((select sum(t.total) from public.tickets t join public.service_days d on d.id = t.day_id
+                           where d.bar_id = p_bar and d.business_date between (m0 - interval '1 month')::date and (td - interval '1 month')::date and t.status in ('cashed', 'paid')), 0),
+    'ruptures', (select count(*) from public.products p where p.bar_id = p_bar and p.active and p.parent_id is null and p.unit <> 'plat'
+                   and not gb_private.is_dish(p.id) and p.stock <= 0),
+    'equipe', (select count(*) from public.staff s where s.bar_id = p_bar and s.active),
+    'vigilance', gb_private.vigilance(p_bar, td - 13, td)) into r;
+  return r;
+end $function$
 ;
 
 -- gb_private.bars_keep_prev_until() · exécutable par : anon, authenticated
@@ -1418,6 +1463,50 @@ CREATE OR REPLACE FUNCTION gb_private.fcfa(n integer)
 AS $function$ select replace(to_char(coalesce(n, 0), 'FM999G999G999'), ',', ' ') || ' FCFA' $function$
 ;
 
+-- gb_private.group_attach(p_user uuid, p_bar uuid) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION gb_private.group_attach(p_user uuid, p_bar uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare me record; t public.bars; g uuid; n int;
+begin
+  select * into me from gb_private.group_caller(p_user) as (sid uuid, sname text, bid uuid, bname text, gid uuid);
+  select * into t from public.bars where id = p_bar for update;
+  if not found then raise exception 'Établissement introuvable.'; end if;
+  if t.id = me.bid then raise exception 'C''est l''établissement où vous êtes déjà.'; end if;
+  if t.group_id is not null and t.group_id is distinct from me.gid then raise exception 'Cet établissement fait déjà partie d''un autre groupe.'; end if;
+  g := me.gid;
+  if g is null then
+    insert into public.bar_groups(name, owner_user) values (left('Établissements de ' || me.sname, 60), p_user) returning id into g;
+    update public.bars set group_id = g where id = me.bid;
+  end if;
+  select count(*) into n from public.bars where group_id = g;
+  if n >= 10 and t.group_id is null then raise exception 'Un groupe compte au plus 10 établissements. Contactez BISMO Agency.'; end if;
+  update public.bars set group_id = g where id = t.id;
+  perform gb_private.log(me.bid, me.sid, 'etablissement_relie', jsonb_build_object('etablissement', t.name));
+  perform gb_private.log(t.id, null, 'etablissement_relie', jsonb_build_object('etablissement', me.bname));
+  return jsonb_build_object('groupe', g, 'bar', t.id, 'nom', t.name);
+end $function$
+;
+
+-- gb_private.group_caller(p_user uuid) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION gb_private.group_caller(p_user uuid)
+ RETURNS record
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare r record;
+begin
+  select s.id sid, s.name sname, b.id bid, b.name bname, b.group_id gid into r
+  from public.staff s join public.bars b on b.id = s.bar_id where s.user_id = p_user and s.active and s.role = 'pdg';
+  if r.sid is null then raise exception 'Réservé au PDG.'; end if;
+  return r;
+end $function$
+;
+
 -- gb_private.invoice_create() · exécutable par : anon, authenticated
 CREATE OR REPLACE FUNCTION gb_private.invoice_create()
  RETURNS trigger
@@ -1446,14 +1535,14 @@ begin
   end if;
   select st.name, u.email into pdg_name, pdg_mail from public.staff st left join auth.users u on u.id = st.user_id where st.bar_id = b.id and st.role = 'pdg' and st.active order by st.created_at limit 1;
   select st.name, st.role into pay_name, pay_role from public.staff st where st.id = s.requested_by;
-  mails := array_remove(array[nullif(lower(trim(pdg_mail)), ''), nullif(lower(trim(b.opts->>'billing_email')), '')], null);
+  mails := array_remove(array[gb_private.real_mail(pdg_mail), nullif(lower(trim(b.opts->>'billing_email')), '')], null);
   mails := array(select distinct x from unnest(mails) x);
   unit := gb_private.plan_price(s.plan);
   insert into public.invoices(title, bar_id, subscription_id, number, plan, plan_label, months, amount, unit_price, period_from, period_to, client, payer, seller, is_test, email_to, email_status)
   values (coalesce((select seller->>'titre' from public.platform_config where id = 1), 'Facture'), b.id, s.id, num, s.plan,
     case s.plan when 'bar' then 'Snack-Bar' when 'resto' then 'Snack-Restaurant' when 'lounge' then 'Lounge' when 'simple' then 'Snack Simple' when 'premium' then 'Snack Premium' when 'gold' then 'Snack Gold' else s.plan end,
     s.months, s.amount, unit, pf, pt,
-    jsonb_build_object('bar', b.name, 'code', b.code, 'ville', b.city, 'raison_sociale', b.legal_name, 'niu', b.niu, 'pdg', pdg_name, 'email', pdg_mail, 'telephone', b.opts->>'phone'),
+    jsonb_build_object('bar', b.name, 'code', b.code, 'ville', b.city, 'raison_sociale', b.legal_name, 'niu', b.niu, 'pdg', pdg_name, 'email', coalesce(gb_private.real_mail(pdg_mail), nullif(lower(trim(b.opts->>'billing_email')), '')), 'telephone', b.opts->>'phone'),
     jsonb_build_object('nom', pay_name, 'role', pay_role, 'telephone', s.payer_phone, 'methode', s.method, 'canal', s.channel, 'reference', coalesce(nullif(s.reference, ''), s.provider_ref), 'paye_le', coalesce(s.decided_at, now())),
     (select seller from public.platform_config where id = 1), s.is_test, mails, case when cardinality(mails) = 0 then 'sans_adresse' else 'en_attente' end)
   returning id into inv;
@@ -2020,6 +2109,17 @@ begin
 end $function$
 ;
 
+-- gb_private.real_mail(p text) · exécutable par : anon, authenticated
+CREATE OR REPLACE FUNCTION gb_private.real_mail(p text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO ''
+AS $function$
+  select case when p is null or lower(trim(p)) like '%@staff.gescobar.app' then null else nullif(lower(trim(p)), '') end
+$function$
+;
+
 -- gb_private.reappro(p_bar uuid, p_days integer) · exécutable par : service role uniquement
 CREATE OR REPLACE FUNCTION gb_private.reappro(p_bar uuid, p_days integer)
  RETURNS jsonb
@@ -2553,6 +2653,19 @@ begin
 end $function$
 ;
 
+-- public.gb_admin_bar_pdg(p_code text) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION public.gb_admin_bar_pdg(p_code text)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select jsonb_build_object('bar_id', b.id, 'nom', b.name, 'staff_id', s.id)
+  from public.bars b join public.staff s on s.bar_id = b.id and s.role = 'pdg' and s.active
+  where b.code = upper(trim(p_code))
+$function$
+;
+
 -- public.gb_admin_bl_done(p_id uuid, p_status text, p_result jsonb, p_photo text, p_model text, p_error text) · exécutable par : service role uniquement
 CREATE OR REPLACE FUNCTION public.gb_admin_bl_done(p_id uuid, p_status text, p_result jsonb, p_photo text, p_model text, p_error text)
  RETURNS void
@@ -2654,6 +2767,58 @@ begin
   perform gb_private.seed_products(b);
   perform gb_private.log(b, s, 'bar_cree', jsonb_build_object('nom', trim(p_bar_name), 'essai_jours', td));
   return jsonb_build_object('bar_id', b, 'code', k, 'staff_id', s);
+end $function$
+;
+
+-- public.gb_admin_group_link(p_user uuid, p_bar uuid) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION public.gb_admin_group_link(p_user uuid, p_bar uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$ select gb_private.group_attach(p_user, p_bar) $function$
+;
+
+-- public.gb_admin_group_new_bar(p_user uuid, p_new_user uuid, p_name text, p_city text, p_pin text) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION public.gb_admin_group_new_bar(p_user uuid, p_new_user uuid, p_name text, p_city text, p_pin text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare me record; r jsonb; mail text;
+begin
+  select * into me from gb_private.group_caller(p_user) as (sid uuid, sname text, bid uuid, bname text, gid uuid);
+  if me.gid is not null and (select count(*) from public.bars where group_id = me.gid) >= 10 then
+    raise exception 'Un groupe compte au plus 10 établissements. Contactez BISMO Agency.';
+  end if;
+  r := public.gb_admin_create_bar(p_new_user, p_name, p_city, me.sname, p_pin);
+  select gb_private.real_mail(u.email) into mail from auth.users u where u.id = p_user;
+  update public.bars set owner_user = p_user,
+    opts = case when mail is null then opts else opts || jsonb_build_object('billing_email', mail) end
+  where id = (r->>'bar_id')::uuid;
+  perform gb_private.group_attach(p_user, (r->>'bar_id')::uuid);
+  return r;
+end $function$
+;
+
+-- public.gb_admin_group_target(p_user uuid, p_bar uuid) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION public.gb_admin_group_target(p_user uuid, p_bar uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare me record; t public.bars; u uuid; tsid uuid;
+begin
+  select * into me from gb_private.group_caller(p_user) as (sid uuid, sname text, bid uuid, bname text, gid uuid);
+  select * into t from public.bars where id = p_bar;
+  if not found or me.gid is null or t.group_id is distinct from me.gid then raise exception 'Cet établissement ne fait pas partie de votre groupe.'; end if;
+  if t.id = me.bid then raise exception 'Vous êtes déjà dans cet établissement.'; end if;
+  select s.user_id, s.id into u, tsid from public.staff s where s.bar_id = t.id and s.role = 'pdg' and s.active and s.user_id is not null;
+  if u is null then raise exception 'Cet établissement n''a pas de compte PDG actif.'; end if;
+  perform gb_private.log(t.id, tsid, 'entree_par_groupe', jsonb_build_object('depuis', me.bname));
+  return jsonb_build_object('user_id', u, 'nom', t.name);
 end $function$
 ;
 
@@ -2856,7 +3021,7 @@ begin
   returning * into r;
   if not found then return null; end if;
   select * into b from public.bars where id = r.bar_id;
-  select st.name, array_remove(array[nullif(lower(trim(u.email)), ''), nullif(lower(trim(b.opts->>'billing_email')), '')], null)
+  select st.name, array_remove(array[gb_private.real_mail(u.email), nullif(lower(trim(b.opts->>'billing_email')), '')], null)
     into pdg, mails
   from public.staff st left join auth.users u on u.id = st.user_id where st.bar_id = b.id and st.role = 'pdg' and st.active order by st.created_at limit 1;
   return jsonb_build_object('id', r.id, 'bar_id', r.bar_id, 'week_start', r.week_start, 'week_end', r.week_end, 'stats', r.stats,
@@ -3627,6 +3792,42 @@ begin
     if n > 0 then perform public.gb_dotation(p_waitress, r.product_id, n); total := total + n; end if;
   end loop;
   return total;
+end $function$
+;
+
+-- public.gb_group_overview() · exécutable par : authenticated
+CREATE OR REPLACE FUNCTION public.gb_group_overview()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare c record; g public.bar_groups;
+begin
+  select * into c from gb_private.ctx();
+  if c.srole <> 'pdg' then raise exception 'Réservé au PDG.'; end if;
+  select bg.* into g from public.bar_groups bg join public.bars b on b.group_id = bg.id where b.id = c.bid;
+  return jsonb_build_object('groupe', case when g.id is null then null else jsonb_build_object('id', g.id, 'nom', g.name) end, 'ici', c.bid,
+    'bars', coalesce((select jsonb_agg(gb_private.bar_summary(b.id) order by b.id <> c.bid, b.name)
+                      from public.bars b where b.id = c.bid or (g.id is not null and b.group_id = g.id)), '[]'::jsonb));
+end $function$
+;
+
+-- public.gb_group_rename(p_name text) · exécutable par : authenticated
+CREATE OR REPLACE FUNCTION public.gb_group_rename(p_name text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare c record; g uuid;
+begin
+  select * into c from gb_private.ctx();
+  if c.srole <> 'pdg' then raise exception 'Réservé au PDG.'; end if;
+  select group_id into g from public.bars where id = c.bid;
+  if g is null then raise exception 'Vous n''avez pas encore de groupe.'; end if;
+  if length(trim(coalesce(p_name, ''))) not between 1 and 60 then raise exception 'Nom du groupe : 1 à 60 caractères.'; end if;
+  update public.bar_groups set name = trim(p_name) where id = g;
 end $function$
 ;
 

@@ -41,6 +41,7 @@ Pour voir la version en ligne sur sa machine, servir `dist/web/` en HTTP (par ex
 | changer la mise en page des reçus PDF | `supabase/functions/gesco-factures/render.js` (servi au serveur et à l'application) |
 | changer l'assistant IA | `supabase/functions/gesco-admin/kb.ts` (base de connaissances), action `assist` dans `index.ts` |
 | changer le bilan de la semaine | chiffres : `gb_private.week_stats` (SQL) ; consigne de l'IA : `gesco-rapport/index.ts` ; texte automatique et contrôle des chiffres : `gesco-rapport/bilan.js` ; écran : `app/src/app/js/68-bilan.js` |
+| changer la vue Établissements | chiffres : `gb_private.bar_summary` (migration 043) ; droits et passage d'un bar à l'autre : `gb_admin_group_target`, `gb_private.group_attach`, fonction `gesco-groupe` ; écran : `app/src/app/js/71-groupe.js` |
 | changer le score de vigilance (Contrôle) | faits comptés : `gb_private.vigilance` (migration 042) ; points, seuils, textes et conseils : `app/src/regles/vigilance.js` (+ `tests/vigilance.mjs`, et la démo dans `10-moteur-demo.js`) ; écran : `app/src/app/js/70-controle.js` |
 | changer le bon de livraison en photo | consigne de l'IA : `gesco-bons/index.ts` ; conversions et doutes : `gesco-bons/lecture.js` (+ `tests/lecture.mjs`) ; écran : `app/src/app/js/69-bons.js` ; validation : `gb_bl_apply` (migration 041) |
 | changer l'envoi des e-mails | `supabase/functions/_shared/mail.ts` (déployé avec chaque fonction qui l'importe : la redéployer après une modification) |

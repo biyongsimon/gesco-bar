@@ -602,6 +602,29 @@ async function tousLesOnglets(page) {
     await login(page, "Hervé"); ok(await page.evaluate(() => navFor().includes("ctrl")), "le directeur n'a pas le contrôle");
   });
 
+  await test("Établissements : un seul bar, relier un second, chiffres de tous les bars, renommer ; réservé au PDG", async page => {
+    await login(page, "Hervé"); ok(await page.evaluate(() => !navFor().includes("groupe")), "le directeur voit les établissements");
+    ok(!(await rpc(page, "gb_group_overview", {})).ok, "le directeur lit la vue d'ensemble");
+    await login(page, "Marcel"); ok(await page.evaluate(() => navFor().includes("groupe")), "rubrique Établissements absente pour le PDG");
+    await page.evaluate(() => A.go({ v: "groupe" })); await page.waitForFunction(() => V.grp && V.grp.data && document.querySelector(".grp-bar"), null, { timeout: 5000 });
+    let txt = await page.textContent("#app");
+    ok(/Regroupez-les ici/.test(txt) && /Vous êtes ici/.test(txt) && !/tous vos bars/.test(txt) && (await page.$$(".grp-bar")).length === 1, "écran d'un seul établissement incorrect");
+    await page.click('[data-a="grpForm"][data-v="link"]'); await page.fill("#gl_code", "BASTO2"); await page.dispatchEvent("#gl_code", "input");
+    await page.fill("#gl_pin", "12"); await page.dispatchEvent("#gl_pin", "input"); await page.click('[data-a="grpLink"]'); await page.waitForTimeout(150);
+    ok((await page.$$(".grp-bar")).length === 1, "un PIN invalide a relié le bar");
+    await page.fill("#gl_pin", "1234"); await page.dispatchEvent("#gl_pin", "input"); await page.click('[data-a="grpLink"]');
+    await page.waitForFunction(() => document.querySelectorAll(".grp-bar").length === 2, null, { timeout: 5000 });
+    txt = await page.textContent("#app");
+    ok(/Aujourd’hui, tous vos bars/.test(txt) && /Le Manguier Bastos/.test(txt) && /Abonnement : fin le/.test(txt) && /2 produit\(s\) en rupture/.test(txt), "vue d'ensemble incomplète");
+    const tot = await page.evaluate(() => { const b = V.grp.data.bars; return [b.reduce((a, x) => a + x.aujourdhui, 0), document.querySelector(".kpis .kpi .v").textContent]; });
+    ok(tot[1].replace(/\D/g, "") === String(tot[0]), "total du jour faux : " + JSON.stringify(tot));
+    await page.click('[data-a="grpGo"]'); await page.waitForTimeout(200);
+    ok(/second établissement est un exemple/.test(await page.textContent("body")), "le changement d'établissement de démo n'est pas expliqué");
+    await page.click('[data-a="grpRename"]'); await page.fill("#grp_nom", "Groupe Marcel"); await page.dispatchEvent("#grp_nom", "input"); await page.click('[data-a="grpRenameGo"]');
+    await page.waitForFunction(() => V.grp && V.grp.data && V.grp.data.groupe && V.grp.data.groupe.nom === "Groupe Marcel", null, { timeout: 4000 });
+    ok(/Groupe Marcel/.test(await page.textContent("#app")), "nom du groupe non affiché");
+  });
+
   await browser.close();
   const ko = bilan.filter(b => !b[1]).length;
   console.log(`\n${bilan.length - ko} réussi(s), ${ko} échoué(s) sur ${bilan.length}.`);

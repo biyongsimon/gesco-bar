@@ -2,6 +2,13 @@
 
 Les changements les plus récents en haut. Chaque entrée dit ce qui change pour l'utilisateur, puis les migrations et fonctions concernées.
 
+## v4.35 — Plusieurs établissements pour un même patron (6 décembre 2026)
+- Nouvelle rubrique **Établissements** (PDG, toutes formules). On y voit tous ses bars sur un écran : aujourd'hui, ce mois-ci et l'évolution sur le mois dernier, argent chez les serveuses, serveuses à vérifier, anomalies graves, ruptures, fin d'abonnement ; puis les totaux de tous les bars.
+- **« Ouvrir »** fait entrer dans un autre bar du groupe sans mot de passe ; l'application repart sur ce bar.
+- **Nouvel établissement** depuis le groupe (nom, ville, PIN) : carte de base, période d'essai, code et abonnement propres ; reçus et bilans envoyés à l'adresse du patron. **Relier un bar existant** : code du bar + PIN de son PDG (5 essais puis blocage).
+- Chaque bar garde son équipe, son stock, sa caisse et son abonnement ; le directeur et l'équipe ne voient que leur bar. 10 établissements par groupe au plus.
+- Migration 043 (`bar_groups`, `bars.group_id`, `gb_group_overview`, `gb_group_rename`, fonctions serveur du groupe ; reçus et bilans jamais envoyés à une adresse créée par GesCo), fonction edge `gesco-groupe`. Tests : scénario d'interface (35 au total), tests serveur (création, passage, cloisonnement, droits).
+
 ## v4.34 — Contrôle : anomalies du bar et score de vigilance des serveuses (6 décembre 2026)
 - Nouvelle rubrique **Contrôle** (PDG et directeur, toutes formules), sur 7, 14 ou 30 jours.
 - **Anomalies du bar** : clôture avec de l'argent en moins, ticket déjà encaissé supprimé, inventaire avec marchandise manquante, journée aux ventes anormalement basses par rapport aux mêmes jours des 4 semaines précédentes.

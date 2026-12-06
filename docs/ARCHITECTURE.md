@@ -20,6 +20,7 @@ Ce document explique comment le logiciel est construit, pour qu'un développeur 
                                                    │  gesco-factures  reçus PDF + e-mail           │
                                                    │  gesco-rapport   bilan de la semaine (IA)     │
                                                    │  gesco-bons      bon de livraison en photo    │
+                                                   │  gesco-groupe    plusieurs établissements     │
                                                    ├──────────────────────────────────────────────┤
                                                    │ Storage : produits (public), kyc, preuves,    │
                                                    │           factures (privés)                   │
@@ -122,6 +123,8 @@ Détails, tables et liste complète des fonctions : [base-de-donnees.md](base-de
 
 | `gesco-bons` | l'application (caisse ou PDG connectés, jeton de la personne) | lecture d'un bon de livraison photographié : droits et produits par `gb_bl_start`, photo gardée (compartiment privé `bons`), Claude recopie le bon, `lecture.js` convertit et signale les doutes ; rien n'entre dans le stock avant `gb_bl_apply` |
 
+| `gesco-groupe` | l'application (PDG connecté) | plusieurs établissements : `switch` (session du compte PDG d'un autre bar du groupe, même méthode que la connexion par PIN), `add` (nouveau bar, compte PDG sans e-mail réelle), `link` (bar existant, preuve par le PIN de son PDG) |
+
 Code partagé entre fonctions : `supabase/functions/_shared/` (`mail.ts` : envoi par Resend si un domaine est vérifié, sinon Gmail SMTP). Deux fichiers sont aussi partagés avec l'application, insérés par `build.py` : `gesco-factures/render.js` (repère `/*FACTURE_RENDER*/`) `gesco-rapport/bilan.js` (repère `/*BILAN_JS*/`) et `gesco-bons/lecture.js` (repère `/*BON_JS*/`, testé sans IA par `tests/lecture.mjs`).
 
 Les secrets (clé de service, clés Notch Pay, Anthropic, Resend, mot de passe d'application Gmail) sont dans **Supabase → Edge Functions → Secrets**, jamais dans le dépôt.
@@ -133,6 +136,8 @@ Les secrets (clé de service, clés Notch Pay, Anthropic, Resend, mot de passe d
 **Abonnement et reçu** : paiement validé (Notch Pay automatique ou transfert validé dans la console) → déclencheur différé `subscriptions_invoice` → `gb_private.invoice_create()` (numéro sans trou, période, données figées) → `invoice_kick()` appelle `gesco-factures` par pg_net → PDF dans `factures/<bar>/<numéro>.pdf` → e-mail au PDG (+ adresse de facturation) → notification « reçu disponible ». En cas d'échec : reprise par la tâche `gesco-factures-reprise`.
 
 **Bilan de la semaine** : lundi 6 h 15 (tâche `gesco-bilan-lundi`) ou bouton du PDG (`gb_report_request`) → `gb_private.week_stats()` calcule tous les chiffres (ventes, jours, produits, stock à commander avec le même calcul que l'écran Stock, serveuses, caisse, dépenses, cuisine, ardoise, alertes) → `gesco-rapport` demande un commentaire JSON à Claude → **tout chiffre cité qui n'existe pas dans les données fait rejeter le commentaire** (un second essai, puis texte automatique `resumeCalcule`) → notification au PDG et aux directeurs, copie par e-mail. Formules Snack-Restaurant et Lounge.
+
+**Plusieurs établissements** : la règle « un compte = un bar » ne change pas (toutes les règles d'accès en dépendent). Un patron a un compte PDG par bar ; `bar_groups` et `bars.group_id` les relient. `gb_group_overview()` donne les chiffres clés de chaque bar du groupe (`gb_private.bar_summary`, avec la vigilance sur 14 jours) ; « Ouvrir » appelle `gesco-groupe` → `gb_admin_group_target` vérifie que l'appelant est PDG d'un bar du même groupe → nouvelle session pour le PDG du bar visé → l'application recharge. Un bar créé depuis le groupe a un compte PDG `…@staff.gescobar.app` (jamais utilisé pour le courrier : `gb_private.real_mail`) et `opts.billing_email` = l'adresse du patron.
 
 **Contrôle** (PDG, directeur) : `gb_vigilance(jours)` → `gb_private.vigilance()` compte des faits par serveuse (versements incomplets, commandes jamais envoyées, versements tardifs, corrections et annulations après envoi) et liste les anomalies du bar (clôtures avec manque, tickets encaissés supprimés, inventaires avec manque, journées anormalement basses) → l'application calcule le score de 0 à 100 et les conseils avec `app/src/regles/vigilance.js` (repère `/*VIGILANCE_JS*/`, testé sans navigateur par `tests/vigilance.mjs`). Un indicateur, jamais une preuve : les textes ne traitent personne de voleur.
 

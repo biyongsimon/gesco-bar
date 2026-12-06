@@ -243,6 +243,25 @@ function DemoBackend() {
         texte: `Inventaire de ${nm(a.staff_id)} : ${a.details.ecarts || 0} produit(s) en écart, ${F0(a.details.manquant_valeur)} de marchandise manquante au prix d'achat.` }));
       an.sort((a, b) => (b.niveau === "rouge") - (a.niveau === "rouge") || (a.date < b.date ? 1 : -1));
       return { periode: { du: from, au: td, jours: days }, serveuses: srv, anomalies: an }; },
+    // Plusieurs établissements : le bar de démo, plus un second établissement d'exemple (il ne s'ouvre pas)
+    gb_group_overview() { const c = ctx(); if (c.role !== "pdg") E("Réservé au PDG."); const td = bizDate(), m0 = td.slice(0, 8) + "01";
+      const dayOf = id => (db.days.find(d => d.id === id) || {}).business_date || td, sold = t => ["cashed", "paid"].includes(t.status);
+      const ici = db.tickets.filter(t => dayOf(t.day_id) === td), hm = db.history.filter(h => h.date >= m0 && h.date <= td);
+      const mp0 = plusJ(m0, -30).slice(0, 8) + "01", mp1 = plusJ(td, -30), hp = db.history.filter(h => h.date >= mp0 && h.date <= mp1);
+      const vig = R.gb_vigilance({ p_days: 14 }), dj = db.days.find(d => d.business_date === td);
+      const moi = { id: db.bar.id, nom: db.bar.name, ville: db.bar.city, code: db.bar.code, plan: db.bar.plan, plan_until: db.bar.plan_until, suspendu: false, journee: dj ? dj.status : "fermee",
+        aujourdhui: ici.filter(sold).reduce((a, t) => a + t.total, 0), tickets_jour: ici.filter(sold).length, en_service: ici.filter(t => t.status === "sent").length,
+        chez_serveuses: db.tickets.filter(t => t.status === "cashed").reduce((a, t) => a + t.total, 0),
+        mois: hm.reduce((a, h) => a + h.total, 0) + ici.filter(sold).reduce((a, t) => a + t.total, 0), mois_prec: hp.reduce((a, h) => a + h.total, 0),
+        ruptures: db.products.filter(p => !p.parent_id && !isDish(p) && p.stock <= 0).length, equipe: db.staff.filter(s => s.active !== false).length, vigilance: vig };
+      if (!db.group) return { groupe: null, ici: moi.id, bars: [moi] };
+      const ex = { id: "demo-bastos", nom: "Le Manguier Bastos", ville: "Bastos, Yaoundé", code: "BASTO2", plan: "resto", plan_until: plusJ(td, 5), suspendu: false, journee: "open",
+        aujourdhui: 86400, tickets_jour: 41, en_service: 3, chez_serveuses: 7200, mois: Math.round(moi.mois * 0.62 / 50) * 50, mois_prec: Math.round(moi.mois_prec * 0.7 / 50) * 50, ruptures: 2, equipe: 7,
+        vigilance: { serveuses: [{ id: "x1", nom: "Prisca", ventes: 210000, tickets: 96, especes: 70, retards: 9, corrections: 2, annulations: 1, brouillons: 0, manque: 0, n_manques: 0 },
+          { id: "x2", nom: "Sandrine", ventes: 185000, tickets: 88, especes: 61, retards: 1, corrections: 1, annulations: 0, brouillons: 0, manque: 0, n_manques: 0 }], anomalies: [] } };
+      return { groupe: { id: "demo-groupe", nom: db.group }, ici: moi.id, bars: [moi, ex] }; },
+    gb_group_rename({ p_name }) { const c = ctx(); if (c.role !== "pdg") E("Réservé au PDG."); if (!db.group) E("Vous n’avez pas encore de groupe.");
+      const n = String(p_name || "").trim(); if (n.length < 1 || n.length > 60) E("Nom du groupe : 1 à 60 caractères."); db.group = n; },
     gb_bl_apply({ p_scan, p_supplier, p_items }) { const c = ctx(); caisse(c); const sc = (db.scans || []).find(x => x.id === p_scan) || E("Bon de livraison introuvable.");
       if (sc.status === "applique") E("Ce bon de livraison est déjà ajouté au stock."); if (sc.status !== "lu") E("Ce bon n’a pas pu être lu. Saisissez la livraison à la main.");
       if (!Array.isArray(p_items) || !p_items.length) E("Choisissez au moins un produit à ajouter."); const got = [];
@@ -852,6 +871,12 @@ function DemoBackend() {
       const id = uuid(); db.scans.unshift({ id, created_at: now(), status: "lu", supplier: res.fournisseur, doc_ref: res.numero, created_by: c.id, result: res }); save();
       return { id, ...res, demo: true }; },
     async blPhoto() { return null; },
+    // Démo : « relier » ajoute le second établissement d'exemple ; créer et ouvrir un autre bar ne se font qu'en ligne
+    async groupe(action, body) { db = LS.get(KEY) || db; const c = ctx(); if (c.role !== "pdg") E("Réservé au PDG.");
+      if (action === "link") { if (!/^[0-9]{4,6}$/.test(body.pin || "")) E("Le PIN doit contenir 4 à 6 chiffres."); if (db.group) E("Cet établissement fait déjà partie de votre groupe.");
+        db.group = "Établissements de " + c.name; log(c, "etablissement_relie", { etablissement: "Le Manguier Bastos" }); save(); return { ok: true, nom: "Le Manguier Bastos" }; }
+      E("Dans la démo, on ne crée pas de vrai établissement. Sur l’application en ligne, il est prêt en quelques secondes avec son propre code."); },
+    async switchBar() { E("Dans la démo, le second établissement est un exemple : il ne s’ouvre pas. En ligne, vous y entrez directement, sans mot de passe."); },
     async productImage(id, image) { const c = ctx(); caisse(c); const p = db.products.find(x => x.id === id); if (!p) E("Produit introuvable."); p.image = image || null; save(); log(c, "produit_photo", { produit: p.name }); },
     async uploadDoc(file) { const c = ctx(); pdg(c); return db.bar.id + "/demo-" + (file.name || "piece"); },
     async staffCreate(name, role, pin) {

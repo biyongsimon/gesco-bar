@@ -5,10 +5,10 @@ function LiveBackend() {
   const netMsg = m => /fetch|network|load failed|timeout|offline/i.test(m || "");
   const toErr = e => { const m = (e && (e.message || e.error_description)) || "Erreur inconnue."; const x = bizErr(netMsg(m) ? "Connexion impossible. Vérifiez internet." : m); if (netMsg(m)) x.net = true;
     if (/JWT|session invalide|not authenticated/i.test(m)) x.auth = true; return x; };
-  async function fn(action, body, auth) {
+  async function fn(action, body, auth, fname = "gesco-admin") {
     const headers = { "Content-Type": "application/json", apikey: CFG.key };
     if (auth) { const { data } = await sb.auth.getSession(); if (data.session) headers.Authorization = "Bearer " + data.session.access_token; }
-    let r; try { r = await fetch(CFG.url + "/functions/v1/gesco-admin", { method: "POST", headers, body: JSON.stringify({ action, ...body }) }); }
+    let r; try { r = await fetch(CFG.url + "/functions/v1/" + fname, { method: "POST", headers, body: JSON.stringify({ action, ...body }) }); }
     catch (e) { const x = bizErr("Connexion impossible. Vérifiez internet."); x.net = true; throw x; }
     const j = await r.json().catch(() => ({ error: "Réponse invalide du serveur." })); if (!r.ok || j.error) throw bizErr(j.error || "Erreur serveur."); return j;
   }
@@ -109,6 +109,10 @@ function LiveBackend() {
       catch (e) { const x = bizErr("Connexion impossible. Vérifiez internet."); x.net = true; throw x; }
       const j = await r.json().catch(() => ({ error: "Réponse invalide du serveur." })); if (!r.ok || j.error) throw bizErr(j.error || "Lecture impossible."); return j; },
     blList: () => q(sb.from("delivery_scans").select("id,created_at,status,photo,supplier,doc_ref,total,items,created_by,po_id").in("status", ["applique", "lu"]).order("created_at", { ascending: false }).limit(15)),
+    // Plusieurs établissements (fonction gesco-groupe) : créer, relier, passer d'un bar à l'autre
+    groupe: (action, body) => fn(action, body, true, "gesco-groupe"),
+    async switchBar(bar) { const s = await fn("switch", { bar }, true, "gesco-groupe");
+      const { error } = await sb.auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token }); if (error) throw toErr(error); return s.nom; },
     async blPhoto(path) { const { data } = await sb.storage.from("bons").createSignedUrl(path, 600); return data ? data.signedUrl : null; },
     async uploadProof(file) {
       const { data: bars } = await sb.from("bars").select("id").limit(1); if (!bars || !bars.length) throw bizErr("Bar introuvable.");

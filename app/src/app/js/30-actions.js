@@ -94,7 +94,8 @@ A.okModal = () => { const m = V.modal; V.modal = null; render(); if (m && A[m.a]
 A.go = d => { if (["day", "plats", "kitchen"].includes(d.v)) V.mk = undefined; if (d.v === "stock") V.pk = undefined; if (d.v === "kitchen") V.ks = undefined; V.menu = false; V.modal = null; V.f.gq = ""; if (V.tab !== d.v) { V.tab = d.v; V.secT = Date.now(); V.top = 1; } lazyLoad(); render(); if (V.top) { V.top = 0; try { scrollTo({ top: 0 }); } catch (e) {} } };
 A.tab = A.go;
 function lazyLoad() { const k = V.tab; if (k === "stock" && (!V.rea || !V.rea.at || Date.now() - V.rea.at > 60000)) A.reaLoad(); if ((k === "rev" || k === "home") && isPdg()) A.loadRev(); if (k === "acc") A.loadAcc(); if ((k === "pres" || k === "paie") && isMgr()) A.loadStats();
-  if ((k === "ctrl" || k === "home" || k === "sup") && isMgr() && (!V.vig || Date.now() - V.vig.at > 300000)) A.vigLoad(); }
+  if ((k === "ctrl" || k === "home" || k === "sup") && isMgr() && (!V.vig || Date.now() - V.vig.at > 300000)) A.vigLoad();
+  if (k === "groupe" && ROLE() === "pdg" && (!V.grp || Date.now() - V.grp.at > 60000)) A.grpLoad(); }
 A.wf = d => { V.wf = d.v; render(); };
 A.tog = d => { V.open[d.id] = !V.open[d.id]; render(); };
 A.togSales = d => { V.salesOpen[d.id] = !V.salesOpen[d.id]; render(); };
