@@ -29,6 +29,7 @@
 .tk-h .tt{font:800 16px var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
 .chev{width:22px;height:22px;flex:none;color:var(--muted);transition:transform .15s}
 .tk.open .chev{transform:rotate(90deg)}
+.tk-pr{padding:0 14px 12px;display:flex;justify-content:flex-end}
 .tk-b{border-top:1px solid var(--line);padding:12px 14px;display:flex;flex-direction:column;gap:12px}
 /* cartes produits */
 .pfind{display:flex;flex-direction:column;gap:8px;position:sticky;top:0;z-index:3;background:var(--surface);padding:6px 0 4px;margin-top:-6px}

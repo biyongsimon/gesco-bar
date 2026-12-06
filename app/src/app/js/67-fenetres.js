@@ -11,10 +11,12 @@ function vModal() {
       <div class="c">Code de vérification</div><div class="k">${esc(v.code)}</div><div class="qr">${qrSvg("GESCOBAR:" + S.bar.code + ":" + v.code, 3)}</div>
       <div class="c" style="font-size:12px">À présenter en caisse avec ce code. Valable une seule fois.</div></div>
       ${v.status !== "active" ? `<div class="note bad">Ce bon est ${v.status === "used" ? "déjà utilisé" : "annulé"}.</div>` : ""}
-      ${CFG.mode === "live" ? "" : `<p class="mu" style="margin:0">L’impression est disponible sur l’application en ligne (gescobar-cm.pages.dev), pas dans cette démo.</p>`}
-      <div class="row">${CFG.mode === "live" ? `<button class="btn grow" data-a="print">Imprimer le bon</button>` : ""}<button class="btn soft grow" data-a="copyV">Copier le texte</button>
+      ${isCaisse() && v.status === "active" ? `<p class="mu" style="margin:0">Imprimez le bon et remettez-le à ${esc(staffName(v.waitress_id))} : elle le donne au client.</p>` : ""}
+      <div class="row">${isCaisse() && v.status === "active" ? `<button class="btn grow" data-a="prV" data-v="${v.id}">🖨 Imprimer le bon</button>` : ""}<button class="btn soft grow" data-a="copyV">Copier le texte</button>
       <a class="btn soft grow" href="https://wa.me/?text=${encodeURIComponent(voucherText(v))}" target="_blank" rel="noopener">Envoyer par WhatsApp</a></div><button class="btn ghost" data-a="close">Fermer</button>`; }
   if (m.type === "crHist") c = crHistView(m);
+  if (m.type === "blPhoto") c = `<h2>Photo du bon de livraison</h2><img src="${esc(m.url)}" alt="Photo du bon de livraison" style="width:100%;border-radius:10px;border:1px solid var(--line)">
+      <div class="row"><a class="btn soft grow" href="${esc(m.url)}" target="_blank" rel="noopener">Ouvrir en grand</a><button class="btn ghost grow" data-a="close">Fermer</button></div>`;
   if (m.type === "summary") { const s = m.s || {};
     c = `<h2>Rapport du ${s.date ? dfr(s.date, { weekday: "long", day: "numeric", month: "long" }) : "jour"}</h2>
       <div class="list">${[["Ventes", F(s.ventes)], ...(s.plats && s.plats.qte ? [["· dont boissons", F(s.boissons)], ["· dont plats", `${F(s.plats.montant)} <span class="mu">(${s.plats.qte} plat${s.plats.qte > 1 ? "s" : ""})</span>`]] : []),

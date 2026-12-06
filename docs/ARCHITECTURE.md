@@ -19,6 +19,7 @@ Ce document explique comment le logiciel est construit, pour qu'un développeur 
   publie dist/web depuis GitHub (branche main)     │  gesco-push      notifications Web Push       │
                                                    │  gesco-factures  reçus PDF + e-mail           │
                                                    │  gesco-rapport   bilan de la semaine (IA)     │
+                                                   │  gesco-bons      bon de livraison en photo    │
                                                    ├──────────────────────────────────────────────┤
                                                    │ Storage : produits (public), kyc, preuves,    │
                                                    │           factures (privés)                   │
@@ -119,7 +120,9 @@ Détails, tables et liste complète des fonctions : [base-de-donnees.md](base-de
 | `gesco-factures` | la base (pg_net, `x-hook`) + reprise toutes les 10 min | reçu PDF (pdf-lib, `render.js`), stockage privé, envoi par e-mail |
 | `gesco-rapport` | la base (pg_net, `x-hook`) : lundi matin, à la demande du PDG, reprise toutes les 15 min | commentaire du bilan de la semaine par Claude, vérifié chiffre par chiffre (`bilan.js`), notification et copie par e-mail |
 
-Code partagé entre fonctions : `supabase/functions/_shared/` (`mail.ts` : envoi par Resend si un domaine est vérifié, sinon Gmail SMTP). Deux fichiers sont aussi partagés avec l'application, insérés par `build.py` : `gesco-factures/render.js` (repère `/*FACTURE_RENDER*/`) et `gesco-rapport/bilan.js` (repère `/*BILAN_JS*/`).
+| `gesco-bons` | l'application (caisse ou PDG connectés, jeton de la personne) | lecture d'un bon de livraison photographié : droits et produits par `gb_bl_start`, photo gardée (compartiment privé `bons`), Claude recopie le bon, `lecture.js` convertit et signale les doutes ; rien n'entre dans le stock avant `gb_bl_apply` |
+
+Code partagé entre fonctions : `supabase/functions/_shared/` (`mail.ts` : envoi par Resend si un domaine est vérifié, sinon Gmail SMTP). Deux fichiers sont aussi partagés avec l'application, insérés par `build.py` : `gesco-factures/render.js` (repère `/*FACTURE_RENDER*/`) `gesco-rapport/bilan.js` (repère `/*BILAN_JS*/`) et `gesco-bons/lecture.js` (repère `/*BON_JS*/`, testé sans IA par `tests/lecture.mjs`).
 
 Les secrets (clé de service, clés Notch Pay, Anthropic, Resend, mot de passe d'application Gmail) sont dans **Supabase → Edge Functions → Secrets**, jamais dans le dépôt.
 
@@ -130,6 +133,8 @@ Les secrets (clé de service, clés Notch Pay, Anthropic, Resend, mot de passe d
 **Abonnement et reçu** : paiement validé (Notch Pay automatique ou transfert validé dans la console) → déclencheur différé `subscriptions_invoice` → `gb_private.invoice_create()` (numéro sans trou, période, données figées) → `invoice_kick()` appelle `gesco-factures` par pg_net → PDF dans `factures/<bar>/<numéro>.pdf` → e-mail au PDG (+ adresse de facturation) → notification « reçu disponible ». En cas d'échec : reprise par la tâche `gesco-factures-reprise`.
 
 **Bilan de la semaine** : lundi 6 h 15 (tâche `gesco-bilan-lundi`) ou bouton du PDG (`gb_report_request`) → `gb_private.week_stats()` calcule tous les chiffres (ventes, jours, produits, stock à commander avec le même calcul que l'écran Stock, serveuses, caisse, dépenses, cuisine, ardoise, alertes) → `gesco-rapport` demande un commentaire JSON à Claude → **tout chiffre cité qui n'existe pas dans les données fait rejeter le commentaire** (un second essai, puis texte automatique `resumeCalcule`) → notification au PDG et aux directeurs, copie par e-mail. Formules Snack-Restaurant et Lounge.
+
+**Bon de livraison en photo** : la caisse photographie le bon → l'appareil réduit la photo (1 600 px, JPEG) → `gesco-bons` → l'IA **recopie** seulement (désignation, quantité, unité, prix) ; le code (`lecture.js`) convertit les casiers en bouteilles, le prix par casier en prix par bouteille, relie au produit et signale les doutes → la caisse vérifie à l'écran → `gb_bl_apply` (même calcul que `gb_appro`), une seule fois par bon. Pour un bon de commande, la photo remplit seulement le formulaire de réception (`gb_po_receive` inchangé) puis `gb_bl_link_po` joint la photo.
 
 **Notifications** : déclencheurs SQL (`gb_private.push_*`) → `gb_private.push()` → pg_net → `gesco-push` → Web Push. Jamais à la personne qui a fait l'action.
 

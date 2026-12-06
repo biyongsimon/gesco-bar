@@ -29,7 +29,8 @@ const TIER_OF = { bar: 1, simple: 1, premium: 1, resto: 2, gold: 2, lounge: 3 };
 const tierOf = p => TIER_OF[p] || 9;
 function tier(b0) { const b = b0 || (S && S.bar); if (!b) return 9; const tr = b.plan_trial_until && new Date(b.plan_trial_until) > Date.now() && b.trial_plan;
   return tierOf(tr ? b.trial_plan : b.plan); }
-const OPT_TIER = { f_print: 2, f_recettes: 2, f_nuit: 3, f_vip: 3, f_porte: 3, f_garde: 3, f_mural: 3 };
+const OPT_TIER = { f_recettes: 2, f_nuit: 3, f_vip: 3, f_porte: 3, f_garde: 3 };
+const MURAL_TIER = 3; // écran mural de la cuisine : formule Lounge, ouvert par le cuisinier seulement
 const TIER_NAME = { 2: "Snack-Restaurant", 3: "Lounge" };
 function gateS(x) { if (x && x.bar) { const b = x.bar, t = tier(b);
     if (b.kitchen_raw === undefined) b.kitchen_raw = !!b.kitchen_on; if (b.push_raw === undefined) b.push_raw = !!b.push_enabled;
@@ -174,7 +175,7 @@ async function enterApp() {
   try { const qp = new URLSearchParams(location.search); if (qp.get("kds")) LS.set("gesco-kds", 1); const qt = qp.get("tab"); if (qt && navFor().includes(qt)) V.tab = qt;
     const rp = qp.get("rapport"); if (rp && navFor().includes("day")) { V.tab = "day"; setTimeout(() => A.showDay({ id: rp }), 50); }
     if (qt || rp) history.replaceState(null, "", location.pathname); } catch (e) {}
-  V.kds = !!LS.get("gesco-kds", 0) && KDS_OK() && !!S.bar.kitchen_on && opt("f_mural"); if (V.kds) { V.tab = "kitchen"; setTimeout(kdsWake, 500); }
+  V.kds = !!LS.get("gesco-kds", 0) && KDS_OK() && !!S.bar.kitchen_on && tier() >= MURAL_TIER; if (V.kds) { V.tab = "kitchen"; setTimeout(kdsWake, 500); }
   V.secT = Date.now(); V.menu = false; notifyNew(); lazyLoad(); V.rea = null; A.reaLoad(true);
   render(); flush(); setTimeout(avisCheck, 6000);
   try { const sp = (S.subs || []).find(x => x.status === "en_attente" && x.channel === "notchpay"); if (sp && B.subStatus) subWatch(sp.id); } catch (e) {}

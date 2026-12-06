@@ -22,7 +22,7 @@ function kCard(o) {
     ${kept.length ? `<div class="kreuse"><span>♻ <b>${sum(kept, k => k.qty)} ${esc(p.name)}</b> gardé${sum(kept, k => k.qty) > 1 ? "s" : ""} (bon ${kept.map(k => k.bon).join(", ")}, depuis ${hm(kept[0].decided_at)})</span>${can ? `<button class="btn amber sm" data-a="kReuse" data-id="${o.id}" data-k="${kept[0].id}">Servir le plat gardé</button>` : ""}</div>` : ""}
     ${can ? `<div class="row">${acts}</div>` : `<div class="kview">${{ attente: "En attente de la cuisine", prep: "En préparation", pret: "Prêt : attend " + esc(staffName(o.waitress_id)) }[o.status] || ""}</div>`}</div>`;
 }
-const KDS_OK = () => ["cuisine", "pdg", "directeur"].includes(ROLE());
+const KDS_OK = () => ROLE() === "cuisine"; // l'écran mural sert au cuisinier : le PDG et le directeur suivent la cuisine sans l'ouvrir
 const kdsActive = () => !!(V.kds && V.screen === "app" && S && V.tab === "kitchen" && KDS_OK());
 function vKitchen() {
   if (!S.bar.kitchen_on) return `<div class="card stack"><h3>Module Cuisine</h3><p class="mu" style="margin:0">Le module Cuisine n’est pas activé. ${isPdg() ? "Activez-le dans Réglages." : "Le PDG l’active dans Réglages (formule Snack-Restaurant et plus)."}</p></div>`;
@@ -30,7 +30,7 @@ function vKitchen() {
   const ks = (S.kitchen || []).filter(o => o.status !== "annule"), by = st => ks.filter(o => o.status === st).sort((a, b) => a.created_at < b.created_at ? -1 : 1);
   const L = { attente: by("attente"), prep: by("prep"), pret: by("pret") }, T = [["attente", "À préparer"], ["prep", "En cours"], ["pret", "Prêts"]];
   const served = ks.filter(o => o.status === "servi").sort((a, b) => (a.served_at || "") < (b.served_at || "") ? 1 : -1).slice(0, 6);
-  const wall = KDS_OK() && opt("f_mural") ? `<div class="card kwall"><div class="grow" style="min-width:0"><b>Écran mural de la cuisine</b><div class="mu">Pour la TV ou la tablette fixée en cuisine : tous les bons en très grand, lisibles de loin, sans verrouillage ni mise en veille. Le cuisinier valide depuis son téléphone.</div></div><button class="btn" data-a="kdsOn">${ico("kitchen")} Ouvrir l’écran mural</button></div>` : "";
+  const wall = KDS_OK() && tier() >= MURAL_TIER ? `<div class="card kwall"><div class="grow" style="min-width:0"><b>Écran mural de la cuisine</b><div class="mu">Pour la TV ou la tablette fixée en cuisine : tous les bons en très grand, lisibles de loin, sans verrouillage ni mise en veille. Ouvrez-le sur la TV ou la tablette avec votre compte de cuisinier, puis faites avancer les bons depuis votre téléphone.</div></div><button class="btn" data-a="kdsOn">${ico("kitchen")} Ouvrir l’écran mural</button></div>` : "";
   let board;
   if (innerWidth < 900) { const tab = V.kt && L[V.kt] ? V.kt : (T.find(([k]) => L[k].length) || T[0])[0];
     board = `<div class="seg ktabs">${T.map(([k, l]) => `<button class="${tab === k ? "on" : ""}" data-a="kTab" data-v="${k}" aria-pressed="${tab === k}">${l} <b class="num">${L[k].length}</b></button>`).join("")}</div>
@@ -57,7 +57,7 @@ function kdsView() {
 let wakeLock = null;
 const kdsWake = async () => { try { if (kdsActive() && "wakeLock" in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); } } catch (e) {} };
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") kdsWake(); });
-A.kdsOn = () => { V.kds = true; LS.set("gesco-kds", 1); V.tab = "kitchen"; lastAct = Date.now(); render(); try { scrollTo({ top: 0 }); } catch (e) {} try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {} kdsWake();
+A.kdsOn = () => { if (!KDS_OK()) return; V.kds = true; LS.set("gesco-kds", 1); V.tab = "kitchen"; lastAct = Date.now(); render(); try { scrollTo({ top: 0 }); } catch (e) {} try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {} kdsWake();
   toast("Écran mural : il reste allumé et ne se verrouille pas. Touchez « Quitter l’écran mural » pour revenir."); };
 A.kdsOff = () => { V.kds = false; LS.del("gesco-kds"); try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} try { wakeLock && wakeLock.release(); } catch (e) {} wakeLock = null; render(); };
 A.kTab = d => { V.kt = d.v; render(); };

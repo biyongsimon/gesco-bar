@@ -213,6 +213,16 @@ function DemoBackend() {
       Object.assign(po, { status: "recu", items: got, total: got.reduce((a, i) => a + i.q * i.c, 0), received_at: now() });
       (po.empties || []).forEach(x => { if ((db.packagings || []).some(k => k.id === x.k)) db.pack_moves.push({ id: uuid(), packaging_id: x.k, kind: "retour", qty: x.q, theo: packTheo(x.k), po: po.number, note: "Rendus avec le bon N°" + po.number, by: c.name, at: now() }); });
       log(c, "livraison_recue", { numero: po.number, fournisseur: po.supplier, montant: po.total }); },
+    gb_bl_apply({ p_scan, p_supplier, p_items }) { const c = ctx(); caisse(c); const sc = (db.scans || []).find(x => x.id === p_scan) || E("Bon de livraison introuvable.");
+      if (sc.status === "applique") E("Ce bon de livraison est déjà ajouté au stock."); if (sc.status !== "lu") E("Ce bon n’a pas pu être lu. Saisissez la livraison à la main.");
+      if (!Array.isArray(p_items) || !p_items.length) E("Choisissez au moins un produit à ajouter."); const got = [];
+      p_items.forEach(i => { const q = Math.round(+i.q || 0); if (q <= 0) return; if (q > 100000) E("Quantité trop élevée."); const p = prod(i.p); if (p.parent_id) E("Produit introuvable.");
+        const uc = +i.c > 0 ? +i.c : (p.cost || 0); p.stock += q; if (+i.c > 0) p.cost = +i.c; move(c, p.id, null, q, "appro"); db.moves[0].unit_cost = uc; got.push({ p: p.id, n: p.name, q, c: uc }); });
+      if (!got.length) E("Indiquez au moins une quantité."); const tot = got.reduce((a, i) => a + i.q * i.c, 0);
+      Object.assign(sc, { status: "applique", items: got, total: tot, applied_at: now(), supplier: (p_supplier || "").trim() || sc.supplier });
+      log(c, "livraison_photo", { fournisseur: sc.supplier, numero: sc.doc_ref, produits: got.length, montant: tot, scan: sc.id }); return { produits: got.length, montant: tot }; },
+    gb_bl_link_po({ p_scan, p_po }) { const c = ctx(); caisse(c); const sc = (db.scans || []).find(x => x.id === p_scan && x.status === "lu"), po = (db.pos || []).find(x => x.id === p_po && x.status === "recu");
+      if (!sc || !po) return; Object.assign(sc, { status: "applique", po_id: po.id, items: po.items, total: po.total, applied_at: now() }); log(c, "bon_photo_joint", { numero: po.number, scan: sc.id }); },
     gb_product_rule({ p_id, p_min, p_pack }) { const c = ctx(); caisse(c); const p = prod(p_id);
       if (p_min != null && (p_min < 0 || p_min > 100000)) E("Stock minimum invalide."); if (p_pack != null && (p_pack < 1 || p_pack > 500)) E("Taille du casier invalide.");
       p.reorder_min = p_min || null; p.pack = p_pack || null; log(c, "regle_reappro", { produit: p.name, minimum: p_min, casier: p_pack }); },
@@ -798,6 +808,20 @@ function DemoBackend() {
     async proofUrl() { return null; },
     async uploadProductPhoto(blob) { const c = ctx(); caisse(c); return await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(new Error("Photo illisible.")); r.readAsDataURL(blob); }); },
     async listPO() { db = LS.get(KEY) || db; return JSON.parse(JSON.stringify((db.pos || []).slice().reverse())); },
+    // Démo : pas d'IA, un bon d'exemple « lu » avec les vraies règles de conversion (lecture.js)
+    async blRead() { db = LS.get(KEY) || db; const c = ctx(); caisse(c);
+      const P = db.products.filter(p => !p.parent_id && !isDish(p) && p.category !== "Cuisine" && p.unit !== "plat"), ref = re => { const i = P.findIndex(p => re.test(p.name)); return i < 0 ? null : "P" + (i + 1); };
+      db.scans = db.scans || []; if (db.scans.filter(s => Date.now() - new Date(s.created_at) < 864e5).length >= 20) E("Limite atteinte : 20 photos de bons par jour. Saisissez cette livraison à la main.");
+      const rep = { lisible: true, fournisseur: "Dépôt de boissons Mvog-Mbi", numero: "BL-" + (4100 + db.scans.length), date: today(), total: 117600, lignes: [
+        { texte: "CASTEL BEER 65 CL", produit: ref(/^Castel/), quantite: 5, unite: "casier", par_unite: 12, prix_unitaire: 7800, montant: 39000 },
+        { texte: "33 EXPORT 65 CL", produit: ref(/^33 Export/), quantite: 3, unite: "casier", par_unite: 12, prix_unitaire: 7800, montant: 23400 },
+        { texte: "GUINNESS 65 CL", produit: ref(/^Guinness/), quantite: 2, unite: "casier", par_unite: 12, prix_unitaire: 11400, montant: 22800, doute: true },
+        { texte: "EAU MINÉRALE 1,5 L", produit: null, quantite: 1, unite: "pack", par_unite: 6, prix_unitaire: 2400, montant: 2400 },
+        { texte: "CONSIGNE CASIERS", emballage: true, quantite: 10, unite: "autre", montant: 30000 }] };
+      const res = BON.lignesBon(rep, P.map(p => ({ id: p.id, name: p.name, category: p.category, pack: p.pack || null, cost: p.cost || 0 })));
+      const id = uuid(); db.scans.unshift({ id, created_at: now(), status: "lu", supplier: res.fournisseur, doc_ref: res.numero, created_by: c.id, result: res }); save();
+      return { id, ...res, demo: true }; },
+    async blPhoto() { return null; },
     async productImage(id, image) { const c = ctx(); caisse(c); const p = db.products.find(x => x.id === id); if (!p) E("Produit introuvable."); p.image = image || null; save(); log(c, "produit_photo", { produit: p.name }); },
     async uploadDoc(file) { const c = ctx(); pdg(c); return db.bar.id + "/demo-" + (file.name || "piece"); },
     async staffCreate(name, role, pin) {

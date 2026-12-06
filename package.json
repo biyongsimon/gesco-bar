@@ -1,12 +1,12 @@
 {
   "name": "gesco-bar",
-  "version": "4.32.0",
+  "version": "4.33.0",
   "private": true,
   "description": "GesCo Bar : logiciel de gestion pour bars, snacks, restaurants et lounges (PWA + Supabase).",
   "scripts": {
     "build": "python3 app/build.py",
     "lint": "node tests/lint.mjs",
-    "test": "node tests/ui.cjs",
+    "test": "node tests/lecture.mjs && node tests/ui.cjs",
     "docs": "python3 tools/index_sql.py",
     "check": "npm run build && npm run lint && npm test"
   },

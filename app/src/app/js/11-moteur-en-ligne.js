@@ -102,6 +102,14 @@ function LiveBackend() {
       const { error } = await sb.storage.from("preuves").upload(path, file, { contentType: file.type, upsert: false });
       if (error) throw bizErr(/size|large/i.test(error.message) ? "Fichier trop lourd (5 Mo maximum)." : "Envoi de la preuve impossible : " + error.message); return path; },
     async proofUrl(path) { const { data } = await sb.storage.from("preuves").createSignedUrl(path, 600); return data ? data.signedUrl : null; },
+    // Bon de livraison en photo : lecture par la fonction gesco-bons (photo réduite sur l'appareil), puis justificatifs pour le PDG
+    async blRead(image, type) {
+      const { data } = await sb.auth.getSession(); if (!data.session) throw bizErr("Session expirée. Reconnectez-vous.");
+      let r; try { r = await fetch(CFG.url + "/functions/v1/gesco-bons", { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.key, Authorization: "Bearer " + data.session.access_token }, body: JSON.stringify({ image, type }) }); }
+      catch (e) { const x = bizErr("Connexion impossible. Vérifiez internet."); x.net = true; throw x; }
+      const j = await r.json().catch(() => ({ error: "Réponse invalide du serveur." })); if (!r.ok || j.error) throw bizErr(j.error || "Lecture impossible."); return j; },
+    blList: () => q(sb.from("delivery_scans").select("id,created_at,status,photo,supplier,doc_ref,total,items,created_by,po_id").in("status", ["applique", "lu"]).order("created_at", { ascending: false }).limit(15)),
+    async blPhoto(path) { const { data } = await sb.storage.from("bons").createSignedUrl(path, 600); return data ? data.signedUrl : null; },
     async uploadProof(file) {
       const { data: bars } = await sb.from("bars").select("id").limit(1); if (!bars || !bars.length) throw bizErr("Bar introuvable.");
       const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, ""), path = `${bars[0].id}/abonnement-${Date.now()}.${ext}`;

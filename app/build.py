@@ -69,6 +69,7 @@ APP_RAW, APP_SEGS = assemble(SRC / "app/index.html")
 SHARED = {
     "/*FACTURE_RENDER*/": ROOT.parent / "supabase/functions/gesco-factures/render.js",   # mise en page des reçus
     "/*BILAN_JS*/": ROOT.parent / "supabase/functions/gesco-rapport/bilan.js",           # textes du bilan de la semaine
+    "/*BON_JS*/": ROOT.parent / "supabase/functions/gesco-bons/lecture.js",              # bon de livraison lu en photo
 }
 APP = APP_RAW.replace("__LOGO_B64__", LOGO)
 for mark, path in SHARED.items():

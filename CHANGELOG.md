@@ -2,6 +2,16 @@
 
 Les changements les plus récents en haut. Chaque entrée dit ce qui change pour l'utilisateur, puis les migrations et fonctions concernées.
 
+## v4.33 — Bon de livraison en photo ; impression par la caisse ; écran mural réservé au cuisinier (6 décembre 2026)
+- **Bon de livraison en photo** (caisse et PDG, toutes formules) : Stock → Approvisionnement → « Photo du bon de livraison ». GesCo lit les produits, quantités et prix ; les casiers deviennent des bouteilles, le prix par casier un prix par bouteille ; chaque ligne douteuse est en jaune (produit à choisir, chiffre peu lisible, prix inhabituel, nombre par casier différent, total qui ne correspond pas). La caisse corrige puis « Ajouter au stock » : rien n'entre avant, et un bon ne s'ajoute qu'une fois. Les lignes de consigne restent hors du stock.
+- Bon de commande : « Remplir avec la photo du bon » remplit les quantités et prix reçus ; la photo est jointe à la livraison.
+- La photo est gardée comme justificatif (compartiment privé), visible du PDG et du directeur depuis le Journal. 20 photos par bar et par jour. Sans internet ou sans IA, la saisie à la main reste possible avec un message clair.
+- **Impression par la caisse, dans toutes les formules** : dès qu'une commande arrive, « Imprimer l'addition du client » (détail et total à payer) dans Commandes en cours, même ticket replié ; reçu après paiement ; **bon de reliquat imprimé** sur l'imprimante de tickets (code de vérification). La caissière remet le papier à la serveuse, qui le donne au client. Les serveuses n'impriment plus. Plus d'option « Imprimante de tickets » à activer.
+- **Écran mural de la cuisine réservé au cuisinier** (formule Lounge) : le PDG et le directeur suivent la cuisine sans pouvoir l'ouvrir ; plus d'option à activer.
+- Fonction edge `gesco-bons`, module partagé `gesco-bons/lecture.js`, migration 041, tâche `gesco-bons-menage`. Tests : règles du bon sans IA (`tests/lecture.mjs`), scénario d'interface du bon (33 au total), impression en caisse, écran mural ; tests serveur du bon (droits, validation unique, produit d'un autre bar).
+- Politique de confidentialité : lecture des bons et bilan par Anthropic mentionnés.
+- Base de connaissances de l'assistant (`gesco-admin/kb.ts`) mise à jour dans le code : à déployer avec la prochaine mise à jour de `gesco-admin` (l'assistant est à l'arrêt tant que le crédit IA n'est pas rechargé).
+
 ## v4.32 — Bilan intelligent de la semaine pour le PDG (6 décembre 2026)
 - Nouvelle rubrique **Bilan** (PDG et directeur, formules Snack-Restaurant et Lounge) : résumé, à surveiller, à faire cette semaine, ce qui marche, puis les chiffres (ventes et évolution, jour par jour, produits, stock à commander, serveuses, dépenses, cuisine, ardoise, entrées). Partage WhatsApp en un geste.
 - Prêt chaque lundi à 6 h 15 avec notification et copie par e-mail ; bouton « Bilan de la semaine en cours » (une fois toutes les 30 minutes).

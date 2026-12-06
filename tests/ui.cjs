@@ -230,6 +230,10 @@ async function tousLesOnglets(page) {
     await login(page, "Brigitte"); const tot = await page.evaluate(id => S.tickets.find(t => t.id === id).total, id);
     await rpc(page, "gb_ticket_cash", { p_ticket: id, p_method: "cash", p_received: tot });
     await login(page, "Hervé"); await page.evaluate(() => A.go({ v: "kitchen" })); await page.waitForFunction(() => V.ks && V.mk && V.mk.items, null, { timeout: 4000 }); await page.waitForTimeout(100);
+    ok(!(await page.$('[data-a="kdsOn"]')) && await page.evaluate(() => { A.kdsOn(); return !V.kds; }), "le directeur peut ouvrir l'écran mural de la cuisine");
+    await login(page, "Paul"); await page.evaluate(() => A.go({ v: "kitchen" })); await page.waitForTimeout(100);
+    ok(!!(await page.$('[data-a="kdsOn"]')), "le cuisinier n'a pas l'écran mural");
+    await login(page, "Hervé"); await page.evaluate(() => { V.ks = null; A.go({ v: "kitchen" }); }); await page.waitForFunction(() => V.ks && V.mk && V.mk.items, null, { timeout: 4000 }); await page.waitForTimeout(100);
     ok(/Production de la cuisine/.test(await page.textContent("#app")) && await page.$(".card .pill.ok, .card .pill.warn, .card .pill.bad"), "coût matière (%) absent chez le directeur");
     const st = await page.evaluate(() => V.ks[0]); ok(st.courses >= 2100 && st.montant >= 2 * 3500 && st.sortis >= 2, "statistiques du jour fausses : " + JSON.stringify(st));
   });
@@ -310,20 +314,35 @@ async function tousLesOnglets(page) {
     const r = await rpc(page, "gb_day_close", { p_counted: 0, p_force: true }); ok(r.ok && r.v.entrees.n >= 5 && r.v.entrees.montant >= 16000, "entrées absentes du rapport : " + JSON.stringify(r.v && r.v.entrees));
   });
 
-  await test("Impression : addition et reçu (ESC/POS 58 mm, impression du système)", async page => {
+  await test("Impression en caisse : addition dès l'envoi, reçu, bon de reliquat ; la serveuse n'imprime pas", async page => {
     await login(page, "Brigitte"); const id = await page.evaluate(() => crypto.randomUUID()), p = await page.evaluate(() => S.products.find(p => p.name.startsWith("Castel")).id);
     await rpc(page, "gb_ticket_create", { p_id: id, p_client: "Table imprimée" }); await rpc(page, "gb_ticket_set_qty", { p_ticket: id, p_product: p, p_qty: 3 }); await rpc(page, "gb_ticket_send", { p_ticket: id });
-    await page.evaluate(() => { localStorage.setItem("gesco-printer", JSON.stringify("systeme")); window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
     await page.evaluate(id => { V.open[id] = true; A.go({ v: "service" }); }, id); await page.waitForTimeout(100);
-    await page.click(`[data-a="prTk"][data-t="${id}"]`); await page.waitForTimeout(200);
+    ok(!(await page.$('[data-a="prTk"]')), "la serveuse voit un bouton d'impression");
+    await login(page, "Mireille");
+    await page.evaluate(() => { localStorage.setItem("gesco-printer", JSON.stringify("systeme")); window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
+    await page.evaluate(() => A.go({ v: "direct" })); await page.waitForTimeout(100);
+    await page.click(`.tk-pr [data-a="prTk"][data-t="${id}"]`); await page.waitForTimeout(200);
+    ok(/Réimprimer/.test(await page.textContent(`.tk-pr [data-a="prTk"][data-t="${id}"]`)), "l'addition imprimée n'est pas signalée");
     const r = await page.evaluate(() => ({ n: window.__printed, mode: window.__lastPrint.mode, txt: window.__lastPrint.lines.map(l => l[1]).join("\n"), len: Math.max(...window.__lastPrint.lines.map(l => l[1].length)), b0: [...window.__lastPrint.bytes.slice(0, 2)] }));
     ok(r.n === 1 && r.mode === "systeme", "impression du système non lancée");
     ok(/ADDITION/.test(r.txt) && /TOTAL/.test(r.txt) && /Table imprim/.test(r.txt) && r.len <= 32, "contenu de l'addition incorrect : " + r.txt);
     ok(r.b0[0] === 27 && r.b0[1] === 64, "commandes ESC/POS absentes");
-    const tot = await page.evaluate(id => S.tickets.find(t => t.id === id).total, id); await rpc(page, "gb_ticket_cash", { p_ticket: id, p_method: "cash", p_received: tot + 500 });
-    await page.evaluate(id => { V.open[id] = true; V.wf = "cash"; render(); }, id); await page.click(`[data-a="prTk"][data-t="${id}"][data-k="recu"]`); await page.waitForTimeout(150);
+    await login(page, "Brigitte"); const tot = await page.evaluate(id => S.tickets.find(t => t.id === id).total, id), moi = await page.evaluate(() => S.me.id);
+    await rpc(page, "gb_ticket_cash", { p_ticket: id, p_method: "cash", p_received: tot + 500 });
+    await login(page, "Mireille"); await page.evaluate(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
+    ok((await rpc(page, "gb_remit", { p_waitress: moi, p_received: tot + 500, p_tickets: [id] })).ok, "versement");
+    await page.evaluate(id => A.prTk({ t: id, k: "recu" }), id); await page.waitForTimeout(150);
     const r2 = await page.evaluate(() => window.__lastPrint.lines.map(l => l[1]).join("\n")); ok(/RECU/.test(r2) && /Monnaie rendue/.test(r2), "reçu incorrect : " + r2);
+    // Pas de monnaie : la caissière émet le bon de reliquat et l'imprime pour la serveuse
+    await page.evaluate(id => A.voucher({ t: id }), id); await page.waitForFunction(() => V.modal && V.modal.type === "voucher", null, { timeout: 4000 });
+    await page.click('[data-a="prV"]'); await page.waitForTimeout(150);
+    const r3 = await page.evaluate(() => ({ txt: window.__lastPrint.lines.map(l => l[1]).join("\n"), code: V.modal.v.code, len: Math.max(...window.__lastPrint.lines.map(l => l[1].length)) }));
+    ok(/BON DE RELIQUAT/.test(r3.txt) && r3.txt.includes(r3.code) && /500 F/.test(r3.txt) && /Brigitte/.test(r3.txt) && r3.len <= 32, "bon de reliquat imprimé incorrect : " + r3.txt);
     await page.evaluate(() => A.go({ v: "moi" })); await page.waitForTimeout(100); ok(/Imprimante de cet appareil/.test(await page.textContent("#app")), "réglage de l'imprimante absent");
+    await login(page, "Brigitte"); const vid = await page.evaluate(id => S.tickets.find(t => t.id === id).voucher_id, id);
+    await page.evaluate(v => A.showV({ v }), vid); await page.waitForTimeout(100);
+    ok(!(await page.$('[data-a="prV"]')) && /Bon de reliquat/.test(await page.textContent(".modal, #app")), "la serveuse peut imprimer le bon (ou ne le voit pas)");
   });
 
   await test("Abonnement : mode test caché (petit montant, 1 mois)", async page => {
@@ -348,15 +367,15 @@ async function tousLesOnglets(page) {
     const r = await rpc(page, "gb_kitchen_toggle", { p_on: true }); ok(!r.ok && /Snack-Restaurant/.test(r.e), "Snack-Bar : la cuisine s'active quand même");
     const r2 = await rpc(page, "gb_bar_opts", { p_patch: { f_vip: true } }); ok(!r2.ok && /Lounge/.test(r2.e), "Snack-Bar : les réservations VIP s'activent quand même");
     const r3 = await rpc(page, "gb_bar_opts", { p_patch: { f_ardoise: true } }); ok(r3.ok, "Snack-Bar : l'ardoise est refusée");
-    ok(await page.evaluate(() => !opt("f_nuit") && !opt("f_mural") && opt("f_ardoise")), "options mal filtrées par la formule");
+    ok(await page.evaluate(() => !opt("f_nuit") && !opt("f_vip") && opt("f_ardoise")), "options mal filtrées par la formule");
     await page.evaluate(() => A.go({ v: "settings" })); await page.waitForTimeout(100);
-    ok(await page.evaluate(() => document.querySelectorAll(".li.locked").length) === 7, "les 7 options hors formule ne sont pas verrouillées");
+    ok(await page.evaluate(() => document.querySelectorAll(".li.locked").length) === 5, "les 5 options hors formule ne sont pas verrouillées");
     await page.click('.li.locked [data-a="aboPick"]'); await page.waitForTimeout(150);
     const ab = await page.textContent("#app");
     ok(/Snack-Bar/.test(ab) && /Snack-Restaurant/.test(ab) && /35\s?000/.test(ab), "les 3 formules et leurs prix ne s'affichent pas");
     ok(await page.evaluate(() => V.tab === "abo" && document.querySelector('.plan.on') && document.querySelector('.plan.on').classList.contains("pl-lounge")), "« Voir la formule » ne présélectionne pas la bonne formule");
     await setPlan("resto");
-    ok(await page.evaluate(() => tier() === 2 && opt("f_print") === !!S.bar.opts.f_print && !opt("f_vip")), "Snack-Restaurant : options mal filtrées");
+    ok(await page.evaluate(() => tier() === 2 && opt("f_recettes") === !!S.bar.opts.f_recettes && !opt("f_vip")), "Snack-Restaurant : options mal filtrées");
     const r4 = await rpc(page, "gb_kitchen_toggle", { p_on: true }); ok(r4.ok, "Snack-Restaurant : la cuisine est refusée");
     await setPlan("beta");
   });
@@ -525,6 +544,40 @@ async function tousLesOnglets(page) {
     const r = await rpc(page, "gb_report_request", {}); ok(!r.ok && /Snack-Restaurant/.test(r.e), "Snack-Bar : le bilan se demande quand même");
     await login(page, "Aline");
     ok(await page.evaluate(() => !navFor().includes("bilan")), "une serveuse voit le bilan");
+  });
+
+  await test("Bon de livraison en photo : lu, vérifié, ajouté au stock une seule fois ; bon de commande rempli ; photo au journal", async page => {
+    const photo = { name: "bon.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64") };
+    await login(page, "Aline");
+    ok(await page.evaluate(async () => { try { await B.blRead("x", "image/jpeg"); return false; } catch (e) { return /caisse/.test(e.message); } }), "une serveuse peut faire lire un bon");
+    await login(page, "Mireille"); await page.evaluate(() => A.go({ v: "stock" })); await page.waitForTimeout(150);
+    const avant = await page.evaluate(() => { const p = S.products.find(p => /^Castel/.test(p.name) && !p.parent_id); return { id: p.id, stock: p.stock }; });
+    await page.setInputFiles("#blf_stock", photo); await page.waitForFunction(() => V.bl && document.getElementById("bl_card"), null, { timeout: 6000 });
+    const vue = await page.evaluate(() => ({ txt: document.getElementById("bl_card").innerText, doutes: document.querySelectorAll("#bl_card .blr.doute").length, off: document.querySelectorAll("#bl_card .blr.off").length,
+      q0: document.getElementById("bl_q_0").value, c0: document.getElementById("bl_c_0").value }));
+    ok(/CASTEL BEER/.test(vue.txt) && /consigne/i.test(vue.txt) && vue.q0 === "60" && vue.c0 === "650", "lecture mal présentée : " + JSON.stringify(vue));
+    ok(vue.doutes >= 2 && vue.off === 1, "lignes à vérifier ou produit inconnu non signalés : " + JSON.stringify(vue));
+    await page.fill("#bl_q_1", "35"); await page.dispatchEvent("#bl_q_1", "input");
+    await page.click('[data-a="blApply"]'); await page.waitForFunction(() => !V.bl, null, { timeout: 4000 });
+    const apres = await page.evaluate(id => S.products.find(p => p.id === id), avant.id);
+    ok(apres.stock === avant.stock + 60 && apres.cost === 650, "stock ou prix d'achat non mis à jour : " + JSON.stringify(apres));
+    const exp = await page.evaluate(() => S.products.find(p => /^33 Export/.test(p.name) && !p.parent_id).stock);
+    const scan = await page.evaluate(() => { const k = Object.keys(localStorage).find(x => /^gesco-demo-v\d+$/.test(x)); return JSON.parse(localStorage.getItem(k)).scans[0]; });
+    ok(scan.status === "applique" && scan.items.length === 3 && scan.items.some(i => i.q === 35), "bon non enregistré tel que corrigé : " + JSON.stringify(scan.items));
+    const deux = await rpc(page, "gb_bl_apply", { p_scan: scan.id, p_supplier: "", p_items: [{ p: avant.id, q: 60, c: 650 }] });
+    ok(!deux.ok && /déjà/.test(deux.e) && await page.evaluate(id => S.products.find(p => p.id === id).stock, avant.id) === avant.stock + 60, "le même bon a été ajouté deux fois");
+    ok(exp > 0, "33 Export absent");
+    // Bon de commande reçu : la photo remplit les quantités
+    const po = await rpc(page, "gb_po_create", { p_supplier: "Dépôt", p_phone: "", p_items: [{ p: avant.id, q: 24, c: 600 }] }); ok(po.ok, "bon de commande : " + po.e);
+    await page.evaluate(async () => { await A.reaLoad(true); }); await page.evaluate(id => A.poRecv({ id }), po.v.id); await page.waitForTimeout(100);
+    await page.setInputFiles(`#blf_${po.v.id}`, photo); await page.waitForFunction(() => V.blPo, null, { timeout: 6000 });
+    ok(await page.evaluate(() => V.f.pr_q_0 === "60" && V.f.pr_c_0 === "650" && V.blPo.extra.length === 3), "bon de commande mal rempli : " + JSON.stringify(await page.evaluate(() => [V.f.pr_q_0, V.blPo])));
+    await page.click(`[data-a="poRecvGo"][data-id="${po.v.id}"]`); await page.waitForTimeout(300);
+    const lie = await page.evaluate(() => { const k = Object.keys(localStorage).find(x => /^gesco-demo-v\d+$/.test(x)); const d = JSON.parse(localStorage.getItem(k)); return { s: d.scans[0], po: d.pos.find(p => p.number === Math.max(...d.pos.map(x => x.number))) }; });
+    ok(lie.po.status === "recu" && lie.s.status === "applique" && lie.s.po_id === lie.po.id, "photo non jointe au bon de commande");
+    // Le PDG retrouve la photo dans le journal (la démo ne garde pas l'image)
+    await login(page, "Marcel"); await page.evaluate(() => A.go({ v: "log" })); await page.waitForTimeout(150);
+    ok(await page.$$eval('[data-a="blPhoto"]', b => b.length) >= 2 && /Livraison saisie avec la photo du bon/.test(await page.textContent("#app")), "photo du bon absente du journal");
   });
 
   await browser.close();

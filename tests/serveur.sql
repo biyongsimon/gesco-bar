@@ -16,7 +16,7 @@ declare
   u_pdg uuid := gen_random_uuid(); u_srv uuid := gen_random_uuid(); u_cai uuid := gen_random_uuid(); u_cui uuid := gen_random_uuid();
   bar uuid; s_srv uuid; s_cai uuid; s_cui uuid; biere uuid; plat uuid; t1 uuid := gen_random_uuid(); t2 uuid := gen_random_uuid(); t3 uuid := gen_random_uuid(); t4 uuid := gen_random_uuid(); cl uuid; pk uuid; vb uuid;
   st text; total int; ko uuid; r jsonb; e text;
-  t5 uuid := gen_random_uuid(); t6 uuid := gen_random_uuid(); rid uuid := gen_random_uuid(); did uuid := gen_random_uuid();
+  t5 uuid := gen_random_uuid(); t6 uuid := gen_random_uuid(); rid uuid := gen_random_uuid(); did uuid := gen_random_uuid(); bl uuid;
 begin
   -- Bar d'essai : PDG, serveuse, caissière, cuisinier
   insert into auth.users(id, email, aud, role) values
@@ -249,6 +249,43 @@ begin
   e := pg_temp.err('select public.gb_report_request()');
   perform pg_temp.ok(e like '%Snack-Restaurant%', 'en Snack-Bar, le bilan intelligent est refusé');
   update public.bars set plan = 'resto' where id = bar;
+
+  -- Bon de livraison en photo (041) : la lecture prépare, seule la validation de la caisse touche au stock, une seule fois
+  perform pg_temp.as_user(u_cai);
+  r := public.gb_bl_start(); bl := (r->>'id')::uuid;
+  perform pg_temp.ok(bl is not null and (r->'produits')::text like '%Bière test%' and (r->'produits')::text not like '%Plat test%',
+    'la caisse prépare la lecture d''un bon : produits du bar, sans les plats');
+  e := pg_temp.err(format('select public.gb_bl_apply(%L, '''', %L)', bl, jsonb_build_array(jsonb_build_object('p', biere, 'q', 5))));
+  perform pg_temp.ok(e like '%pas pu être lu%', 'un bon pas encore lu ne touche pas au stock');
+  perform public.gb_admin_bl_done(bl, 'lu', '{"fournisseur": "Dépôt test", "lignes": []}'::jsonb, null, 'test', null);
+  select stock into total from public.products where id = biere;
+  r := public.gb_bl_apply(bl, 'Dépôt test', jsonb_build_array(jsonb_build_object('p', biere, 'q', 24, 'c', 450), jsonb_build_object('p', biere, 'q', 0)));
+  perform pg_temp.ok((r->>'produits')::int = 1 and (r->>'montant')::int = 24 * 450
+    and (select stock from public.products where id = biere) = total + 24 and (select cost from public.products where id = biere) = 450
+    and exists (select 1 from public.stock_moves where bar_id = bar and product_id = biere and kind = 'appro' and qty = 24 and unit_cost = 450)
+    and (select status = 'applique' and supplier = 'Dépôt test' from public.delivery_scans where id = bl)
+    and exists (select 1 from public.audit_log where bar_id = bar and action = 'livraison_photo' and details->>'scan' = bl::text),
+    'bon validé : stock, prix d''achat, mouvement, journal (avec la photo) mis à jour');
+  e := pg_temp.err(format('select public.gb_bl_apply(%L, '''', %L)', bl, jsonb_build_array(jsonb_build_object('p', biere, 'q', 24))));
+  perform pg_temp.ok(e like '%déjà ajouté%' and (select stock from public.products where id = biere) = total + 24, 'le même bon ne peut pas être ajouté deux fois');
+  bl := (public.gb_bl_start()->>'id')::uuid;
+  perform public.gb_admin_bl_done(bl, 'lu', '{"lignes": []}'::jsonb, null, 'test', null);
+  e := pg_temp.err(format('select public.gb_bl_apply(%L, '''', %L)', bl, jsonb_build_array(jsonb_build_object('p', gen_random_uuid(), 'q', 3))));
+  perform pg_temp.ok(e like '%introuvable%', 'un produit d''un autre bar est refusé');
+  perform pg_temp.as_user(u_srv);
+  e := pg_temp.err('select public.gb_bl_start()');
+  perform pg_temp.ok(e like '%caisse%', 'une serveuse ne fait pas lire de bon de livraison');
+  e := pg_temp.err(format('select public.gb_bl_apply(%L, '''', %L)', bl, jsonb_build_array(jsonb_build_object('p', biere, 'q', 3))));
+  perform pg_temp.ok(e like '%caisse%', 'une serveuse ne valide pas de bon de livraison');
+  execute 'set local role authenticated';
+  select count(*) into total from public.delivery_scans;
+  execute 'reset role';
+  perform pg_temp.ok(total = 0, 'une serveuse ne voit pas les bons photographiés');
+  perform pg_temp.as_user(u_pdg);
+  execute 'set local role authenticated';
+  select count(*) into total from public.delivery_scans;
+  execute 'reset role';
+  perform pg_temp.ok(total = 2, 'le PDG voit les bons photographiés de son bar');
 
   -- Suspension : tout est bloqué, sauf la demande de réactivation du PDG
   update public.bars set suspended = true, suspend_reason = 'Test de suspension' where id = bar;

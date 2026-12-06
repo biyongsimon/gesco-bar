@@ -121,6 +121,7 @@ function vPOs() {
       <span class="pill ${st[0]}">${st[1]}</span></div>${poEmpties(po)}
       ${po.status === "envoye" && !rcv ? `<div class="row"><button class="btn soft sm" data-a="poPdf" data-id="${po.id}" data-wa="1">${ico("send")} Envoyer le PDF sur WhatsApp</button><button class="btn ghost sm" data-a="poPdf" data-id="${po.id}">PDF</button><a class="btn ghost sm" href="${waLink(po.supplier_phone, poText(po))}" target="_blank" rel="noopener">Texte seul</a><button class="btn sm" data-a="poRecv" data-id="${po.id}">Livraison reçue</button><button class="btn ghost sm" data-a="poCancel" data-id="${po.id}">Annuler</button></div>` : po.status === "recu" && !rcv ? `<div class="row"><button class="btn ghost sm" data-a="poPdf" data-id="${po.id}">PDF du bon</button></div>` : ""}
       ${rcv ? `<div class="sub stack"><b>Ce qui a été livré</b><p class="mu" style="margin:0">Corrigez si le fournisseur a livré une autre quantité ou un autre prix. Le stock et la compta sont mis à jour automatiquement.</p>
+        ${blCan() ? `<div class="row">${blPick(po.id)}</div>` : ""}${blPoNote(po)}
         ${(po.items || []).map((i, k) => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;padding:8px 0;border-top:1px dashed var(--line)"><b style="grid-column:1/-1">${esc(i.n)}</b>
           <label class="f" for="pr_q_${k}">Quantité<input id="pr_q_${k}" type="number" inputmode="numeric" min="0" data-k="pr_q_${k}" value="${esc(V.f["pr_q_" + k] ?? i.q)}"></label>
           <label class="f" for="pr_c_${k}">Prix d’achat (FCFA)<input id="pr_c_${k}" type="number" inputmode="numeric" min="0" data-k="pr_c_${k}" value="${esc(V.f["pr_c_" + k] ?? (i.c || ""))}" placeholder="FCFA"></label></div>`).join("")}
@@ -137,11 +138,11 @@ A.poCreate = () => run(async () => {
   await A.reaLoad(true); toast(`Bon de commande N°${r.number} créé. Touchez « Envoyer sur WhatsApp ».`);
   setTimeout(() => { const e = document.querySelector('#rea_card ~ .card'); if (e) e.scrollIntoView({ behavior: "smooth", block: "start" }); }, 80); });
 A.poRecv = d => { V.poR = d.id; Object.keys(V.f).filter(k => /^pr_[qc]_/.test(k)).forEach(k => delete V.f[k]); render(); };
-A.poRecvX = () => { V.poR = null; render(); };
+A.poRecvX = () => { V.poR = null; V.blPo = null; render(); };
 A.poRecvGo = d => run(async () => { const po = (V.pos || []).find(x => x.id === d.id); if (!po) return;
   const items = po.items.map((i, k) => ({ p: i.p, q: Math.max(0, Math.round(num("pr_q_" + k) ?? i.q)), c: num("pr_c_" + k) ?? (i.c || null) }));
   if (!items.some(i => i.q > 0)) throw bizErr("Indiquez au moins une quantité livrée.");
-  await B.rpc("gb_po_receive", { p_id: po.id, p_items: items }); V.poR = null;
+  await B.rpc("gb_po_receive", { p_id: po.id, p_items: items }); V.poR = null; await blLinkPo(po.id);
   await refresh(); await A.reaLoad(true); toast(`Livraison N°${po.number} enregistrée : stock mis à jour.`); });
 A.poCancel = d => ask("Annuler ce bon de commande ?", "Il restera visible dans la liste comme annulé. Le stock ne change pas.", "Annuler le bon", "poCancelGo", { id: d.id }, true);
 A.poCancelGo = d => run(async () => { await B.rpc("gb_po_cancel", { p_id: d.id }); await A.reaLoad(true); toast("Bon de commande annulé."); });

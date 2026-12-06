@@ -1,0 +1,9 @@
+/* ═══════════════ Bon de livraison lu en photo (js/69-bons.js) ═══════════════ */
+.blr{border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.blr.doute{border-left-color:var(--warn);background:var(--warn-soft)}
+.blr.off{border-left-color:var(--line)}
+.blr.off .blg{opacity:.7}
+.blg{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}
+.blg .f{min-width:0}
+.blg select,.blg input{width:100%}
+@media (max-width:560px){.blg{grid-template-columns:1fr 1fr}.blg .f:first-child{grid-column:1/-1}}

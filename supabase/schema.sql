@@ -200,6 +200,26 @@ create table public.credit_moves (
   note text
 );
 
+create table public.delivery_scans (
+  id uuid default gen_random_uuid() not null,
+  bar_id uuid not null,
+  created_by uuid,
+  created_at timestamp with time zone default now() not null,
+  status text default 'en_cours'::text not null,
+  photo text,
+  result jsonb,
+  supplier text,
+  doc_ref text,
+  items jsonb,
+  total integer,
+  po_id uuid,
+  applied_at timestamp with time zone,
+  applied_by uuid,
+  model text,
+  error text
+);
+comment on table public.delivery_scans is 'Bons de livraison photographiés : lecture par l''IA (result), puis ce qui a été réellement ajouté au stock (items).';
+
 create table public.door_entries (
   id uuid default gen_random_uuid() not null,
   bar_id uuid not null,
@@ -703,6 +723,8 @@ alter table public.credit_moves add constraint credit_moves_kind_check CHECK ((k
 alter table public.credit_moves add constraint credit_moves_method_check CHECK (((method IS NULL) OR (method = ANY (ARRAY['cash'::text, 'momo'::text]))));
 alter table public.credit_moves add constraint credit_moves_note_check CHECK (((note IS NULL) OR (length(note) <= 200)));
 alter table public.credit_moves add constraint credit_moves_pkey PRIMARY KEY (id);
+alter table public.delivery_scans add constraint delivery_scans_pkey PRIMARY KEY (id);
+alter table public.delivery_scans add constraint delivery_scans_status_check CHECK ((status = ANY (ARRAY['en_cours'::text, 'lu'::text, 'echec'::text, 'applique'::text])));
 alter table public.door_entries add constraint door_entries_label_check CHECK (((length(label) >= 1) AND (length(label) <= 40)));
 alter table public.door_entries add constraint door_entries_method_check CHECK ((method = ANY (ARRAY['cash'::text, 'momo'::text])));
 alter table public.door_entries add constraint door_entries_pkey PRIMARY KEY (id);
@@ -844,6 +866,10 @@ alter table public.credit_moves add constraint credit_moves_client_id_fkey FOREI
 alter table public.credit_moves add constraint credit_moves_created_by_fkey FOREIGN KEY (created_by) REFERENCES staff(id);
 alter table public.credit_moves add constraint credit_moves_day_id_fkey FOREIGN KEY (day_id) REFERENCES service_days(id);
 alter table public.credit_moves add constraint credit_moves_ticket_id_fkey FOREIGN KEY (ticket_id) REFERENCES tickets(id) ON DELETE SET NULL;
+alter table public.delivery_scans add constraint delivery_scans_applied_by_fkey FOREIGN KEY (applied_by) REFERENCES staff(id) ON DELETE SET NULL;
+alter table public.delivery_scans add constraint delivery_scans_bar_id_fkey FOREIGN KEY (bar_id) REFERENCES bars(id) ON DELETE CASCADE;
+alter table public.delivery_scans add constraint delivery_scans_created_by_fkey FOREIGN KEY (created_by) REFERENCES staff(id) ON DELETE SET NULL;
+alter table public.delivery_scans add constraint delivery_scans_po_id_fkey FOREIGN KEY (po_id) REFERENCES purchase_orders(id) ON DELETE SET NULL;
 alter table public.door_entries add constraint door_entries_bar_id_fkey FOREIGN KEY (bar_id) REFERENCES bars(id) ON DELETE CASCADE;
 alter table public.door_entries add constraint door_entries_created_by_fkey FOREIGN KEY (created_by) REFERENCES staff(id);
 alter table public.door_entries add constraint door_entries_day_id_fkey FOREIGN KEY (day_id) REFERENCES service_days(id);
@@ -952,6 +978,7 @@ CREATE INDEX credit_moves_client ON public.credit_moves USING btree (client_id, 
 CREATE INDEX credit_moves_created_by_idx ON public.credit_moves USING btree (created_by);
 CREATE INDEX credit_moves_day_id_idx ON public.credit_moves USING btree (day_id);
 CREATE INDEX credit_moves_ticket_id_idx ON public.credit_moves USING btree (ticket_id);
+CREATE INDEX delivery_scans_bar_idx ON public.delivery_scans USING btree (bar_id, created_at DESC);
 CREATE INDEX door_entries_created_by_idx ON public.door_entries USING btree (created_by);
 CREATE INDEX door_entries_day ON public.door_entries USING btree (bar_id, day_id);
 CREATE INDEX door_entries_day_id_idx ON public.door_entries USING btree (day_id);
@@ -1040,6 +1067,7 @@ alter table public.cash_handovers enable row level security;
 alter table public.client_errors enable row level security;
 alter table public.credit_clients enable row level security;
 alter table public.credit_moves enable row level security;
+alter table public.delivery_scans enable row level security;
 alter table public.door_entries enable row level security;
 alter table public.expenses enable row level security;
 alter table public.feedback enable row level security;
@@ -1084,6 +1112,8 @@ create policy credit_clients_read on public.credit_clients as permissive for sel
   using ((bar_id = ( SELECT gb_private.bar() AS bar)));
 create policy credit_moves_read on public.credit_moves as permissive for select to authenticated
   using (((bar_id = ( SELECT gb_private.bar() AS bar)) AND ( SELECT gb_private.is_caisse() AS is_caisse)));
+create policy delivery_scans_read on public.delivery_scans as permissive for select to authenticated
+  using (((bar_id = ( SELECT gb_private.bar() AS bar)) AND ( SELECT gb_private.is_manager() AS is_manager)));
 create policy door_entries_read on public.door_entries as permissive for select to authenticated
   using (((bar_id = ( SELECT gb_private.bar() AS bar)) AND ( SELECT (gb_private.is_caisse() OR gb_private.is_manager()))));
 create policy expenses_read on public.expenses as permissive for select to authenticated
@@ -1148,6 +1178,8 @@ create policy vouchers_read on public.vouchers as permissive for select to authe
   using (((bar_id = ( SELECT gb_private.bar() AS bar)) AND (( SELECT gb_private.is_caisse() AS is_caisse) OR (waitress_id = ( SELECT gb_private.me() AS me)))));
 create policy weekly_reports_read on public.weekly_reports as permissive for select to authenticated
   using (((bar_id = ( SELECT gb_private.bar() AS bar)) AND ( SELECT gb_private.is_manager() AS is_manager)));
+create policy bons_read on storage.objects as permissive for select to authenticated
+  using (((bucket_id = 'bons'::text) AND ((storage.foldername(name))[1] = (( SELECT gb_private.bar() AS bar))::text) AND ( SELECT gb_private.is_manager() AS is_manager)));
 create policy factures_admin_read on storage.objects as permissive for select to authenticated
   using (((bucket_id = 'factures'::text) AND ( SELECT gb_private.is_platform_admin() AS is_platform_admin)));
 create policy factures_read on storage.objects as permissive for select to authenticated
@@ -1242,6 +1274,18 @@ CREATE OR REPLACE FUNCTION gb_private.biz_date()
 AS $function$
   select ((now() at time zone 'Africa/Douala') - interval '6 hours')::date
 $function$
+;
+
+-- gb_private.bl_cleanup() · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION gb_private.bl_cleanup()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  update public.delivery_scans set status = 'echec', error = coalesce(error, 'lecture interrompue') where status = 'en_cours' and created_at < now() - interval '1 hour';
+end $function$
 ;
 
 -- gb_private.cancel_ticket(p_ticket uuid, p_staff uuid) · exécutable par : service role uniquement
@@ -2430,6 +2474,21 @@ begin
 end $function$
 ;
 
+-- public.gb_admin_bl_done(p_id uuid, p_status text, p_result jsonb, p_photo text, p_model text, p_error text) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION public.gb_admin_bl_done(p_id uuid, p_status text, p_result jsonb, p_photo text, p_model text, p_error text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  if p_status not in ('lu', 'echec') then raise exception 'Statut invalide.'; end if;
+  update public.delivery_scans set status = p_status, result = p_result, photo = coalesce(p_photo, photo), model = p_model, error = left(p_error, 500),
+    supplier = coalesce(left(p_result->>'fournisseur', 80), supplier), doc_ref = coalesce(left(p_result->>'numero', 80), doc_ref)
+  where id = p_id and status = 'en_cours';
+end $function$
+;
+
 -- public.gb_admin_caller(p_user uuid) · exécutable par : service role uniquement
 CREATE OR REPLACE FUNCTION public.gb_admin_caller(p_user uuid)
  RETURNS jsonb
@@ -3013,6 +3072,81 @@ begin
   update public.bars set name = coalesce(nullif(trim(p_name), ''), name), city = coalesce(trim(p_city), city),
     cash_cap = coalesce(p_cash_cap, cash_cap), low_stock = coalesce(p_low_stock, low_stock) where id = c.bid;
   perform gb_private.log(c.bid, c.sid, 'reglages_modifies', jsonb_build_object('nom', p_name, 'plafond_especes', p_cash_cap, 'seuil_stock', p_low_stock));
+end $function$
+;
+
+-- public.gb_bl_apply(p_scan uuid, p_supplier text, p_items jsonb) · exécutable par : authenticated
+CREATE OR REPLACE FUNCTION public.gb_bl_apply(p_scan uuid, p_supplier text, p_items jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare c record; sc public.delivery_scans; it jsonb; p public.products; q int; uc int; got jsonb := '[]'::jsonb; tot int := 0;
+begin
+  select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
+  select * into sc from public.delivery_scans where id = p_scan and bar_id = c.bid for update;
+  if not found then raise exception 'Bon de livraison introuvable.'; end if;
+  if sc.status = 'applique' then raise exception 'Ce bon de livraison est déjà ajouté au stock.'; end if;
+  if sc.status <> 'lu' then raise exception 'Ce bon n''a pas pu être lu. Saisissez la livraison à la main.'; end if;
+  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'Choisissez au moins un produit à ajouter.'; end if;
+  if jsonb_array_length(p_items) > 80 then raise exception 'Trop de lignes.'; end if;
+  for it in select * from jsonb_array_elements(p_items) loop
+    q := coalesce((it->>'q')::int, 0); if q <= 0 then continue; end if; if q > 100000 then raise exception 'Quantité trop élevée.'; end if;
+    uc := (it->>'c')::int; if uc is not null and (uc < 0 or uc > 10000000) then raise exception 'Prix d''achat invalide.'; end if;
+    update public.products set stock = stock + q, cost = coalesce(nullif(uc, 0), cost)
+      where id = (it->>'p')::uuid and bar_id = c.bid and parent_id is null returning * into p;
+    if p.id is null then raise exception 'Produit introuvable.'; end if;
+    uc := coalesce(nullif(uc, 0), p.cost, 0);
+    insert into public.stock_moves(bar_id, product_id, qty, kind, created_by, unit_cost) values (c.bid, p.id, q, 'appro', c.sid, uc);
+    got := got || jsonb_build_object('p', p.id, 'n', p.name, 'q', q, 'c', uc); tot := tot + q * uc;
+  end loop;
+  if jsonb_array_length(got) = 0 then raise exception 'Indiquez au moins une quantité.'; end if;
+  update public.delivery_scans set status = 'applique', items = got, total = tot, applied_at = now(), applied_by = c.sid,
+    supplier = coalesce(nullif(left(trim(p_supplier), 80), ''), supplier) where id = sc.id;
+  perform gb_private.log(c.bid, c.sid, 'livraison_photo', jsonb_build_object('fournisseur', coalesce(nullif(trim(p_supplier), ''), sc.supplier),
+    'numero', sc.doc_ref, 'produits', jsonb_array_length(got), 'montant', tot, 'scan', sc.id));
+  return jsonb_build_object('produits', jsonb_array_length(got), 'montant', tot);
+end $function$
+;
+
+-- public.gb_bl_link_po(p_scan uuid, p_po uuid) · exécutable par : authenticated
+CREATE OR REPLACE FUNCTION public.gb_bl_link_po(p_scan uuid, p_po uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare c record;
+begin
+  select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
+  update public.delivery_scans d set status = 'applique', po_id = po.id, items = po.items, total = po.total, applied_at = now(), applied_by = c.sid,
+    supplier = coalesce(po.supplier, d.supplier)
+  from public.purchase_orders po
+  where d.id = p_scan and d.bar_id = c.bid and d.status = 'lu' and po.id = p_po and po.bar_id = c.bid and po.status = 'recu';
+  if found then
+    perform gb_private.log(c.bid, c.sid, 'bon_photo_joint', jsonb_build_object('numero', (select number from public.purchase_orders where id = p_po), 'scan', p_scan));
+  end if;
+end $function$
+;
+
+-- public.gb_bl_start() · exécutable par : authenticated
+CREATE OR REPLACE FUNCTION public.gb_bl_start()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare c record; n int; sid uuid; b public.bars;
+begin
+  select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
+  select count(*) into n from public.delivery_scans where bar_id = c.bid and created_at > now() - interval '24 hours';
+  if n >= 20 then raise exception 'Limite atteinte : 20 photos de bons par jour. Saisissez cette livraison à la main.'; end if;
+  insert into public.delivery_scans(bar_id, created_by) values (c.bid, c.sid) returning id into sid;
+  select * into b from public.bars where id = c.bid;
+  return jsonb_build_object('id', sid, 'bar', c.bid, 'nom', b.name, 'produits', coalesce((
+    select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'category', p.category, 'pack', p.pack, 'cost', p.cost) order by p.category, p.name)
+    from public.products p where p.bar_id = c.bid and p.parent_id is null and p.unit <> 'plat' and not gb_private.is_dish(p.id)), '[]'::jsonb));
 end $function$
 ;
 
@@ -5506,10 +5640,12 @@ CREATE TRIGGER push_tickets AFTER UPDATE ON public.tickets FOR EACH ROW EXECUTE 
 -- ── Tâches planifiées (pg_cron) ──
 -- gesco-bilan-lundi : « 15 5 * * 1 » → select gb_private.report_weekly()
 -- gesco-bilan-reprise : « */15 * * * * » → select gb_private.report_retry()
+-- gesco-bons-menage : « 40 3 * * * » → select gb_private.bl_cleanup()
 -- gesco-factures-reprise : « */10 * * * * » → select gb_private.invoice_retry()
 -- gesco-rappel-versement : « */5 * * * * » → select gb_private.remit_reminders()
 
 -- ── Stockage (compartiments) ──
+-- bons : privé, 4194304 octets max, types image/jpeg, image/png, image/webp
 -- factures : privé, 2097152 octets max, types application/pdf, image/png
 -- kyc : privé, 5242880 octets max, types image/jpeg, image/png, image/webp, application/pdf
 -- preuves : privé, 5242880 octets max, types image/jpeg, image/png, image/webp, application/pdf

@@ -92,6 +92,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 .tk-h .tt{font:800 16px var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
 .chev{width:22px;height:22px;flex:none;color:var(--muted);transition:transform .15s}
 .tk.open .chev{transform:rotate(90deg)}
+.tk-pr{padding:0 14px 12px;display:flex;justify-content:flex-end}
 .tk-b{border-top:1px solid var(--line);padding:12px 14px;display:flex;flex-direction:column;gap:12px}
 /* cartes produits */
 .pfind{display:flex;flex-direction:column;gap:8px;position:sticky;top:0;z-index:3;background:var(--surface);padding:6px 0 4px;margin-top:-6px}
@@ -592,6 +593,15 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
 .bil-j b{font-size:12px;text-transform:capitalize}.bil-j small{font-size:11px;color:var(--muted)}
 .bil-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}.bil-head .grow{flex:1 1 240px;min-width:0}
 @media (max-width:520px){.bil-head .btn{width:100%}}
+/* ═══════════════ Bon de livraison lu en photo (js/69-bons.js) ═══════════════ */
+.blr{border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.blr.doute{border-left-color:var(--warn);background:var(--warn-soft)}
+.blr.off{border-left-color:var(--line)}
+.blr.off .blg{opacity:.7}
+.blg{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px}
+.blg .f{min-width:0}
+.blg select,.blg input{width:100%}
+@media (max-width:560px){.blg{grid-template-columns:1fr 1fr}.blg .f:first-child{grid-column:1/-1}}
 </style>
 
 <div id="app"><div class="empty"><span class="spin"></span></div></div>
@@ -609,7 +619,7 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
     var C = window.GESCO_CONFIG; if (!C || C.mode !== "live" || !window.fetch) return;
     var tok = C.key; try { var a = JSON.parse(localStorage.getItem("gesco-auth") || "null"); if (a && a.access_token && a.expires_at * 1000 > Date.now()) tok = a.access_token; } catch (x) {}
     var body = JSON.stringify({ p_message: "DÉMARRAGE : GesCo ne s'est pas affiché" + (errs[0] ? " — " + errs[0].split("\n")[0] : " (délai dépassé)"), p_stack: errs.join("\n---\n") || null,
-      p_source: "app", p_url: location.pathname, p_tab: "démarrage", p_version: "161b99f3", p_ua: navigator.userAgent.slice(0, 200) });
+      p_source: "app", p_url: location.pathname, p_tab: "démarrage", p_version: "b785c217", p_ua: navigator.userAgent.slice(0, 200) });
     var go = function (t) { return fetch(C.url + "/rest/v1/rpc/gb_log_error", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", apikey: C.key, Authorization: "Bearer " + t }, body: body }); };
     go(tok).then(function (r) { if (!r.ok && tok !== C.key) go(C.key); }).catch(function () {
       try { var q = JSON.parse(localStorage.getItem("gesco-errq") || "[]"); q.push(JSON.parse(body)); localStorage.setItem("gesco-errq", JSON.stringify(q.slice(-20))); } catch (x) {} });
@@ -645,7 +655,7 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
 "use strict";
 /* ═══════════════ Outils ═══════════════ */
 const CFG = window.GESCO_CONFIG;
-const APP_BUILD = "161b99f3";
+const APP_BUILD = "b785c217";
 /* Remontée des erreurs inattendues vers la console éditeur (jamais les messages métier, réseau ou de session) */
 const ERR_SEEN = {};
 function reportErr(e, kind) {
@@ -963,6 +973,16 @@ function DemoBackend() {
       Object.assign(po, { status: "recu", items: got, total: got.reduce((a, i) => a + i.q * i.c, 0), received_at: now() });
       (po.empties || []).forEach(x => { if ((db.packagings || []).some(k => k.id === x.k)) db.pack_moves.push({ id: uuid(), packaging_id: x.k, kind: "retour", qty: x.q, theo: packTheo(x.k), po: po.number, note: "Rendus avec le bon N°" + po.number, by: c.name, at: now() }); });
       log(c, "livraison_recue", { numero: po.number, fournisseur: po.supplier, montant: po.total }); },
+    gb_bl_apply({ p_scan, p_supplier, p_items }) { const c = ctx(); caisse(c); const sc = (db.scans || []).find(x => x.id === p_scan) || E("Bon de livraison introuvable.");
+      if (sc.status === "applique") E("Ce bon de livraison est déjà ajouté au stock."); if (sc.status !== "lu") E("Ce bon n’a pas pu être lu. Saisissez la livraison à la main.");
+      if (!Array.isArray(p_items) || !p_items.length) E("Choisissez au moins un produit à ajouter."); const got = [];
+      p_items.forEach(i => { const q = Math.round(+i.q || 0); if (q <= 0) return; if (q > 100000) E("Quantité trop élevée."); const p = prod(i.p); if (p.parent_id) E("Produit introuvable.");
+        const uc = +i.c > 0 ? +i.c : (p.cost || 0); p.stock += q; if (+i.c > 0) p.cost = +i.c; move(c, p.id, null, q, "appro"); db.moves[0].unit_cost = uc; got.push({ p: p.id, n: p.name, q, c: uc }); });
+      if (!got.length) E("Indiquez au moins une quantité."); const tot = got.reduce((a, i) => a + i.q * i.c, 0);
+      Object.assign(sc, { status: "applique", items: got, total: tot, applied_at: now(), supplier: (p_supplier || "").trim() || sc.supplier });
+      log(c, "livraison_photo", { fournisseur: sc.supplier, numero: sc.doc_ref, produits: got.length, montant: tot, scan: sc.id }); return { produits: got.length, montant: tot }; },
+    gb_bl_link_po({ p_scan, p_po }) { const c = ctx(); caisse(c); const sc = (db.scans || []).find(x => x.id === p_scan && x.status === "lu"), po = (db.pos || []).find(x => x.id === p_po && x.status === "recu");
+      if (!sc || !po) return; Object.assign(sc, { status: "applique", po_id: po.id, items: po.items, total: po.total, applied_at: now() }); log(c, "bon_photo_joint", { numero: po.number, scan: sc.id }); },
     gb_product_rule({ p_id, p_min, p_pack }) { const c = ctx(); caisse(c); const p = prod(p_id);
       if (p_min != null && (p_min < 0 || p_min > 100000)) E("Stock minimum invalide."); if (p_pack != null && (p_pack < 1 || p_pack > 500)) E("Taille du casier invalide.");
       p.reorder_min = p_min || null; p.pack = p_pack || null; log(c, "regle_reappro", { produit: p.name, minimum: p_min, casier: p_pack }); },
@@ -1548,6 +1568,20 @@ function DemoBackend() {
     async proofUrl() { return null; },
     async uploadProductPhoto(blob) { const c = ctx(); caisse(c); return await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(new Error("Photo illisible.")); r.readAsDataURL(blob); }); },
     async listPO() { db = LS.get(KEY) || db; return JSON.parse(JSON.stringify((db.pos || []).slice().reverse())); },
+    // Démo : pas d'IA, un bon d'exemple « lu » avec les vraies règles de conversion (lecture.js)
+    async blRead() { db = LS.get(KEY) || db; const c = ctx(); caisse(c);
+      const P = db.products.filter(p => !p.parent_id && !isDish(p) && p.category !== "Cuisine" && p.unit !== "plat"), ref = re => { const i = P.findIndex(p => re.test(p.name)); return i < 0 ? null : "P" + (i + 1); };
+      db.scans = db.scans || []; if (db.scans.filter(s => Date.now() - new Date(s.created_at) < 864e5).length >= 20) E("Limite atteinte : 20 photos de bons par jour. Saisissez cette livraison à la main.");
+      const rep = { lisible: true, fournisseur: "Dépôt de boissons Mvog-Mbi", numero: "BL-" + (4100 + db.scans.length), date: today(), total: 117600, lignes: [
+        { texte: "CASTEL BEER 65 CL", produit: ref(/^Castel/), quantite: 5, unite: "casier", par_unite: 12, prix_unitaire: 7800, montant: 39000 },
+        { texte: "33 EXPORT 65 CL", produit: ref(/^33 Export/), quantite: 3, unite: "casier", par_unite: 12, prix_unitaire: 7800, montant: 23400 },
+        { texte: "GUINNESS 65 CL", produit: ref(/^Guinness/), quantite: 2, unite: "casier", par_unite: 12, prix_unitaire: 11400, montant: 22800, doute: true },
+        { texte: "EAU MINÉRALE 1,5 L", produit: null, quantite: 1, unite: "pack", par_unite: 6, prix_unitaire: 2400, montant: 2400 },
+        { texte: "CONSIGNE CASIERS", emballage: true, quantite: 10, unite: "autre", montant: 30000 }] };
+      const res = BON.lignesBon(rep, P.map(p => ({ id: p.id, name: p.name, category: p.category, pack: p.pack || null, cost: p.cost || 0 })));
+      const id = uuid(); db.scans.unshift({ id, created_at: now(), status: "lu", supplier: res.fournisseur, doc_ref: res.numero, created_by: c.id, result: res }); save();
+      return { id, ...res, demo: true }; },
+    async blPhoto() { return null; },
     async productImage(id, image) { const c = ctx(); caisse(c); const p = db.products.find(x => x.id === id); if (!p) E("Produit introuvable."); p.image = image || null; save(); log(c, "produit_photo", { produit: p.name }); },
     async uploadDoc(file) { const c = ctx(); pdg(c); return db.bar.id + "/demo-" + (file.name || "piece"); },
     async staffCreate(name, role, pin) {
@@ -1665,6 +1699,14 @@ function LiveBackend() {
       const { error } = await sb.storage.from("preuves").upload(path, file, { contentType: file.type, upsert: false });
       if (error) throw bizErr(/size|large/i.test(error.message) ? "Fichier trop lourd (5 Mo maximum)." : "Envoi de la preuve impossible : " + error.message); return path; },
     async proofUrl(path) { const { data } = await sb.storage.from("preuves").createSignedUrl(path, 600); return data ? data.signedUrl : null; },
+    // Bon de livraison en photo : lecture par la fonction gesco-bons (photo réduite sur l'appareil), puis justificatifs pour le PDG
+    async blRead(image, type) {
+      const { data } = await sb.auth.getSession(); if (!data.session) throw bizErr("Session expirée. Reconnectez-vous.");
+      let r; try { r = await fetch(CFG.url + "/functions/v1/gesco-bons", { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.key, Authorization: "Bearer " + data.session.access_token }, body: JSON.stringify({ image, type }) }); }
+      catch (e) { const x = bizErr("Connexion impossible. Vérifiez internet."); x.net = true; throw x; }
+      const j = await r.json().catch(() => ({ error: "Réponse invalide du serveur." })); if (!r.ok || j.error) throw bizErr(j.error || "Lecture impossible."); return j; },
+    blList: () => q(sb.from("delivery_scans").select("id,created_at,status,photo,supplier,doc_ref,total,items,created_by,po_id").in("status", ["applique", "lu"]).order("created_at", { ascending: false }).limit(15)),
+    async blPhoto(path) { const { data } = await sb.storage.from("bons").createSignedUrl(path, 600); return data ? data.signedUrl : null; },
     async uploadProof(file) {
       const { data: bars } = await sb.from("bars").select("id").limit(1); if (!bars || !bars.length) throw bizErr("Bar introuvable.");
       const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, ""), path = `${bars[0].id}/abonnement-${Date.now()}.${ext}`;
@@ -1865,7 +1907,8 @@ const TIER_OF = { bar: 1, simple: 1, premium: 1, resto: 2, gold: 2, lounge: 3 };
 const tierOf = p => TIER_OF[p] || 9;
 function tier(b0) { const b = b0 || (S && S.bar); if (!b) return 9; const tr = b.plan_trial_until && new Date(b.plan_trial_until) > Date.now() && b.trial_plan;
   return tierOf(tr ? b.trial_plan : b.plan); }
-const OPT_TIER = { f_print: 2, f_recettes: 2, f_nuit: 3, f_vip: 3, f_porte: 3, f_garde: 3, f_mural: 3 };
+const OPT_TIER = { f_recettes: 2, f_nuit: 3, f_vip: 3, f_porte: 3, f_garde: 3 };
+const MURAL_TIER = 3; // écran mural de la cuisine : formule Lounge, ouvert par le cuisinier seulement
 const TIER_NAME = { 2: "Snack-Restaurant", 3: "Lounge" };
 function gateS(x) { if (x && x.bar) { const b = x.bar, t = tier(b);
     if (b.kitchen_raw === undefined) b.kitchen_raw = !!b.kitchen_on; if (b.push_raw === undefined) b.push_raw = !!b.push_enabled;
@@ -2010,7 +2053,7 @@ async function enterApp() {
   try { const qp = new URLSearchParams(location.search); if (qp.get("kds")) LS.set("gesco-kds", 1); const qt = qp.get("tab"); if (qt && navFor().includes(qt)) V.tab = qt;
     const rp = qp.get("rapport"); if (rp && navFor().includes("day")) { V.tab = "day"; setTimeout(() => A.showDay({ id: rp }), 50); }
     if (qt || rp) history.replaceState(null, "", location.pathname); } catch (e) {}
-  V.kds = !!LS.get("gesco-kds", 0) && KDS_OK() && !!S.bar.kitchen_on && opt("f_mural"); if (V.kds) { V.tab = "kitchen"; setTimeout(kdsWake, 500); }
+  V.kds = !!LS.get("gesco-kds", 0) && KDS_OK() && !!S.bar.kitchen_on && tier() >= MURAL_TIER; if (V.kds) { V.tab = "kitchen"; setTimeout(kdsWake, 500); }
   V.secT = Date.now(); V.menu = false; notifyNew(); lazyLoad(); V.rea = null; A.reaLoad(true);
   render(); flush(); setTimeout(avisCheck, 6000);
   try { const sp = (S.subs || []).find(x => x.status === "en_attente" && x.channel === "notchpay"); if (sp && B.subStatus) subWatch(sp.id); } catch (e) {}
@@ -2722,6 +2765,7 @@ function vPOs() {
       <span class="pill ${st[0]}">${st[1]}</span></div>${poEmpties(po)}
       ${po.status === "envoye" && !rcv ? `<div class="row"><button class="btn soft sm" data-a="poPdf" data-id="${po.id}" data-wa="1">${ico("send")} Envoyer le PDF sur WhatsApp</button><button class="btn ghost sm" data-a="poPdf" data-id="${po.id}">PDF</button><a class="btn ghost sm" href="${waLink(po.supplier_phone, poText(po))}" target="_blank" rel="noopener">Texte seul</a><button class="btn sm" data-a="poRecv" data-id="${po.id}">Livraison reçue</button><button class="btn ghost sm" data-a="poCancel" data-id="${po.id}">Annuler</button></div>` : po.status === "recu" && !rcv ? `<div class="row"><button class="btn ghost sm" data-a="poPdf" data-id="${po.id}">PDF du bon</button></div>` : ""}
       ${rcv ? `<div class="sub stack"><b>Ce qui a été livré</b><p class="mu" style="margin:0">Corrigez si le fournisseur a livré une autre quantité ou un autre prix. Le stock et la compta sont mis à jour automatiquement.</p>
+        ${blCan() ? `<div class="row">${blPick(po.id)}</div>` : ""}${blPoNote(po)}
         ${(po.items || []).map((i, k) => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;padding:8px 0;border-top:1px dashed var(--line)"><b style="grid-column:1/-1">${esc(i.n)}</b>
           <label class="f" for="pr_q_${k}">Quantité<input id="pr_q_${k}" type="number" inputmode="numeric" min="0" data-k="pr_q_${k}" value="${esc(V.f["pr_q_" + k] ?? i.q)}"></label>
           <label class="f" for="pr_c_${k}">Prix d’achat (FCFA)<input id="pr_c_${k}" type="number" inputmode="numeric" min="0" data-k="pr_c_${k}" value="${esc(V.f["pr_c_" + k] ?? (i.c || ""))}" placeholder="FCFA"></label></div>`).join("")}
@@ -2738,11 +2782,11 @@ A.poCreate = () => run(async () => {
   await A.reaLoad(true); toast(`Bon de commande N°${r.number} créé. Touchez « Envoyer sur WhatsApp ».`);
   setTimeout(() => { const e = document.querySelector('#rea_card ~ .card'); if (e) e.scrollIntoView({ behavior: "smooth", block: "start" }); }, 80); });
 A.poRecv = d => { V.poR = d.id; Object.keys(V.f).filter(k => /^pr_[qc]_/.test(k)).forEach(k => delete V.f[k]); render(); };
-A.poRecvX = () => { V.poR = null; render(); };
+A.poRecvX = () => { V.poR = null; V.blPo = null; render(); };
 A.poRecvGo = d => run(async () => { const po = (V.pos || []).find(x => x.id === d.id); if (!po) return;
   const items = po.items.map((i, k) => ({ p: i.p, q: Math.max(0, Math.round(num("pr_q_" + k) ?? i.q)), c: num("pr_c_" + k) ?? (i.c || null) }));
   if (!items.some(i => i.q > 0)) throw bizErr("Indiquez au moins une quantité livrée.");
-  await B.rpc("gb_po_receive", { p_id: po.id, p_items: items }); V.poR = null;
+  await B.rpc("gb_po_receive", { p_id: po.id, p_items: items }); V.poR = null; await blLinkPo(po.id);
   await refresh(); await A.reaLoad(true); toast(`Livraison N°${po.number} enregistrée : stock mis à jour.`); });
 A.poCancel = d => ask("Annuler ce bon de commande ?", "Il restera visible dans la liste comme annulé. Le stock ne change pas.", "Annuler le bon", "poCancelGo", { id: d.id }, true);
 A.poCancelGo = d => run(async () => { await B.rpc("gb_po_cancel", { p_id: d.id }); await A.reaLoad(true); toast("Bon de commande annulé."); });
@@ -2770,7 +2814,7 @@ function kCard(o) {
     ${kept.length ? `<div class="kreuse"><span>♻ <b>${sum(kept, k => k.qty)} ${esc(p.name)}</b> gardé${sum(kept, k => k.qty) > 1 ? "s" : ""} (bon ${kept.map(k => k.bon).join(", ")}, depuis ${hm(kept[0].decided_at)})</span>${can ? `<button class="btn amber sm" data-a="kReuse" data-id="${o.id}" data-k="${kept[0].id}">Servir le plat gardé</button>` : ""}</div>` : ""}
     ${can ? `<div class="row">${acts}</div>` : `<div class="kview">${{ attente: "En attente de la cuisine", prep: "En préparation", pret: "Prêt : attend " + esc(staffName(o.waitress_id)) }[o.status] || ""}</div>`}</div>`;
 }
-const KDS_OK = () => ["cuisine", "pdg", "directeur"].includes(ROLE());
+const KDS_OK = () => ROLE() === "cuisine"; // l'écran mural sert au cuisinier : le PDG et le directeur suivent la cuisine sans l'ouvrir
 const kdsActive = () => !!(V.kds && V.screen === "app" && S && V.tab === "kitchen" && KDS_OK());
 function vKitchen() {
   if (!S.bar.kitchen_on) return `<div class="card stack"><h3>Module Cuisine</h3><p class="mu" style="margin:0">Le module Cuisine n’est pas activé. ${isPdg() ? "Activez-le dans Réglages." : "Le PDG l’active dans Réglages (formule Snack-Restaurant et plus)."}</p></div>`;
@@ -2778,7 +2822,7 @@ function vKitchen() {
   const ks = (S.kitchen || []).filter(o => o.status !== "annule"), by = st => ks.filter(o => o.status === st).sort((a, b) => a.created_at < b.created_at ? -1 : 1);
   const L = { attente: by("attente"), prep: by("prep"), pret: by("pret") }, T = [["attente", "À préparer"], ["prep", "En cours"], ["pret", "Prêts"]];
   const served = ks.filter(o => o.status === "servi").sort((a, b) => (a.served_at || "") < (b.served_at || "") ? 1 : -1).slice(0, 6);
-  const wall = KDS_OK() && opt("f_mural") ? `<div class="card kwall"><div class="grow" style="min-width:0"><b>Écran mural de la cuisine</b><div class="mu">Pour la TV ou la tablette fixée en cuisine : tous les bons en très grand, lisibles de loin, sans verrouillage ni mise en veille. Le cuisinier valide depuis son téléphone.</div></div><button class="btn" data-a="kdsOn">${ico("kitchen")} Ouvrir l’écran mural</button></div>` : "";
+  const wall = KDS_OK() && tier() >= MURAL_TIER ? `<div class="card kwall"><div class="grow" style="min-width:0"><b>Écran mural de la cuisine</b><div class="mu">Pour la TV ou la tablette fixée en cuisine : tous les bons en très grand, lisibles de loin, sans verrouillage ni mise en veille. Ouvrez-le sur la TV ou la tablette avec votre compte de cuisinier, puis faites avancer les bons depuis votre téléphone.</div></div><button class="btn" data-a="kdsOn">${ico("kitchen")} Ouvrir l’écran mural</button></div>` : "";
   let board;
   if (innerWidth < 900) { const tab = V.kt && L[V.kt] ? V.kt : (T.find(([k]) => L[k].length) || T[0])[0];
     board = `<div class="seg ktabs">${T.map(([k, l]) => `<button class="${tab === k ? "on" : ""}" data-a="kTab" data-v="${k}" aria-pressed="${tab === k}">${l} <b class="num">${L[k].length}</b></button>`).join("")}</div>
@@ -2805,7 +2849,7 @@ function kdsView() {
 let wakeLock = null;
 const kdsWake = async () => { try { if (kdsActive() && "wakeLock" in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); } } catch (e) {} };
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") kdsWake(); });
-A.kdsOn = () => { V.kds = true; LS.set("gesco-kds", 1); V.tab = "kitchen"; lastAct = Date.now(); render(); try { scrollTo({ top: 0 }); } catch (e) {} try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {} kdsWake();
+A.kdsOn = () => { if (!KDS_OK()) return; V.kds = true; LS.set("gesco-kds", 1); V.tab = "kitchen"; lastAct = Date.now(); render(); try { scrollTo({ top: 0 }); } catch (e) {} try { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); } catch (e) {} kdsWake();
   toast("Écran mural : il reste allumé et ne se verrouille pas. Touchez « Quitter l’écran mural » pour revenir."); };
 A.kdsOff = () => { V.kds = false; LS.del("gesco-kds"); try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} try { wakeLock && wakeLock.release(); } catch (e) {} wakeLock = null; render(); };
 A.kTab = d => { V.kt = d.v; render(); };
@@ -2990,7 +3034,8 @@ A.dishPick = d => { Object.assign(V.f, { np_n: d.v, np_c: "Cuisine", np_u: "plat
 const DESK_MQ = window.matchMedia ? matchMedia("(min-width:900px)") : { matches: false };
 const desk = () => !!DESK_MQ.matches;
 try { DESK_MQ.addEventListener("change", () => { if (V.screen === "app") render(); }); } catch (e) {}
-/* ═══════════════ Impression de l'addition (imprimante thermique 58 mm) ═══════════════
+/* ═══════════════ Impression en caisse : addition, reçu, bon de reliquat (imprimante thermique 58 mm) ═══════════════
+   C'est la caissière qui imprime : elle remet le papier à la serveuse, qui le donne au client. Disponible dans toutes les formules.
    3 façons : Bluetooth direct (Chrome Android / ordinateur, imprimante « BLE »), appli RawBT (Android, toutes imprimantes Bluetooth),
    impression du système (imprimante installée sur le téléphone ou l'ordinateur). Le choix est gardé sur l'appareil. */
 const PR_W = 32, prMode = () => LS.get("gesco-printer", "") || ("bluetooth" in navigator ? "ble" : /Android/.test(navigator.userAgent) ? "rawbt" : "systeme");
@@ -3033,19 +3078,34 @@ function systemPrint(lines) {
   el.textContent = lines.map(([f, s]) => /c/.test(f) ? " ".repeat(Math.max(0, Math.floor((PR_W - s.length) / 2))) + s : s).join("\n"); document.body.appendChild(el);
   const done = () => { el.remove(); removeEventListener("afterprint", done); }; addEventListener("afterprint", done); window.print(); setTimeout(done, 60000);
 }
-async function printTicket(t, kind) {
-  const lines = receiptLines(t, kind), bytes = escpos(lines), m = prMode(); window.__lastPrint = { mode: m, lines, bytes };
-  if (m === "ble") { await bleWrite(bytes); return toast(kind === "recu" ? "Reçu imprimé." : "Addition imprimée."); }
+// Bon de reliquat : la monnaie due au client, avec le code que la caisse vérifie quand il revient
+function voucherLines(v) {
+  const b = S.bar, L = [];
+  L.push(["c2", asc(b.name).slice(0, 16)]); if (b.city) L.push(["c", asc(b.city)]);
+  L.push(["", "-".repeat(PR_W)]); L.push(["cb", "BON DE RELIQUAT"]); L.push(["c", "N " + asc(v.number)]);
+  L.push(["", asc(new Date(v.issued_at || Date.now()).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }))]);
+  L.push(["", "Client : " + asc(v.client_label).slice(0, PR_W - 9)]); L.push(["", "Serveuse : " + asc(staffName(v.waitress_id)).slice(0, PR_W - 11)]);
+  L.push(["", "-".repeat(PR_W)]); L.push(["b2", prLine("DU", Fs(v.amount) + " F").slice(-PR_W)]); L.push(["", "-".repeat(PR_W)]);
+  L.push(["c", "Code de verification"]); L.push(["c2", asc(v.code)]);
+  L.push(["", ""]); L.push(["c", "A presenter en caisse."]); L.push(["c", "Valable une seule fois."]); L.push(["c", "GesCo Bar"]);
+  return L;
+}
+async function printLines(lines, done) {
+  const bytes = escpos(lines), m = prMode(); window.__lastPrint = { mode: m, lines, bytes };
+  if (m === "ble") { await bleWrite(bytes); return toast(done); }
   if (m === "rawbt") { let s = ""; bytes.forEach(b => s += String.fromCharCode(b)); location.href = "intent:base64," + btoa(s) + "#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;"; return; }
   systemPrint(lines);
 }
-A.prTk = d => run(async () => { const t = S.tickets.find(x => x.id === d.t); if (t) await printTicket(t, d.k || "addition"); });
+const printTicket = (t, kind) => printLines(receiptLines(t, kind), kind === "recu" ? "Reçu imprimé." : "Addition imprimée.");
+A.prTk = d => run(async () => { const t = S.tickets.find(x => x.id === d.t); if (!t) return; await printTicket(t, d.k || "addition");
+  (V.printed || (V.printed = {}))[t.id + (d.k || "addition")] = t.total; render(); });
 A.prMode = d => { LS.set("gesco-printer", d.v); if (d.v !== "ble") { window.__bleChr = null; } toast("Imprimante : " + PR_MODES[d.v] + "."); render(); };
 const PR_MODES = { ble: "Bluetooth direct", rawbt: "Appli RawBT (Android)", systeme: "Impression du système" };
-const prBtn = (t, kind) => opt("f_print") && t.total > 0 ? `<button class="btn ghost sm" data-a="prTk" data-t="${t.id}" data-k="${kind}">🖨 ${kind === "recu" ? "Imprimer le reçu" : "Imprimer l’addition"}</button>` : "";
+A.prV = d => run(async () => { const v = S.vouchers.find(x => x.id === d.v) || (V.modal && V.modal.v); if (v) await printLines(voucherLines(v), "Bon de reliquat imprimé."); });
+const prBtn = (t, kind) => isCaisse() && t.total > 0 ? `<button class="btn ${kind === "addition" ? "" : "soft "}sm" data-a="prTk" data-t="${t.id}" data-k="${kind}">🖨 ${(V.printed || {})[t.id + kind] === t.total ? "Réimprimer" : "Imprimer"} ${kind === "recu" ? "le reçu" : "l’addition du client"}</button>` : "";
 function printCard() {
-  if (!opt("f_print")) return ""; const m = prMode();
-  return `<div class="card stack"><h3>Imprimante de cet appareil</h3><p class="mu" style="margin:0">Petite imprimante thermique 58 mm (ticket de caisse). Le choix vaut pour ce téléphone ou cet ordinateur.</p>
+  if (!isCaisse() && !isPdg()) return ""; const m = prMode();
+  return `<div class="card stack"><h3>Imprimante de cet appareil</h3><p class="mu" style="margin:0">Petite imprimante thermique 58 mm (ticket de caisse), sur le poste de la caisse : addition, reçu et bon de reliquat. Le choix vaut pour ce téléphone ou cet ordinateur.</p>
     <div class="segs">${Object.entries(PR_MODES).map(([k, l]) => `<button class="${m === k ? "on" : ""}" data-a="prMode" data-v="${k}" aria-pressed="${m === k}">${l}</button>`).join("")}</div>
     <p class="mu" style="margin:0">${{ ble: "Chrome sur Android ou ordinateur : à la première impression, choisissez l’imprimante dans la liste. Fonctionne avec les imprimantes Bluetooth « BLE ». Pas sur iPhone.",
       rawbt: "Installez l’application gratuite RawBT (Play Store) et associez-y votre imprimante Bluetooth une fois : GesCo lui envoie le ticket. Fonctionne avec presque toutes les imprimantes Bluetooth.",
@@ -3327,7 +3387,8 @@ function ticket(t, opts = {}) {
     }
   }
   return `<div class="tk ${open ? "open" : ""}"><button class="tk-h" data-a="tog" data-id="${t.id}" aria-expanded="${open}">${chev}<span class="nm"><b>${esc(t.client_label)}</b><span class="mu">${meta}</span></span>
-    <span style="text-align:right"><span class="tt">${F(t.total)}</span><br>${statusPill(t)}</span></button>${kStrip(t)}${open ? `<div class="tk-b">${body}</div>` : ""}</div>`;
+    <span style="text-align:right"><span class="tt">${F(t.total)}</span><br>${statusPill(t)}</span></button>${kStrip(t)}${open ? `<div class="tk-b">${body}</div>`
+      : opts.who && ["sent", "cashed"].includes(t.status) && prBtn(t, "addition") ? `<div class="tk-pr">${prBtn(t, "addition")}</div>` : ""}</div>`;
 }
 
 /* ═══════════════ Rendu : serveuse ═══════════════ */
@@ -4114,7 +4175,8 @@ function cStock() {
       ${V.inv ? `<div class="list">${S.products.filter(p => p.active).map(p => `<div class="between" style="padding:6px 0"><span>${esc(p.name)} <span class="mu">· prévu ${p.stock}</span></span>
         <input style="width:110px" id="inv_${p.id}" type="number" inputmode="numeric" min="0" data-k="inv_${p.id}" value="${val("inv_" + p.id)}" placeholder="${p.stock}" aria-label="Quantité comptée ${esc(p.name)}"></div>`).join("")}</div>
         <button class="btn amber" data-a="invGo">Valider l’inventaire</button>` : ""}</div>
-    <div class="card stack"><h3>Approvisionnement (livraison reçue)</h3><p class="mu" style="margin:0">Quand le fournisseur livre, ajoutez les bouteilles au stock général. Pour remplir le frigo d’une serveuse, utilisez « Dotation » dans Commandes.</p><div class="row"><select class="grow" id="ap" data-k="ap" aria-label="Produit">${S.products.filter(p => !p.parent_id).map(p => `<option value="${p.id}" ${V.f.ap === p.id ? "selected" : ""}>${esc(p.name)} (stock ${p.stock})</option>`).join("")}</select>
+    ${blCard()}<div class="card stack"><h3>Approvisionnement (livraison reçue)</h3><p class="mu" style="margin:0">Quand le fournisseur livre, ajoutez les bouteilles au stock général. Pour remplir le frigo d’une serveuse, utilisez « Dotation » dans Commandes.</p>
+      ${blCan() && !V.bl ? `<div class="sub stack"><div class="row">${blPick("")}</div><p class="mu" style="margin:0">Photographiez le bon du fournisseur, bien à plat : GesCo lit les produits, les quantités et les prix. Vous vérifiez, puis vous ajoutez au stock.</p></div><p class="mu" style="margin:0">Ou saisissez produit par produit :</p>` : ""}<div class="row"><select class="grow" id="ap" data-k="ap" aria-label="Produit">${S.products.filter(p => !p.parent_id).map(p => `<option value="${p.id}" ${V.f.ap === p.id ? "selected" : ""}>${esc(p.name)} (stock ${p.stock})</option>`).join("")}</select>
       <input class="grow" id="aq" type="number" inputmode="numeric" data-k="aq" value="${val("aq")}" placeholder="Quantité reçue">
       <input class="grow" id="auc" type="number" inputmode="numeric" data-k="auc" value="${val("auc")}" placeholder="Prix d’achat unitaire (${Fs((S.products.find(p => p.id === (V.f.ap || (S.products.find(x => !x.parent_id) || {}).id)) || {}).cost || 0)} FCFA)" aria-label="Prix d’achat unitaire">
       <button class="btn" data-a="appro">Ajouter au stock</button></div><p class="mu" style="margin:0">Le prix d’achat sert à calculer automatiquement la comptabilité du PDG.</p></div>
@@ -4253,9 +4315,9 @@ A.pushGo = d => run(async () => {
 
 /* ═══════════════ Abonnement (directeur, PDG) ═══════════════ */
 const PLANS = {
-  bar: ["Snack-Bar", 10000, ["Pour un snack-bar qui sert des boissons", "1 caisse et jusqu’à 5 serveuses", "Tickets, caisse, bons de reliquat, QR de paiement", "Stock, inventaire, bon de commande PDF", "Clôture de journée et rapport PDF", "Ardoise, emballages consignés, planning, présences"], "Boissons"],
-  resto: ["Snack-Restaurant", 20000, ["Pour un snack qui sert aussi à manger", "Tout Snack-Bar, plus :", "Module Cuisine : écran des bons, 2 cuisiniers, plats du jour", "2 caisses, 10 serveuses et 1 directeur", "Paie, fiches de paie, compta du mois", "Paiement par numéro du client, imprimante de tickets, recettes au gramme"], "Boissons + cuisine"],
-  lounge: ["Lounge", 35000, ["Pour un lounge ou une boîte de nuit", "Tout Snack-Restaurant, plus :", "Équipe illimitée", "Prix de nuit, réservations VIP avec minimum", "Entrées payantes à la porte, bouteilles gardées", "Écran mural cuisine, assistance prioritaire"], "Boissons + cuisine + nuit"]
+  bar: ["Snack-Bar", 10000, ["Pour un snack-bar qui sert des boissons", "1 caisse et jusqu’à 5 serveuses", "Tickets, caisse, bons de reliquat, QR de paiement", "Addition et bon imprimés par la caisse (imprimante 58 mm)", "Stock, inventaire, bon de commande PDF", "Clôture de journée et rapport PDF", "Ardoise, emballages consignés, planning, présences"], "Boissons"],
+  resto: ["Snack-Restaurant", 20000, ["Pour un snack qui sert aussi à manger", "Tout Snack-Bar, plus :", "Module Cuisine : écran des bons, 2 cuisiniers, plats du jour", "2 caisses, 10 serveuses et 1 directeur", "Paie, fiches de paie, compta du mois", "Paiement par numéro du client, recettes au gramme"], "Boissons + cuisine"],
+  lounge: ["Lounge", 35000, ["Pour un lounge ou une boîte de nuit", "Tout Snack-Restaurant, plus :", "Équipe illimitée", "Prix de nuit, réservations VIP avec minimum", "Entrées payantes à la porte, bouteilles gardées", "Écran mural pour le cuisinier, assistance prioritaire"], "Boissons + cuisine + nuit"]
 };
 const PLAN_NAMES = { simple: "Snack Simple (ancienne formule)", premium: "Snack Premium (ancienne formule)", gold: "Snack Gold (ancienne formule)" };
 const planName = k => (PLANS[k] || [PLAN_NAMES[k] || "Formule"])[0];
@@ -4402,8 +4464,6 @@ const F_OPTS = [["f_ardoise", "Ardoise (crédit client)", "Des clients de confia
   ["f_vip", "Réservations et tables VIP", "Tables réservées avec heure, nombre de personnes et minimum de consommation suivi en direct."],
   ["f_porte", "Entrées à la porte", "Entrées payantes vendues par la caisse : espèces dans le tiroir, Mobile Money, total au rapport de clôture."],
   ["f_garde", "Bouteilles gardées", "Une bouteille entamée est gardée au nom du client (étiquette, niveau) jusqu’à sa prochaine visite."],
-  ["f_print", "Imprimante de tickets", "Addition et reçu sur une petite imprimante thermique 58 mm (Bluetooth, appli RawBT ou imprimante de l’appareil)."],
-  ["f_mural", "Écran mural de la cuisine", "Module Cuisine : tous les bons en très grand sur une TV ou une tablette fixée en cuisine."],
   ["f_recettes", "Recettes au gramme", "Module Cuisine : ingrédients pesés par plat, sortis du stock à chaque commande. Inutile pour la plupart des snacks (les courses du marché suffisent)."]];
 function optCard() {
   return `<div class="card stack"><h3>Options du bar</h3><p class="mu" style="margin:0">Activez seulement ce qui sert dans votre établissement : les écrans restent simples pour l’équipe.</p>
@@ -4557,10 +4617,10 @@ function cDay(DT) {
 }
 const ACT = { ticket_supprime: "Ticket supprimé", ticket_modifie: "Ticket modifié après envoi", annulation_demandee: "Annulation demandée", annulation_refusee: "Annulation refusée", ticket_rouvert: "Ticket rouvert",
   versement: "Versement reçu", momo_confirme: "Mobile Money confirmé", monnaie_remise: "Monnaie remise", bon_emis: "Bon émis", bon_verifie: "Bon vérifié", bon_utilise: "Bon utilisé",
-  approvisionnement: "Approvisionnement", produit_ajoute: "Boisson ajoutée", produit_modifie: "Boisson modifiée", produit_photo: "Photo de produit changée", bon_commande: "Bon de commande envoyé", livraison_recue: "Livraison reçue (stock mis à jour)", bon_commande_annule: "Bon de commande annulé", regle_reappro: "Règle de réapprovisionnement", planning_auto: "Planning automatique", plat_revendu: "Plat gardé servi", cheffe_de_salle: "Cheffe de salle", table_transferee: "Table confiée", releve_caisse: "Relève de caisse", releve_confirmee: "Relève confirmée", plat_revente: "Plat gardé pour la revente", plat_personnel: "Plat : repas du personnel", plat_perte: "Plat perdu", courses_marche: "Courses du marché", courses_retirees: "Courses retirées", module_cuisine: "Module Cuisine", recette_modifiee: "Recette modifiée", equipe_modifiee: "Équipe modifiée", pin_change: "PIN modifié",
+  approvisionnement: "Approvisionnement", produit_ajoute: "Boisson ajoutée", produit_modifie: "Boisson modifiée", produit_photo: "Photo de produit changée", bon_commande: "Bon de commande envoyé", livraison_recue: "Livraison reçue (stock mis à jour)", livraison_photo: "Livraison saisie avec la photo du bon", bon_photo_joint: "Photo du bon jointe à la livraison", bon_commande_annule: "Bon de commande annulé", regle_reappro: "Règle de réapprovisionnement", planning_auto: "Planning automatique", plat_revendu: "Plat gardé servi", cheffe_de_salle: "Cheffe de salle", table_transferee: "Table confiée", releve_caisse: "Relève de caisse", releve_confirmee: "Relève confirmée", plat_revente: "Plat gardé pour la revente", plat_personnel: "Plat : repas du personnel", plat_perte: "Plat perdu", courses_marche: "Courses du marché", courses_retirees: "Courses retirées", module_cuisine: "Module Cuisine", recette_modifiee: "Recette modifiée", equipe_modifiee: "Équipe modifiée", pin_change: "PIN modifié",
   reglages_modifies: "Réglages modifiés", journee_cloturee: "Journée clôturée", bar_cree: "Bar créé", membre_ajoute: "Membre ajouté", pin_bloque: "PIN bloqué après 5 essais", bouteille_ouverte: "Bouteille ouverte au verre", depense_ajoutee: "Dépense ajoutée", depense_supprimee: "Dépense supprimée", inventaire: "Inventaire du stock", identite_bar: "Identité légale mise à jour", presence: "Présence pointée", permission_demandee: "Permission demandée",
   permission_acceptee: "Permission acceptée", permission_refusee: "Permission refusée", planning_copie: "Planning copié", salaire_paye: "Salaire payé", salaire_annule: "Paiement de salaire annulé" };
-const KEYS = { ticket: "N°", client: "client", total: "total", produit: "boisson", variation: "variation", serveuse: "serveuse", attendu: "attendu", recu: "reçu", ecart: "écart", tickets: "tickets",
+const KEYS = { numero: "N°", fournisseur: "fournisseur", produits: "produits", ticket: "N°", client: "client", total: "total", produit: "boisson", variation: "variation", serveuse: "serveuse", attendu: "attendu", recu: "reçu", ecart: "écart", tickets: "tickets",
   montant: "montant", bon: "bon", code: "code", trouve: "trouvé", quantite: "quantité", prix: "prix", prix_avant: "prix avant", stock: "stock", stock_avant: "stock avant", membre: "membre", categorie: "catégorie", verres: "verres", unite: "unité", ecarts: "écarts", manquant_valeur: "manquant", raison_sociale: "raison sociale", niu: "NIU", piece: "pièce transmise",
   nom: "nom", role: "rôle", actif: "actif", du: "du", au: "au", statut: "statut", retard_min: "retard (min)", mois: "mois", de: "de", vers: "vers", creneaux: "créneaux", date: "date", ventes: "ventes", compte: "compté", statut_avant: "statut avant", plafond_especes: "plafond", seuil_stock: "seuil" };
 const MONEY = new Set(["manquant_valeur", "total", "attendu", "recu", "ecart", "montant", "prix", "prix_avant", "ventes", "compte", "plafond_especes"]);
@@ -4568,7 +4628,7 @@ function cLog() {
   const fmt = (k, v) => `${KEYS[k] || k} : ${MONEY.has(k) ? F(v) : typeof v === "boolean" ? (v ? "oui" : "non") : esc(v)}`;
   const KIND = { appro: "Approvisionnement", dotation: "Dotation", reprise: "Reprise", ajustement: "Ajustement", ouverture: "Bouteille ouverte au verre", vente_comptoir: "Vente comptoir", inventaire: "Inventaire" };
   return `<div class="grid"><div class="card"><h3>Journal d’audit</h3><div class="list">${S.audit.map(a => `<div style="padding:9px 0"><div class="between"><b>${ACT[a.action] || esc(a.action)}</b><span class="mu">${new Date(a.created_at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></div>
-      <div class="mu">${esc(staffName(a.staff_id))} · ${Object.entries(a.details || {}).filter(([, v]) => v != null && v !== "").map(([k, v]) => fmt(k, v)).join(" · ")}</div></div>`).join("") || '<div class="empty">Aucune action enregistrée.</div>'}</div></div>
+      <div class="mu">${esc(staffName(a.staff_id))} · ${Object.entries(a.details || {}).filter(([k, v]) => v != null && v !== "" && k !== "scan").map(([k, v]) => fmt(k, v)).join(" · ")}</div>${a.details && a.details.scan && isMgr() ? `<button class="btn ghost sm" style="margin-top:4px" data-a="blPhoto" data-id="${esc(a.details.scan)}">${ico("camera")} Photo du bon</button>` : ""}</div>`).join("") || '<div class="empty">Aucune action enregistrée.</div>'}</div></div>
     <div class="card"><h3>Mouvements de stock</h3><div class="list">${S.moves.map(m => `<div class="between" style="padding:9px 0"><span><b>${KIND[m.kind]}</b> · ${esc(prodName(m.product_id))}${m.waitress_id ? " · " + esc(staffName(m.waitress_id)) : ""}<br><span class="mu">${new Date(m.created_at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></span><b class="num ${m.qty < 0 ? "bad-t" : "ok-t"}">${m.qty > 0 ? "+" : ""}${m.qty}</b></div>`).join("") || '<div class="empty">Aucun mouvement.</div>'}</div></div></div>`;
 }
 
@@ -4661,10 +4721,12 @@ function vModal() {
       <div class="c">Code de vérification</div><div class="k">${esc(v.code)}</div><div class="qr">${qrSvg("GESCOBAR:" + S.bar.code + ":" + v.code, 3)}</div>
       <div class="c" style="font-size:12px">À présenter en caisse avec ce code. Valable une seule fois.</div></div>
       ${v.status !== "active" ? `<div class="note bad">Ce bon est ${v.status === "used" ? "déjà utilisé" : "annulé"}.</div>` : ""}
-      ${CFG.mode === "live" ? "" : `<p class="mu" style="margin:0">L’impression est disponible sur l’application en ligne (gescobar-cm.pages.dev), pas dans cette démo.</p>`}
-      <div class="row">${CFG.mode === "live" ? `<button class="btn grow" data-a="print">Imprimer le bon</button>` : ""}<button class="btn soft grow" data-a="copyV">Copier le texte</button>
+      ${isCaisse() && v.status === "active" ? `<p class="mu" style="margin:0">Imprimez le bon et remettez-le à ${esc(staffName(v.waitress_id))} : elle le donne au client.</p>` : ""}
+      <div class="row">${isCaisse() && v.status === "active" ? `<button class="btn grow" data-a="prV" data-v="${v.id}">🖨 Imprimer le bon</button>` : ""}<button class="btn soft grow" data-a="copyV">Copier le texte</button>
       <a class="btn soft grow" href="https://wa.me/?text=${encodeURIComponent(voucherText(v))}" target="_blank" rel="noopener">Envoyer par WhatsApp</a></div><button class="btn ghost" data-a="close">Fermer</button>`; }
   if (m.type === "crHist") c = crHistView(m);
+  if (m.type === "blPhoto") c = `<h2>Photo du bon de livraison</h2><img src="${esc(m.url)}" alt="Photo du bon de livraison" style="width:100%;border-radius:10px;border:1px solid var(--line)">
+      <div class="row"><a class="btn soft grow" href="${esc(m.url)}" target="_blank" rel="noopener">Ouvrir en grand</a><button class="btn ghost grow" data-a="close">Fermer</button></div>`;
   if (m.type === "summary") { const s = m.s || {};
     c = `<h2>Rapport du ${s.date ? dfr(s.date, { weekday: "long", day: "numeric", month: "long" }) : "jour"}</h2>
       <div class="list">${[["Ventes", F(s.ventes)], ...(s.plats && s.plats.qte ? [["· dont boissons", F(s.boissons)], ["· dont plats", `${F(s.plats.montant)} <span class="mu">(${s.plats.qte} plat${s.plats.qte > 1 ? "s" : ""})</span>`]] : []),
@@ -4875,6 +4937,181 @@ A.bilanAsk = () => run(async () => {
   let n = 0; const tick = async () => { n++; await refresh().catch(() => {}); const r = bilanSel(); if (r && r.status === "en_attente" && n < 12) setTimeout(tick, 5000); };
   setTimeout(tick, 5000);
 });
+/* ═══════════════ Bon de livraison en photo (caisse, PDG) ═══════════════ */
+// La photo est réduite sur l'appareil, lue par la fonction gesco-bons (IA), puis vérifiée ici ligne par ligne :
+// rien n'entre dans le stock avant « Ajouter au stock » (gb_bl_apply, migration 041). Les règles de conversion
+// (casiers → bouteilles, prix par bouteille, doutes signalés) sont partagées avec le serveur.
+const BON = (() => { // GesCo Bar · bon de livraison lu en photo : règles communes au serveur (gesco-bons) et à l'application (démo, tests).
+// L'IA recopie ce qu'elle lit ; ici, du code ordinaire convertit (casiers → bouteilles, prix par casier → prix par
+// bouteille), relie chaque ligne à un produit du bar et signale tout ce qui doit être vérifié par une personne.
+// Rien n'entre dans le stock sans validation : la caisse corrige puis touche « Ajouter au stock ».
+
+const UNITES_LOT = ["casier", "carton", "pack", "fardeau"];
+
+// « 12 000 », « 12.000 », « 12,5 » → nombre ; tout le reste → null
+function nombre(v) {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  let s = String(v ?? "").replace(/[\s  ]/g, "").replace(/(fcfa|frs?|f)$/i, "");
+  if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");
+  s = s.replace(",", ".");
+  if (!/^-?\d+(\.\d+)?$/.test(s)) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+// Liste envoyée à l'IA : des repères courts (P1, P2…) au lieu des identifiants internes, impossibles à recopier sans faute
+function catalogueIA(produits) {
+  return produits.map((p, i) => ({ ref: "P" + (i + 1), nom: p.name, categorie: p.category, ...(p.pack ? { bouteilles_par_casier: p.pack } : {}) }));
+}
+
+// Réponse de l'IA → lignes à vérifier. produits : [{ id, name, category, pack, cost }] dans l'ordre de catalogueIA.
+function lignesBon(rep, produits) {
+  const parRef = new Map(produits.map((p, i) => ["P" + (i + 1), p]));
+  const brutes = Array.isArray(rep?.lignes) ? rep.lignes.slice(0, 80) : [];
+  let emballages = 0, montantEmballages = 0;
+  const lignes = [];
+  for (const l of brutes) {
+    if (!l || typeof l !== "object") continue;
+    const texte = String(l.texte ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+    if (l.emballage) { emballages++; montantEmballages += Math.max(0, nombre(l.montant) ?? 0); continue; }
+    const p = parRef.get(String(l.produit ?? "").trim().toUpperCase()) ?? null;
+    const unite = String(l.unite ?? "").toLowerCase().trim();
+    const lot = UNITES_LOT.includes(unite);
+    const nb = nombre(l.quantite), pu = nombre(l.prix_unitaire), mt = nombre(l.montant), luPar = nombre(l.par_unite);
+    const per = lot ? (luPar && luPar > 0 ? Math.round(luPar) : (p?.pack || null)) : 1;
+    const q = nb && nb > 0 && per ? Math.round(nb * per) : null;
+    let c = null;
+    if (pu && pu > 0 && per) c = Math.round(pu / per);
+    else if (mt && mt > 0 && q) c = Math.round(mt / q);
+    const montant = mt && mt > 0 ? Math.round(mt) : (pu && nb ? Math.round(pu * nb) : null);
+    const doutes = [];
+    if (!p) doutes.push("produit à choisir");
+    if (!q) doutes.push(lot && !per ? `nombre de bouteilles par ${unite} à indiquer` : "quantité illisible");
+    if (lot && luPar && p?.pack && Math.round(luPar) !== p.pack) doutes.push(`${Math.round(luPar)} par ${unite} sur le bon, ${p.pack} dans GesCo`);
+    if (pu && nb && mt && Math.abs(pu * nb - mt) > Math.max(5, mt * 0.01)) doutes.push("prix × quantité ne donne pas le montant du bon");
+    if (c && p?.cost > 0 && (c > p.cost * 1.6 || c < p.cost / 1.6)) doutes.push(`prix d'achat très différent de l'habituel (${p.cost} FCFA)`);
+    if (l.doute) doutes.push("écriture peu lisible");
+    if (!texte && !q) continue;
+    lignes.push({ texte, p: p?.id ?? null, nom: p?.name ?? null, nb, unite: lot ? unite : "bouteille", per, q, c, montant, doutes });
+  }
+  const somme = lignes.reduce((s, l) => s + (l.montant || 0), 0);
+  const total = nombre(rep?.total);
+  const ecart = total && total > 0 && somme ? Math.round(total - somme - montantEmballages) : 0;
+  const txt = v => (v == null || v === "" ? null : String(v).replace(/\s+/g, " ").trim().slice(0, 80));
+  return {
+    lisible: rep?.lisible !== false && lignes.length > 0,
+    fournisseur: txt(rep?.fournisseur), numero: txt(rep?.numero), date: /^\d{4}-\d{2}-\d{2}$/.test(String(rep?.date ?? "")) ? rep.date : null,
+    total: total && total > 0 ? Math.round(total) : null, somme, emballages, montant_emballages: montantEmballages,
+    ecart: Math.abs(ecart) > 5 ? ecart : 0, remarque: txt(rep?.remarque), lignes,
+  };
+}
+
+// Ligne → article pour gb_bl_apply / gb_po_receive ({ p, q, c }), ou null si la personne l'a écartée
+function article(l) {
+  const q = Math.round(Number(l?.q));
+  if (!l?.p || !Number.isFinite(q) || q <= 0) return null;
+  const c = l.c == null || l.c === "" ? null : Math.round(Number(l.c));
+  return { p: l.p, q, c: Number.isFinite(c) && c >= 0 ? c : null };
+}
+ ; return { lignesBon, article, nombre }; })(); // supabase/functions/gesco-bons/lecture.js
+const blCan = () => isCaisse() || isPdg();
+const blPath = id => `${S.bar.id}/${id}.jpg`;
+
+// Réduction : 1600 px au plus, JPEG, pour un envoi rapide même en 3G (une photo de téléphone pèse souvent 4 Mo)
+async function blShrink(file) {
+  if (!/^image\//.test(file.type || "image/")) throw bizErr("Choisissez une photo du bon (JPEG, PNG…).");
+  const src = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(bizErr("Photo illisible. Reprenez-la.")); i.src = src; });
+    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), cv = document.createElement("canvas");
+    cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const g = cv.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+    let q = 0.85, d = cv.toDataURL("image/jpeg", q);
+    while (d.length > 2200000 && q > 0.4) { q -= 0.15; d = cv.toDataURL("image/jpeg", q); }
+    return d.slice(d.indexOf(",") + 1);
+  } finally { URL.revokeObjectURL(src); }
+}
+
+// Bouton « photo » : pour le stock (dest vide) ou pour remplir un bon de commande reçu (dest = id du bon)
+function blPick(dest) {
+  if (!blCan()) return ""; const key = dest || "stock", busy = V.blBusy === key;
+  return `<label class="btn ${dest ? "soft sm" : "soft"}" for="blf_${key}" style="cursor:pointer" aria-busy="${busy}">${ico("camera")} ${busy ? "Lecture du bon en cours…" : dest ? "Remplir avec la photo du bon" : "Photo du bon de livraison"}</label>
+    <input id="blf_${key}" class="blf" data-for="${esc(dest || "")}" type="file" accept="image/*" hidden ${V.blBusy ? "disabled" : ""}>`;
+}
+document.addEventListener("change", e => { const f = e.target;
+  if (!f || !f.classList || !f.classList.contains("blf") || !f.files || !f.files[0]) return;
+  const file = f.files[0], dest = f.dataset.for || ""; f.value = ""; blRead(file, dest); });
+
+function blRead(file, dest) {
+  return run(async () => {
+    if (navigator.onLine === false) throw bizErr("Pas de connexion : la lecture du bon demande internet. Saisissez la livraison à la main ou réessayez plus tard.");
+    V.blBusy = dest || "stock"; render(); toast("Lecture du bon en cours : 10 à 30 secondes.");
+    let r;
+    try { r = await B.blRead(await blShrink(file), "image/jpeg"); } finally { V.blBusy = null; }
+    if (dest) return blFillPo(dest, r);
+    Object.keys(V.f).filter(k => k.startsWith("bl_")).forEach(k => delete V.f[k]);
+    V.bl = r; render(); toast(`Bon lu : ${r.lignes.length} ligne(s). Vérifiez-les avant d’ajouter au stock.`);
+    setTimeout(() => { const el = document.getElementById("bl_card"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }, 80);
+  });
+}
+
+const blVal = (i, k, d) => V.f[`bl_${k}_${i}`] ?? d;
+const blPl = (u, n) => n > 1 ? (u === "fardeau" ? "fardeaux" : u + "s") : u;
+function blCard() {
+  const r = V.bl; if (!r) return "";
+  const prods = S.products.filter(p => !p.parent_id && !isDishP(p) && p.unit !== "plat");
+  const rows = r.lignes.map((l, i) => {
+    const p = blVal(i, "p", l.p || ""), lu = [l.nb ? `${l.nb} ${blPl(l.unite, l.nb)}${l.unite !== "bouteille" && l.per ? ` de ${l.per}` : ""}` : "", l.montant ? F(l.montant) : ""].filter(Boolean).join(" · ");
+    return `<div class="blr${l.doutes.length ? " doute" : ""}${p ? "" : " off"}">
+      <div class="mu">Lu sur le bon : <b>« ${esc(l.texte || "?")} »</b>${lu ? " · " + lu : ""}</div>
+      <div class="blg"><label class="f" for="bl_p_${i}">Produit<select id="bl_p_${i}" data-k="bl_p_${i}"><option value="">— Ne pas ajouter —</option>${prods.map(x => `<option value="${x.id}" ${p === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></label>
+        <label class="f" for="bl_q_${i}">Bouteilles reçues<input id="bl_q_${i}" type="number" inputmode="numeric" min="0" data-k="bl_q_${i}" value="${esc(blVal(i, "q", l.q ?? ""))}"></label>
+        <label class="f" for="bl_c_${i}">Prix d’achat / bouteille<input id="bl_c_${i}" type="number" inputmode="numeric" min="0" data-k="bl_c_${i}" value="${esc(blVal(i, "c", l.c ?? ""))}" placeholder="FCFA"></label></div>
+      ${l.doutes.length ? `<div class="warn-t" style="font-size:13px">À vérifier : ${esc(l.doutes.join(" · "))}</div>` : ""}</div>`; }).join("");
+  const sel = blItems(), tot = sel.reduce((a, x) => a + x.q * (x.c ?? 0), 0);
+  return `<div class="card stack" id="bl_card"><div class="between"><h3>Bon de livraison lu</h3><span class="pill${r.demo ? " warn" : ""}">${r.demo ? "Exemple (démo)" : r.lignes.length + " ligne(s)"}</span></div>
+    <p class="mu" style="margin:0">Comparez chaque ligne avec le papier et corrigez si besoin. Les lignes en jaune sont à vérifier. Rien n’est ajouté au stock avant votre validation.</p>
+    <div class="row"><label class="f grow" for="bl_sup">Fournisseur<input id="bl_sup" data-k="bl_sup" value="${esc(V.f.bl_sup ?? r.fournisseur ?? "")}" placeholder="Ex. Dépôt SABC"></label>
+      ${r.numero || r.date ? `<div class="mu" style="align-self:flex-end;padding-bottom:10px">${r.numero ? "Bon N° " + esc(r.numero) : ""}${r.date ? " · " + dfr(r.date, { day: "numeric", month: "long" }) : ""}</div>` : ""}</div>
+    <div class="stack" style="gap:10px">${rows}</div>
+    ${r.emballages ? `<div class="note info">${r.emballages} ligne(s) de consigne ou d’emballages${r.montant_emballages ? " (" + F(r.montant_emballages) + ")" : ""} ne sont pas des boissons : elles ne vont pas dans le stock.${opt("f_vides") ? " Les vides se gèrent dans Emballages consignés." : ""}</div>` : ""}
+    ${r.ecart ? `<div class="note warn">Le total écrit sur le bon (${F(r.total)}) ne correspond pas à la somme des lignes lues (${F(r.somme + (r.montant_emballages || 0))}) : une ligne a peut-être été mal lue ou oubliée. Vérifiez avant de valider.</div>` : ""}
+    ${r.remarque ? `<p class="mu" style="margin:0">Remarque de la lecture : ${esc(r.remarque)}</p>` : ""}
+    <div class="between"><span class="mu">${sel.length} produit(s) à ajouter · ${F(tot)}</span></div>
+    <div class="row"><button class="btn ghost" data-a="blCancel">Annuler</button><span class="grow"></span><button class="btn" data-a="blApply" ${sel.length ? "" : "disabled"}>Ajouter au stock</button></div></div>`;
+}
+const blItems = () => (V.bl ? V.bl.lignes : []).map((l, i) => BON.article({ p: blVal(i, "p", l.p || ""), q: num("bl_q_" + i) ?? l.q, c: num("bl_c_" + i) ?? l.c })).filter(Boolean);
+A.blCancel = () => { V.bl = null; Object.keys(V.f).filter(k => k.startsWith("bl_")).forEach(k => delete V.f[k]); render(); };
+A.blApply = () => run(async () => {
+  const items = blItems(); if (!items.length) throw bizErr("Choisissez au moins un produit et sa quantité.");
+  const r = await B.rpc("gb_bl_apply", { p_scan: V.bl.id, p_supplier: (V.f.bl_sup ?? V.bl.fournisseur ?? "").trim(), p_items: items });
+  A.blCancel(); await refresh(); if (A.reaLoad) await A.reaLoad(true);
+  toast(`Livraison ajoutée au stock : ${r.produits} produit(s), ${F(r.montant)}.`); });
+
+// Bon de commande reçu : la photo remplit les quantités et prix des produits commandés ; la personne valide comme d'habitude
+function blFillPo(poId, r) {
+  const po = (V.pos || []).find(x => x.id === poId); if (!po) return;
+  const used = new Set(); let n = 0;
+  (po.items || []).forEach((it, k) => { const ls = r.lignes.filter(l => l.p === it.p && l.q); if (!ls.length) return;
+    ls.forEach(l => used.add(l)); V.f["pr_q_" + k] = String(ls.reduce((a, l) => a + l.q, 0)); const c = (ls.find(l => l.c) || {}).c; if (c) V.f["pr_c_" + k] = String(c); n++; });
+  const extra = r.lignes.filter(l => !used.has(l) && (l.q || l.texte)).map(l => l.nom || l.texte);
+  V.blPo = { scan: r.id, po: poId, n, extra, doutes: r.lignes.filter(l => used.has(l) && l.doutes.length).map(l => l.nom || l.texte), ecart: r.ecart };
+  render(); toast(n ? `${n} produit(s) rempli(s) avec la photo : vérifiez puis validez la livraison.` : "Aucun produit du bon de commande n’a été reconnu sur la photo.");
+}
+function blPoNote(po) {
+  const b = V.blPo; if (!b || b.po !== po.id) return "";
+  return `<div class="note ${b.extra.length || b.doutes.length || b.ecart ? "warn" : "info"}">Rempli avec la photo : ${b.n} produit(s).${b.doutes.length ? ` À vérifier : ${esc(b.doutes.join(", "))}.` : ""}${b.extra.length ? ` Sur le bon mais pas dans la commande : ${esc(b.extra.join(", "))} (à ajouter ensuite par l’approvisionnement).` : ""}${b.ecart ? " Le total du bon ne correspond pas aux lignes lues." : ""}</div>`;
+}
+async function blLinkPo(poId) {
+  const b = V.blPo; if (!b || b.po !== poId) return; V.blPo = null;
+  try { await B.rpc("gb_bl_link_po", { p_scan: b.scan, p_po: poId }); } catch (e) { /* la livraison est enregistrée ; seul le lien vers la photo manque */ }
+}
+
+// Justificatif pour le PDG et le directeur : la photo du bon, depuis le journal
+A.blPhoto = d => run(async () => {
+  const url = await B.blPhoto(blPath(d.id));
+  if (!url) throw bizErr(CFG.mode === "live" ? "Photo introuvable : elle n’a peut-être pas pu être enregistrée." : "La démo ne garde pas les photos des bons.");
+  V.modal = { type: "blPhoto", url }; render(); });
 /* ═══════════════ Rendu principal et événements ═══════════════ */
 function render() {
   try { document.body.classList.toggle("kds-on", kdsActive()); } catch (e) {}

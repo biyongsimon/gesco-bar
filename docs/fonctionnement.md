@@ -8,9 +8,9 @@ GesCo Bar est un logiciel par abonnement pour les bars, snacks, restaurants et l
 
 | Formule | Prix mensuel | Pour qui | Contenu |
 |---|---|---|---|
-| Snack-Bar | 10 000 FCFA | boissons | 1 caisse, 5 serveuses |
-| Snack-Restaurant | 20 000 FCFA | boissons + cuisine | module Cuisine, 2 caisses, 10 serveuses, 2 cuisiniers, 1 directeur, paie, compta, paiement par numéro et QR automatique, imprimante, recettes au gramme |
-| Lounge | 35 000 FCFA | lounge, boîte de nuit | équipe illimitée, prix de nuit, réservations VIP, entrées à la porte, bouteilles gardées, écran mural cuisine |
+| Snack-Bar | 10 000 FCFA | boissons | 1 caisse, 5 serveuses, addition et bons imprimés par la caisse |
+| Snack-Restaurant | 20 000 FCFA | boissons + cuisine | module Cuisine, 2 caisses, 10 serveuses, 2 cuisiniers, 1 directeur, paie, compta, paiement par numéro et QR automatique, recettes au gramme |
+| Lounge | 35 000 FCFA | lounge, boîte de nuit | équipe illimitée, prix de nuit, réservations VIP, entrées à la porte, bouteilles gardées, écran mural du cuisinier |
 
 12 mois payés d'un coup = 10 mois facturés. Bêta et essai gratuit : tout est ouvert jusqu'à la date de fin. Les limites sont appliquées par le serveur.
 

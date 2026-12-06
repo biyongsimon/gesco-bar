@@ -27,6 +27,8 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: "Contrôle du code (ESLint, variables inconnues, doublons, code mort)"
         run: npm run lint
+      - name: "Règles du bon de livraison lu en photo (sans IA)"
+        run: node tests/lecture.mjs
       - name: Installation de Chrome pour les tests
         run: npx playwright install --with-deps chromium
       - name: Tests de l'interface

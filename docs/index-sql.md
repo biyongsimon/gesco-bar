@@ -56,8 +56,9 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `039_hors_ligne_caisse_cuisine.sql` | 039 · Caisse et cuisine hors ligne : gestes rejouables sans doublon |
 | `040_bilan_semaine.sql` | 040 · Bilan intelligent de la semaine pour le PDG |
 | `040b_bilan_correctif.sql` | 040b · Correctif de la migration 040 : dans week_stats, l'alias de sous-requête « x » entrait en conflit avec la |
+| `041_bon_livraison_photo.sql` | 041 · Bon de livraison en photo. |
 
-## Tables (48)
+## Tables (49)
 
 | Table | Créée dans | Dernière modification de la définition |
 |---|---|---|
@@ -78,6 +79,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.client_errors` | 026_remontee_erreurs | 026_remontee_erreurs |
 | `public.credit_clients` | 032_ardoise | 032_ardoise |
 | `public.credit_moves` | 032_ardoise | 032_ardoise |
+| `public.delivery_scans` | 041_bon_livraison_photo | 041_bon_livraison_photo |
 | `public.door_entries` | 034_lounge | 034_lounge |
 | `public.feedback` | 012_avis | 012_avis |
 | `public.holdings` | 001_gesco_bar | 001_gesco_bar |
@@ -110,9 +112,9 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.vouchers` | 001_gesco_bar | 001_gesco_bar |
 | `public.weekly_reports` | 040_bilan_semaine | 040_bilan_semaine |
 
-## Fonctions (198)
+## Fonctions (203)
 
-### API de l'application (appelées par B.rpc, contrôle du rôle à l'intérieur) (84)
+### API de l'application (appelées par B.rpc, contrôle du rôle à l'intérieur) (87)
 
 | Fonction | Créée dans | Dernière version dans |
 |---|---|---|
@@ -121,6 +123,9 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_bar_logo` | 030_logo_rapport_pdf | 030_logo_rapport_pdf |
 | `public.gb_bar_opts` | 029_rappel_versement | 036_factures * |
 | `public.gb_bar_update` | 001_gesco_bar | 001_gesco_bar |
+| `public.gb_bl_apply` | 041_bon_livraison_photo | 041_bon_livraison_photo |
+| `public.gb_bl_link_po` | 041_bon_livraison_photo | 041_bon_livraison_photo |
+| `public.gb_bl_start` | 041_bon_livraison_photo | 041_bon_livraison_photo |
 | `public.gb_change_given` | 001_gesco_bar | 039_hors_ligne_caisse_cuisine |
 | `public.gb_clock_in` | 006_roles_planning_presence_paie | 006_roles_planning_presence_paie |
 | `public.gb_clock_out` | 006_roles_planning_presence_paie | 020_cheffe_releve_cuisine_marche |
@@ -232,13 +237,14 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_pf_trial_days` | 011_essai_gratuit | 011_essai_gratuit |
 | `public.gb_pf_whoami` | 009_espace_editeur | 009_espace_editeur |
 
-### Appelées par les fonctions serveur (service role uniquement) (27)
+### Appelées par les fonctions serveur (service role uniquement) (28)
 
 | Fonction | Créée dans | Dernière version dans |
 |---|---|---|
 | `public.gb_admin_add_staff` | 001_gesco_bar | 018_module_cuisine |
 | `public.gb_admin_assist_context` | 010_assistance_ia | 010_assistance_ia |
 | `public.gb_admin_assist_quota` | 010_assistance_ia | 010_assistance_ia |
+| `public.gb_admin_bl_done` | 041_bon_livraison_photo | 041_bon_livraison_photo |
 | `public.gb_admin_caller` | 001_gesco_bar | 001_gesco_bar |
 | `public.gb_admin_check_pin` | 001_gesco_bar | 001_gesco_bar |
 | `public.gb_admin_claim_setup` | 009_espace_editeur | 009_espace_editeur |
@@ -264,7 +270,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_admin_sub_push_start` | 013_abonnement_notchpay | 035_formules_par_etablissement * |
 | `public.gb_admin_sub_validate` | 007_paiements_qr_abonnement | 007_paiements_qr_abonnement |
 
-### Fonctions internes (gb_private) : contrôles, déclencheurs, tâches planifiées (61)
+### Fonctions internes (gb_private) : contrôles, déclencheurs, tâches planifiées (62)
 
 | Fonction | Créée dans | Dernière version dans |
 |---|---|---|
@@ -273,6 +279,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `gb_private.bars_keep_prev_until` | 036_factures | 036_factures |
 | `gb_private.bars_tier_guard` | 035_formules_par_etablissement | 035_formules_par_etablissement |
 | `gb_private.biz_date` | 001_gesco_bar | 001_gesco_bar |
+| `gb_private.bl_cleanup` | 041_bon_livraison_photo | 041_bon_livraison_photo |
 | `gb_private.cancel_ticket` | 001_gesco_bar | 020_cheffe_releve_cuisine_marche |
 | `gb_private.check_pin_format` | 001_gesco_bar | 001_gesco_bar |
 | `gb_private.check_staff_limit` | 009_espace_editeur | 035_formules_par_etablissement |

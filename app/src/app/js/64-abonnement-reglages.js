@@ -1,8 +1,8 @@
 /* ═══════════════ Abonnement (directeur, PDG) ═══════════════ */
 const PLANS = {
-  bar: ["Snack-Bar", 10000, ["Pour un snack-bar qui sert des boissons", "1 caisse et jusqu’à 5 serveuses", "Tickets, caisse, bons de reliquat, QR de paiement", "Stock, inventaire, bon de commande PDF", "Clôture de journée et rapport PDF", "Ardoise, emballages consignés, planning, présences"], "Boissons"],
-  resto: ["Snack-Restaurant", 20000, ["Pour un snack qui sert aussi à manger", "Tout Snack-Bar, plus :", "Module Cuisine : écran des bons, 2 cuisiniers, plats du jour", "2 caisses, 10 serveuses et 1 directeur", "Paie, fiches de paie, compta du mois", "Paiement par numéro du client, imprimante de tickets, recettes au gramme"], "Boissons + cuisine"],
-  lounge: ["Lounge", 35000, ["Pour un lounge ou une boîte de nuit", "Tout Snack-Restaurant, plus :", "Équipe illimitée", "Prix de nuit, réservations VIP avec minimum", "Entrées payantes à la porte, bouteilles gardées", "Écran mural cuisine, assistance prioritaire"], "Boissons + cuisine + nuit"]
+  bar: ["Snack-Bar", 10000, ["Pour un snack-bar qui sert des boissons", "1 caisse et jusqu’à 5 serveuses", "Tickets, caisse, bons de reliquat, QR de paiement", "Addition et bon imprimés par la caisse (imprimante 58 mm)", "Stock, inventaire, bon de commande PDF", "Clôture de journée et rapport PDF", "Ardoise, emballages consignés, planning, présences"], "Boissons"],
+  resto: ["Snack-Restaurant", 20000, ["Pour un snack qui sert aussi à manger", "Tout Snack-Bar, plus :", "Module Cuisine : écran des bons, 2 cuisiniers, plats du jour", "2 caisses, 10 serveuses et 1 directeur", "Paie, fiches de paie, compta du mois", "Paiement par numéro du client, recettes au gramme"], "Boissons + cuisine"],
+  lounge: ["Lounge", 35000, ["Pour un lounge ou une boîte de nuit", "Tout Snack-Restaurant, plus :", "Équipe illimitée", "Prix de nuit, réservations VIP avec minimum", "Entrées payantes à la porte, bouteilles gardées", "Écran mural pour le cuisinier, assistance prioritaire"], "Boissons + cuisine + nuit"]
 };
 const PLAN_NAMES = { simple: "Snack Simple (ancienne formule)", premium: "Snack Premium (ancienne formule)", gold: "Snack Gold (ancienne formule)" };
 const planName = k => (PLANS[k] || [PLAN_NAMES[k] || "Formule"])[0];
@@ -149,8 +149,6 @@ const F_OPTS = [["f_ardoise", "Ardoise (crédit client)", "Des clients de confia
   ["f_vip", "Réservations et tables VIP", "Tables réservées avec heure, nombre de personnes et minimum de consommation suivi en direct."],
   ["f_porte", "Entrées à la porte", "Entrées payantes vendues par la caisse : espèces dans le tiroir, Mobile Money, total au rapport de clôture."],
   ["f_garde", "Bouteilles gardées", "Une bouteille entamée est gardée au nom du client (étiquette, niveau) jusqu’à sa prochaine visite."],
-  ["f_print", "Imprimante de tickets", "Addition et reçu sur une petite imprimante thermique 58 mm (Bluetooth, appli RawBT ou imprimante de l’appareil)."],
-  ["f_mural", "Écran mural de la cuisine", "Module Cuisine : tous les bons en très grand sur une TV ou une tablette fixée en cuisine."],
   ["f_recettes", "Recettes au gramme", "Module Cuisine : ingrédients pesés par plat, sortis du stock à chaque commande. Inutile pour la plupart des snacks (les courses du marché suffisent)."]];
 function optCard() {
   return `<div class="card stack"><h3>Options du bar</h3><p class="mu" style="margin:0">Activez seulement ce qui sert dans votre établissement : les écrans restent simples pour l’équipe.</p>

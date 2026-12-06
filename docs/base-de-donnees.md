@@ -26,6 +26,7 @@ Postgres hébergé par Supabase, projet `tkiuepleshsvptranoik` (région Paris). 
 | Argent | `expenses` (dépenses, courses du marché), `credit_clients` et `credit_moves` (ardoise) |
 | Lounge | `reservations`, `door_entries` (entrées), `kept_bottles` (bouteilles gardées) |
 | Abonnement | `subscriptions`, `invoices` (reçus et factures, gardés 10 ans) |
+| Approvisionnement | `delivery_scans` (bons de livraison photographiés : `result` = lecture, `items` = ce qui a été ajouté au stock ; photo dans le compartiment privé `bons`) |
 | Pilotage | `weekly_reports` (bilan de la semaine : `stats` = chiffres calculés par la base, `summary` = commentaire) |
 | Plateforme | `platform_config` (une ligne : numéros de réception, contact, `seller` = identité de l'éditeur sur les reçus), `platform_log`, `support_threads` / `support_messages` (assistance), `feedback` (avis), `client_errors`, `push_subscriptions` |
 | Journal | `audit_log` (toute correction après envoi, suppression, versement, réglage) |
@@ -92,6 +93,7 @@ Le visiteur non connecté (`anon`) n'a accès à aucune table et à aucune fonct
 | `gesco-factures-reprise` (pg_cron, 10 min) | | reprise des reçus non générés ou non envoyés |
 | `gesco-bilan-lundi` (pg_cron, lundi 5 h 15 UTC) | | bilan de la semaine écoulée pour chaque bar actif (formule Snack-Restaurant ou Lounge) |
 | `gesco-bilan-reprise` (pg_cron, 15 min) | | relance des bilans restés sans commentaire (3 essais) |
+| `gesco-bons-menage` (pg_cron, 3 h 40 UTC) | | lectures de bons restées « en cours » plus d'une heure → échec |
 
 ## Fuseau horaire et journée de service
 

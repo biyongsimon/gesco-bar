@@ -41,6 +41,7 @@ Pour voir la version en ligne sur sa machine, servir `dist/web/` en HTTP (par ex
 | changer la mise en page des reçus PDF | `supabase/functions/gesco-factures/render.js` (servi au serveur et à l'application) |
 | changer l'assistant IA | `supabase/functions/gesco-admin/kb.ts` (base de connaissances), action `assist` dans `index.ts` |
 | changer le bilan de la semaine | chiffres : `gb_private.week_stats` (SQL) ; consigne de l'IA : `gesco-rapport/index.ts` ; texte automatique et contrôle des chiffres : `gesco-rapport/bilan.js` ; écran : `app/src/app/js/68-bilan.js` |
+| changer le bon de livraison en photo | consigne de l'IA : `gesco-bons/index.ts` ; conversions et doutes : `gesco-bons/lecture.js` (+ `tests/lecture.mjs`) ; écran : `app/src/app/js/69-bons.js` ; validation : `gb_bl_apply` (migration 041) |
 | changer l'envoi des e-mails | `supabase/functions/_shared/mail.ts` (déployé avec chaque fonction qui l'importe : la redéployer après une modification) |
 
 Ajouter un nouveau module JavaScript : créer le fichier dans `app/src/app/js/` avec le bon préfixe numérique, puis l'ajouter à la liste `<!--#include …-->` de `app/src/app/index.html`. `build.py` refuse un fichier inclus introuvable.
@@ -85,6 +86,6 @@ Jamais dans le dépôt, jamais dans un message. Ils vivent dans :
 
 | Où | Secrets |
 |---|---|
-| Supabase → Edge Functions → Secrets | `ANTHROPIC_API_KEY` (assistant et bilan), `ASSIST_MODEL` et `RAPPORT_MODEL` (facultatifs), `NOTCHPAY_SUB_KEY`, `RESEND_API_KEY`, `INVOICE_FROM`, `GMAIL_APP_PASSWORD`, `GMAIL_USER` (+ clés Supabase fournies automatiquement) |
+| Supabase → Edge Functions → Secrets | `ANTHROPIC_API_KEY` (assistant et bilan), `ASSIST_MODEL`, `RAPPORT_MODEL` et `BON_MODEL` (facultatifs), `NOTCHPAY_SUB_KEY`, `RESEND_API_KEY`, `INVOICE_FROM`, `GMAIL_APP_PASSWORD`, `GMAIL_USER` (+ clés Supabase fournies automatiquement) |
 | GitHub → Settings → Secrets → Actions | `SUPABASE_DB_URL` (tests serveur, sauvegarde, surveillance), `BACKUP_PASSPHRASE` (chiffrement des sauvegardes) |
 | Base, schéma `gb_private` (non exposé) | clés Notch Pay des bars, clés VAPID, `hook_secret` des appels internes |

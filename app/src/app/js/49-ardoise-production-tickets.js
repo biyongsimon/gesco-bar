@@ -182,6 +182,7 @@ function ticket(t, opts = {}) {
     }
   }
   return `<div class="tk ${open ? "open" : ""}"><button class="tk-h" data-a="tog" data-id="${t.id}" aria-expanded="${open}">${chev}<span class="nm"><b>${esc(t.client_label)}</b><span class="mu">${meta}</span></span>
-    <span style="text-align:right"><span class="tt">${F(t.total)}</span><br>${statusPill(t)}</span></button>${kStrip(t)}${open ? `<div class="tk-b">${body}</div>` : ""}</div>`;
+    <span style="text-align:right"><span class="tt">${F(t.total)}</span><br>${statusPill(t)}</span></button>${kStrip(t)}${open ? `<div class="tk-b">${body}</div>`
+      : opts.who && ["sent", "cashed"].includes(t.status) && prBtn(t, "addition") ? `<div class="tk-pr">${prBtn(t, "addition")}</div>` : ""}</div>`;
 }
 
