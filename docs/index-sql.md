@@ -54,8 +54,10 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `037_recu_notification.sql` | 037 : dès que le reçu PDF est prêt, notification au PDG (et à la personne qui a payé, si c'est le directeur), |
 | `038_durcissement.sql` | 038 · Durcissement (audit du 5 décembre 2026, conseils de sécurité et de performance Supabase) |
 | `039_hors_ligne_caisse_cuisine.sql` | 039 · Caisse et cuisine hors ligne : gestes rejouables sans doublon |
+| `040_bilan_semaine.sql` | 040 · Bilan intelligent de la semaine pour le PDG |
+| `040b_bilan_correctif.sql` | 040b · Correctif de la migration 040 : dans week_stats, l'alias de sous-requête « x » entrait en conflit avec la |
 
-## Tables (47)
+## Tables (48)
 
 | Table | Créée dans | Dernière modification de la définition |
 |---|---|---|
@@ -106,10 +108,11 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.ticket_items` | 001_gesco_bar | 001_gesco_bar |
 | `public.tickets` | 001_gesco_bar | 001_gesco_bar |
 | `public.vouchers` | 001_gesco_bar | 001_gesco_bar |
+| `public.weekly_reports` | 040_bilan_semaine | 040_bilan_semaine |
 
-## Fonctions (189)
+## Fonctions (198)
 
-### API de l'application (appelées par B.rpc, contrôle du rôle à l'intérieur) (83)
+### API de l'application (appelées par B.rpc, contrôle du rôle à l'intérieur) (84)
 
 | Fonction | Créée dans | Dernière version dans |
 |---|---|---|
@@ -168,9 +171,10 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_push_unregister` | 022_notifications_push | 022_notifications_push |
 | `public.gb_reactivation_send` | 025_reactivation_suspension | 025_reactivation_suspension |
 | `public.gb_reactivation_state` | 025_reactivation_suspension | 025_reactivation_suspension |
-| `public.gb_reappro` | 016_reappro_bons_commande | 019_cuisine_reappro_planning_auto |
+| `public.gb_reappro` | 016_reappro_bons_commande | 040_bilan_semaine |
 | `public.gb_recipe_set` | 018_module_cuisine | 019_cuisine_reappro_planning_auto |
 | `public.gb_remit` | 001_gesco_bar | 039_hors_ligne_caisse_cuisine |
+| `public.gb_report_request` | 040_bilan_semaine | 040_bilan_semaine |
 | `public.gb_resa_save` | 034_lounge | 034_lounge |
 | `public.gb_resa_status` | 034_lounge | 034_lounge |
 | `public.gb_revenue` | 001_gesco_bar | 001_gesco_bar |
@@ -228,7 +232,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_pf_trial_days` | 011_essai_gratuit | 011_essai_gratuit |
 | `public.gb_pf_whoami` | 009_espace_editeur | 009_espace_editeur |
 
-### Appelées par les fonctions serveur (service role uniquement) (25)
+### Appelées par les fonctions serveur (service role uniquement) (27)
 
 | Fonction | Créée dans | Dernière version dans |
 |---|---|---|
@@ -250,6 +254,8 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_admin_push_admins_done` | 027_alertes_editeur | 027_alertes_editeur |
 | `public.gb_admin_push_config` | 022_notifications_push | 022_notifications_push |
 | `public.gb_admin_push_set_vapid` | 022_notifications_push | 022_notifications_push |
+| `public.gb_admin_report_claim` | 040_bilan_semaine | 040_bilan_semaine |
+| `public.gb_admin_report_done` | 040_bilan_semaine | 040_bilan_semaine |
 | `public.gb_admin_setup_open` | 009_espace_editeur | 009_espace_editeur |
 | `public.gb_admin_staff_list` | 001_gesco_bar | 001_gesco_bar |
 | `public.gb_admin_sub_get` | 013_abonnement_notchpay | 013_abonnement_notchpay |
@@ -258,7 +264,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_admin_sub_push_start` | 013_abonnement_notchpay | 035_formules_par_etablissement * |
 | `public.gb_admin_sub_validate` | 007_paiements_qr_abonnement | 007_paiements_qr_abonnement |
 
-### Fonctions internes (gb_private) : contrôles, déclencheurs, tâches planifiées (55)
+### Fonctions internes (gb_private) : contrôles, déclencheurs, tâches planifiées (61)
 
 | Fonction | Créée dans | Dernière version dans |
 |---|---|---|
@@ -299,6 +305,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `gb_private.need_tier` | 035_formules_par_etablissement | 035_formules_par_etablissement |
 | `gb_private.opt_tier` | 035_formules_par_etablissement | 035_formules_par_etablissement |
 | `gb_private.pack_theo` | 033_emballages | 033_emballages |
+| `gb_private.pct` | 040_bilan_semaine | 040_bilan_semaine |
 | `gb_private.plan_price` | 035_formules_par_etablissement | 035_formules_par_etablissement |
 | `gb_private.plan_tier` | 035_formules_par_etablissement | 035_formules_par_etablissement |
 | `gb_private.po_empties_out` | 033_emballages | 033_emballages |
@@ -311,9 +318,14 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `gb_private.push_leave` | 022_notifications_push | 022_notifications_push |
 | `gb_private.push_tickets` | 022_notifications_push | 032_ardoise |
 | `gb_private.rand_code` | 001_gesco_bar | 001_gesco_bar |
+| `gb_private.reappro` | 040_bilan_semaine | 040_bilan_semaine |
 | `gb_private.remit_reminders` | 029_rappel_versement | 029_rappel_versement |
+| `gb_private.report_kick` | 040_bilan_semaine | 040_bilan_semaine |
+| `gb_private.report_retry` | 040_bilan_semaine | 040_bilan_semaine |
+| `gb_private.report_weekly` | 040_bilan_semaine | 040_bilan_semaine |
 | `gb_private.role` | 006_roles_planning_presence_paie | 006_roles_planning_presence_paie |
 | `gb_private.seed_products` | 001_gesco_bar | 002_carte_comptoir |
 | `gb_private.staff_of` | 022_notifications_push | 022_notifications_push |
 | `gb_private.tier_of` | 035_formules_par_etablissement | 035_formules_par_etablissement |
 | `gb_private.tiroir_out` | 028_caisse_plats_tiroir | 028_caisse_plats_tiroir |
+| `gb_private.week_stats` | 040_bilan_semaine | 040b_bilan_correctif |

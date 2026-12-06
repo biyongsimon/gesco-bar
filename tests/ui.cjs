@@ -499,6 +499,34 @@ async function tousLesOnglets(page) {
     ok(again === "ok", "rejouer « prêt » provoque une erreur : " + again);
   });
 
+  await test("Bilan de la semaine : prêt pour le PDG, demandé en cours de semaine, verrouillé en Snack-Bar", async page => {
+    await login(page, "Marcel");
+    ok(await page.evaluate(() => navFor().includes("bilan")), "le PDG n'a pas la rubrique Bilan");
+    await page.evaluate(() => A.go({ v: "bilan" })); await page.waitForTimeout(150);
+    let txt = await page.textContent("#app");
+    ok(/Semaine du \d\d\/\d\d au \d\d\/\d\d/.test(txt) && /À faire cette semaine/.test(txt) && /Jour par jour/.test(txt), "le bilan de la semaine passée ne s'affiche pas");
+    ok(!!(await page.$('a[href^="https://wa.me/?text="]')), "le bouton WhatsApp manque");
+    const n0 = await page.evaluate(() => S.reports.length);
+    await page.click('[data-a="bilanAsk"]'); await page.waitForTimeout(400);
+    txt = await page.textContent("#app");
+    // Le dimanche, la semaine en cours est complète : le titre dit alors « Semaine du… » et non « Semaine en cours »
+    const cur = await page.evaluate(() => { const r = bilanSel(); return { n: S.reports.length, debut: r.week_start, fin: r.week_end, today: today() }; });
+    ok(cur.n === n0 + 1 && cur.fin === cur.today && /Semaine( en cours)? du/.test(txt), "le bilan de la semaine en cours n'est pas créé : " + JSON.stringify(cur));
+    ok(await page.evaluate(() => { const r = bilanSel(); return BILAN.chiffresInconnus(r.summary, r.stats).length === 0; }), "le texte du bilan cite un chiffre absent des données");
+    for (const w of [360, 1280]) {
+      await page.setViewportSize({ width: w, height: 800 }); await page.waitForTimeout(150);
+      ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `le bilan déborde en largeur à ${w} px`);
+    }
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.evaluate(async () => { const k = "gesco-demo-v19", d = JSON.parse(localStorage.getItem(k)); Object.assign(d.bar, { plan: "bar", plan_until: "2099-01-01", plan_trial_until: null, trial_plan: null });
+      localStorage.setItem(k, JSON.stringify(d)); await B.rpc("gb_bar_opts", { p_patch: {} }); await refresh(); A.go({ v: "bilan" }); });
+    await page.waitForTimeout(150);
+    ok(!!(await page.$(".lockc")) && /Snack-Restaurant/.test(await page.textContent("#app")), "Snack-Bar : le bilan n'est pas verrouillé");
+    const r = await rpc(page, "gb_report_request", {}); ok(!r.ok && /Snack-Restaurant/.test(r.e), "Snack-Bar : le bilan se demande quand même");
+    await login(page, "Aline");
+    ok(await page.evaluate(() => !navFor().includes("bilan")), "une serveuse voit le bilan");
+  });
+
   await browser.close();
   const ko = bilan.filter(b => !b[1]).length;
   console.log(`\n${bilan.length - ko} réussi(s), ${ko} échoué(s) sur ${bilan.length}.`);

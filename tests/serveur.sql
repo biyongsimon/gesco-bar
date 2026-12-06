@@ -230,6 +230,26 @@ begin
   execute 'reset role';
   perform pg_temp.ok(total = 0, 'une serveuse ne voit pas les reçus d''abonnement');
 
+  -- Bilan de la semaine (040) : chiffres calculés par la base, réservé à la direction, formule Snack-Restaurant au moins
+  perform pg_temp.as_user(u_pdg);
+  rid := public.gb_report_request();
+  perform pg_temp.ok((select status = 'en_attente' and (stats->'ventes'->>'total')::int > 0 and jsonb_array_length(stats->'serveuses') >= 1
+    and stats->'periode'->>'du' = date_trunc('week', gb_private.biz_date())::date::text from public.weekly_reports where id = rid),
+    'le PDG demande le bilan : ventes de la semaine, serveuses et période calculées par la base');
+  perform pg_temp.ok(public.gb_report_request() = rid, 'un bilan en préparation n''est pas recréé (pas de double appel à l''IA)');
+  perform pg_temp.as_user(u_srv);
+  e := pg_temp.err('select public.gb_report_request()');
+  perform pg_temp.ok(e <> 'OK', 'une serveuse ne demande pas le bilan');
+  execute 'set local role authenticated';
+  select count(*) into total from public.weekly_reports;
+  execute 'reset role';
+  perform pg_temp.ok(total = 0, 'une serveuse ne lit pas le bilan de la semaine');
+  update public.bars set plan = 'bar' where id = bar;
+  perform pg_temp.as_user(u_pdg);
+  e := pg_temp.err('select public.gb_report_request()');
+  perform pg_temp.ok(e like '%Snack-Restaurant%', 'en Snack-Bar, le bilan intelligent est refusé');
+  update public.bars set plan = 'resto' where id = bar;
+
   -- Suspension : tout est bloqué, sauf la demande de réactivation du PDG
   update public.bars set suspended = true, suspend_reason = 'Test de suspension' where id = bar;
   perform pg_temp.as_user(u_srv);

@@ -11,6 +11,7 @@ function pHome() {
     lateOrders().length && ["alert", `${lateOrders().length} commande(s) servie(s) en retard`, "Plus de 10 minutes sans service", "sales"],
     unpaid.length && ["pay", `${unpaid.length} salaire(s) à payer`, monthName(cur), "paie"],
     (() => { const ps = planState(); return ps.essai ? (ps.expired ? ["star", "Essai gratuit terminé", "Choisissez votre formule", "abo"] : ["star", `Essai gratuit : ${ps.days} jour(s) restant(s)`, "Choisissez votre formule quand vous êtes prêt", "abo"]) : ps.expired ? ["star", "Abonnement expiré", "Renouvelez en un geste", "abo"] : ps.days != null && ps.days <= 7 ? ["star", `Abonnement : ${ps.days} jour(s) restant(s)`, "Renouvelez en un geste", "abo"] : null; })(),
+    (() => { const r = (S.reports || [])[0]; return r && r.status === "pret" && r.ready_at && Date.now() - new Date(r.ready_at) < 3 * 864e5 ? ["bilan", "Bilan de la semaine prêt", (r.summary && r.summary.resume || "").slice(0, 90), "bilan"] : null; })(),
     !S.bar.niu && ["gear", "Identité légale à compléter", "Raison sociale et NIU (facultatif)", "settings"]].filter(Boolean);
   return `<div class="stack"><div class="hero-pdg"><div style="min-width:0"><span class="eyebrow">${dfr(td, { weekday: "long", day: "numeric", month: "long" })}</span><h2>${hello} ${esc(S.me.name)}</h2>
       <p>${esc(S.bar.name)} · ${here.length} employé(s) présent(s) sur ${planned.length} prévu(s)</p></div><div class="hero-num"><span>Ventes du jour</span><b class="num">${F(sum(DT.filter(sold), t => t.total))}</b></div></div>
@@ -26,7 +27,7 @@ function pHome() {
       return `<div class="card stack"><div class="between"><h3>Dernière journée clôturée</h3><span class="pill ${e < 0 ? "bad" : "ok"}">Écart ${F(e)}</span></div>
         <div class="between"><span><b>${dfr(d0.business_date, { weekday: "long", day: "numeric", month: "long" })}</b><br><span class="mu">Clôturée par ${esc(staffName(d0.closed_by))} à ${hm(d0.closed_at)}</span></span><b class="num" style="font:800 20px var(--display)">${F(d0.summary && d0.summary.ventes)}</b></div>
         <button class="btn soft" data-a="showDay" data-id="${d0.id}">Voir le rapport de la caisse</button></div>`; })()}
-    <div class="card"><h3>Accès rapide</h3><div class="quick">${["paie", "acc", "rev", "sales", "planning", "team", "day", "settings"].map((k, i) => `<button data-a="go" data-v="${k}" style="--i:${i}">${ico(SEC[k][1])}<span>${SEC[k][0]}</span></button>`).join("")}</div></div></div>`;
+    <div class="card"><h3>Accès rapide</h3><div class="quick">${["bilan", "paie", "acc", "rev", "sales", "planning", "team", "day"].map((k, i) => `<button data-a="go" data-v="${k}" style="--i:${i}">${ico(SEC[k][1])}<span>${SEC[k][0]}</span></button>`).join("")}</div></div></div>`;
 }
 function pPaie() {
   const mo = V.f.mo || curMonth(), st = statRows(), paid = id => (S.payroll || []).find(p => p.staff_id === id && p.month === mo), salOf = id => ((S.salaries || []).find(x => x.staff_id === id) || {}).salary || 0;

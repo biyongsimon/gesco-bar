@@ -18,6 +18,7 @@ Ce document explique comment le logiciel est construit, pour qu'un développeur 
  Cloudflare Pages (gescobar-cm.pages.dev)          │                  Notch Pay, assistant IA      │
   publie dist/web depuis GitHub (branche main)     │  gesco-push      notifications Web Push       │
                                                    │  gesco-factures  reçus PDF + e-mail           │
+                                                   │  gesco-rapport   bilan de la semaine (IA)     │
                                                    ├──────────────────────────────────────────────┤
                                                    │ Storage : produits (public), kyc, preuves,    │
                                                    │           factures (privés)                   │
@@ -115,7 +116,10 @@ Détails, tables et liste complète des fonctions : [base-de-donnees.md](base-de
 |---|---|---|
 | `gesco-admin` | l'application et la console | inscription d'un bar, connexion par PIN (crée une session Supabase), ajout du personnel, paiements Notch Pay (abonnements et tickets), assistant IA (Claude, base de connaissances `kb.ts`) |
 | `gesco-push` | la base (pg_net, en-tête `x-hook`) | envoi des notifications Web Push aux appareils d'un employé ou de l'éditeur |
-| `gesco-factures` | la base (pg_net, `x-hook`) + reprise toutes les 10 min | reçu PDF (pdf-lib, `render.js`), stockage privé, envoi par Resend ou Gmail SMTP |
+| `gesco-factures` | la base (pg_net, `x-hook`) + reprise toutes les 10 min | reçu PDF (pdf-lib, `render.js`), stockage privé, envoi par e-mail |
+| `gesco-rapport` | la base (pg_net, `x-hook`) : lundi matin, à la demande du PDG, reprise toutes les 15 min | commentaire du bilan de la semaine par Claude, vérifié chiffre par chiffre (`bilan.js`), notification et copie par e-mail |
+
+Code partagé entre fonctions : `supabase/functions/_shared/` (`mail.ts` : envoi par Resend si un domaine est vérifié, sinon Gmail SMTP). Deux fichiers sont aussi partagés avec l'application, insérés par `build.py` : `gesco-factures/render.js` (repère `/*FACTURE_RENDER*/`) et `gesco-rapport/bilan.js` (repère `/*BILAN_JS*/`).
 
 Les secrets (clé de service, clés Notch Pay, Anthropic, Resend, mot de passe d'application Gmail) sont dans **Supabase → Edge Functions → Secrets**, jamais dans le dépôt.
 
@@ -124,6 +128,8 @@ Les secrets (clé de service, clés Notch Pay, Anthropic, Resend, mot de passe d
 **Ticket** : brouillon → envoyé (stock déduit, bons cuisine créés) → encaissé par la serveuse → payé (versement validé par la caisse, ou Mobile Money confirmé). Payé = clos.
 
 **Abonnement et reçu** : paiement validé (Notch Pay automatique ou transfert validé dans la console) → déclencheur différé `subscriptions_invoice` → `gb_private.invoice_create()` (numéro sans trou, période, données figées) → `invoice_kick()` appelle `gesco-factures` par pg_net → PDF dans `factures/<bar>/<numéro>.pdf` → e-mail au PDG (+ adresse de facturation) → notification « reçu disponible ». En cas d'échec : reprise par la tâche `gesco-factures-reprise`.
+
+**Bilan de la semaine** : lundi 6 h 15 (tâche `gesco-bilan-lundi`) ou bouton du PDG (`gb_report_request`) → `gb_private.week_stats()` calcule tous les chiffres (ventes, jours, produits, stock à commander avec le même calcul que l'écran Stock, serveuses, caisse, dépenses, cuisine, ardoise, alertes) → `gesco-rapport` demande un commentaire JSON à Claude → **tout chiffre cité qui n'existe pas dans les données fait rejeter le commentaire** (un second essai, puis texte automatique `resumeCalcule`) → notification au PDG et aux directeurs, copie par e-mail. Formules Snack-Restaurant et Lounge.
 
 **Notifications** : déclencheurs SQL (`gb_private.push_*`) → `gb_private.push()` → pg_net → `gesco-push` → Web Push. Jamais à la personne qui a fait l'action.
 

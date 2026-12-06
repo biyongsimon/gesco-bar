@@ -591,6 +591,19 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
 .kcard.haskept{border-color:var(--warn);box-shadow:0 0 0 2px color-mix(in srgb,var(--warn) 30%,transparent)}
 .kwall{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
 .ktabs b{margin-left:4px}
+/* ═══════════════ Bilan de la semaine (js/68-bilan.js) ═══════════════ */
+.bil-resume .bil-p{font-size:16px;line-height:1.55;margin:6px 0 12px}
+.bil-ul{margin:4px 0 0;padding-left:20px;display:grid;gap:6px;line-height:1.45}
+.bil-alert{border-left:4px solid var(--bad)}
+.bil-todo{border-left:4px solid var(--brand)}
+.bil-ok{border-left:4px solid var(--ok)}
+.bil-alert h3{color:var(--bad)}
+.bil-jours{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end;height:150px;padding-top:8px}
+.bil-j{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;min-width:0}
+.bil-bar{width:70%;max-width:38px;min-height:3px;border-radius:6px 6px 2px 2px;background:var(--ok);opacity:.85}
+.bil-j b{font-size:12px;text-transform:capitalize}.bil-j small{font-size:11px;color:var(--muted)}
+.bil-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}.bil-head .grow{flex:1 1 240px;min-width:0}
+@media (max-width:520px){.bil-head .btn{width:100%}}
 </style>
 </head>
 <body>
@@ -609,7 +622,7 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
     var C = window.GESCO_CONFIG; if (!C || C.mode !== "live" || !window.fetch) return;
     var tok = C.key; try { var a = JSON.parse(localStorage.getItem("gesco-auth") || "null"); if (a && a.access_token && a.expires_at * 1000 > Date.now()) tok = a.access_token; } catch (x) {}
     var body = JSON.stringify({ p_message: "DÉMARRAGE : GesCo ne s'est pas affiché" + (errs[0] ? " — " + errs[0].split("\n")[0] : " (délai dépassé)"), p_stack: errs.join("\n---\n") || null,
-      p_source: "app", p_url: location.pathname, p_tab: "démarrage", p_version: "5efe36fd", p_ua: navigator.userAgent.slice(0, 200) });
+      p_source: "app", p_url: location.pathname, p_tab: "démarrage", p_version: "161b99f3", p_ua: navigator.userAgent.slice(0, 200) });
     var go = function (t) { return fetch(C.url + "/rest/v1/rpc/gb_log_error", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", apikey: C.key, Authorization: "Bearer " + t }, body: body }); };
     go(tok).then(function (r) { if (!r.ok && tok !== C.key) go(C.key); }).catch(function () {
       try { var q = JSON.parse(localStorage.getItem("gesco-errq") || "[]"); q.push(JSON.parse(body)); localStorage.setItem("gesco-errq", JSON.stringify(q.slice(-20))); } catch (x) {} });
@@ -645,7 +658,7 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
 "use strict";
 /* ═══════════════ Outils ═══════════════ */
 const CFG = window.GESCO_CONFIG;
-const APP_BUILD = "5efe36fd";
+const APP_BUILD = "161b99f3";
 /* Remontée des erreurs inattendues vers la console éditeur (jamais les messages métier, réseau ou de session) */
 const ERR_SEEN = {};
 function reportErr(e, kind) {
@@ -781,6 +794,43 @@ function DemoBackend() {
   // Espèces sorties du tiroir (courses payées par la caisse) depuis l'ouverture de la journée
   const tiroirOut = since => { const od = since || (db.days.find(x => x.status === "open") || {}).opened_at; if (!od) return 0;
     return (db.expenses || []).filter(e => e.method === "tiroir" && e.created_at >= od).reduce((x, e) => x + e.amount, 0); };
+  // Bilan de la semaine (démo) : mêmes champs que gb_private.week_stats, à partir de l'historique simulé et des tickets du jour
+  const DOW = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+  const plusJ = (d, n) => new Date(new Date(d + "T12:00:00").getTime() + n * 864e5).toLocaleDateString("sv-SE");
+  const demoWeek = (from, to) => {
+    const dates = []; for (let d = from; d <= to; d = plusJ(d, 1)) dates.push(d);
+    const prev = dates.map(d => plusJ(d, -7)), dayOf = id => (db.days.find(d => d.id === id) || {}).business_date || bizDate();
+    const live = db.tickets.filter(t => ["cashed", "paid"].includes(t.status)), isDish = p => p.category === "Cuisine" || ["plat", "portion"].includes(p.unit);
+    const tot = ds => { let m = 0, n = 0; db.history.filter(h => ds.includes(h.date)).forEach(h => { m += h.total; n += h.tickets; });
+      live.filter(t => ds.includes(dayOf(t.day_id))).forEach(t => { m += t.total; n++; }); return [m, n]; };
+    const [T, N] = tot(dates), [TP] = tot(prev), pct = (a, b) => b > 0 ? Math.round((a - b) * 100 / b) : null;
+    const jours = dates.map(d => ({ date: d, jour: DOW[new Date(d + "T12:00:00").getDay()], total: tot([d])[0] }));
+    const best = [...jours].sort((a, b) => b.total - a.total)[0]; let worst = jours.filter(j => j.total > 0).sort((a, b) => a.total - b.total)[0]; if (worst === best) worst = null;
+    const P = {}; let plats = 0;
+    live.filter(t => dates.includes(dayOf(t.day_id))).forEach(t => t.items.forEach(i => { const p = db.products.find(x => x.id === i.product_id); if (!p) return;
+      const o = P[p.id] = P[p.id] || { nom: p.name, qte: 0, montant: 0 }; o.qte += i.qty; o.montant += i.qty * i.unit_price; if (isDish(p)) plats += i.qty * i.unit_price; }));
+    const W = {}, w0 = n => W[n] = W[n] || { nom: n, ventes: 0, tickets: 0, retards: 0, corrections: 0, annulations: 0, ecart: 0, ecarts_negatifs: 0 };
+    db.history.filter(h => dates.includes(h.date)).forEach(h => { const w = w0(h.waitress); w.ventes += h.total; w.tickets += h.tickets; });
+    live.filter(t => dates.includes(dayOf(t.day_id))).forEach(t => { const w = w0((db.staff.find(x => x.id === t.waitress_id) || {}).name || "?"); w.ventes += t.total; w.tickets++; w.corrections += t.corrections || 0; });
+    db.remits.filter(r => r.ticket_count > 0 && dates.includes(dayOf(r.day_id))).forEach(r => { const w = w0((db.staff.find(x => x.id === r.waitress_id) || {}).name || "?"); w.ecart += r.diff; if (r.diff < 0) w.ecarts_negatifs++; });
+    const srv = Object.values(W).sort((a, b) => b.ventes - a.ventes);
+    const cmd = db.products.filter(p => p.active !== false && !p.parent_id && !isDish(p) && p.stock <= Math.max(p.reorder_min || 0, 6)).slice(0, 8)
+      .map(p => ({ nom: p.name, stock: p.stock, chez_serveuses: 0, jours_restants: null, conseil_qte: Math.max(p.reorder_min || 0, p.pack || 12), rupture: p.stock <= 0 }));
+    const ds = db.days.filter(d => dates.includes(d.business_date)), dep = (db.expenses || []).filter(e => dates.includes(e.day));
+    const caisse = { ecart_versements: srv.reduce((a, w) => a + w.ecart, 0), ecart_clotures: ds.filter(d => d.status === "closed").reduce((a, d) => a + ((d.counted_cash || 0) - (d.expected_cash || 0)), 0),
+      journees: ds.length, journees_cloturees: ds.filter(d => d.status === "closed").length };
+    const al = [], F0 = BILAN.fcfa; if (pct(T, TP) <= -15) al.push({ niveau: "orange", texte: `Ventes en baisse de ${-pct(T, TP)} % par rapport à la semaine précédente (${F0(T)} contre ${F0(TP)}).` });
+    srv.filter(w => w.ecarts_negatifs >= 2).forEach(w => al.push({ niveau: "rouge", texte: `Écarts de versement répétés pour ${w.nom} : ${w.ecarts_negatifs} fois cette semaine, ${F0(w.ecart)} au total.` }));
+    cmd.filter(c => c.rupture).forEach(c => al.push({ niveau: "rouge", texte: `Rupture de stock : ${c.nom}.` }));
+    return { bar: db.bar.name, periode: { du: from, au: to, jours: dates.length, prec_du: prev[0], prec_au: prev[prev.length - 1], complete: dates.length === 7 },
+      ventes: { total: T, boissons: T - plats, plats, tickets: N, panier_moyen: N ? Math.round(T / N) : null, marge_brute: null, total_prec: TP, evol_pct: pct(T, TP) },
+      jours, meilleur_jour: best, jour_plus_faible: worst, top_produits: Object.values(P).sort((a, b) => b.montant - a.montant).slice(0, 5), en_baisse: [], a_commander: cmd,
+      serveuses: srv, caisse, depenses: { total: dep.reduce((a, e) => a + e.amount, 0), n: dep.length, principales: [] }, cuisine: null, ardoise: null, lounge: null, alertes: al };
+  };
+  const demoReport = (from, to) => { const st = demoWeek(from, to); db.reports = (db.reports || []).filter(r => r.week_start !== from);
+    const r = { id: uuid(), week_start: from, week_end: to, stats: st, summary: BILAN.resumeCalcule(st), source: "calcul", status: "pret", created_at: now(), ready_at: now() };
+    db.reports.unshift(r); db.reports.sort((a, b) => a.week_start < b.week_start ? 1 : -1); return r; };
+  const lundi = d => plusJ(d, -((new Date(d + "T12:00:00").getDay() + 6) % 7));
   // Vides théoriques d'un emballage (démo) : dernier comptage + vendus/ouverts depuis − rendus − casse
   const packTheo = id => { const M = (db.pack_moves || []).filter(m => m.packaging_id === id), lc = M.filter(m => m.kind === "comptage").sort((a, b) => a.at < b.at ? 1 : -1)[0], k = (db.packagings || []).find(x => x.id === id) || {};
     const t0 = lc ? lc.at : (k.created_at || "1970"), pids = new Set(db.products.filter(p => p.packaging_id === id).map(p => p.id));
@@ -1225,6 +1275,8 @@ function DemoBackend() {
       db.shifts.push({ id: uuid(), staff_id: p_staff, day: p_day, kind: p_kind, start_time: p_kind === "travail" ? t8(p_start) : null, end_time: p_kind === "travail" ? t8(p_end) : null,
         note: (p_note || "").trim() || null, updated_by: c.id });
     },
+    gb_report_request() { const c = ctx(); mgr(c); demoTier(db.bar, 2, "Le bilan intelligent de la semaine");
+      const td = bizDate(); return demoReport(lundi(td), td).id; },
     gb_plan_load() { const c = ctx(); mgr(c); const by = {}; db.history.forEach(h => { by[h.date] = (by[h.date] || 0) + h.tickets; });
       const acc = [[], [], [], [], [], [], []]; Object.entries(by).slice(-56).forEach(([d, n]) => acc[(new Date(d + "T12:00:00").getDay() + 6) % 7].push(n));
       return acc.map(a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length * 10) / 10 : 0); },
@@ -1445,6 +1497,7 @@ function DemoBackend() {
     async register() { throw bizErr("La création d’un bar se fait sur la version en ligne. En démo, utilisez le bar DEMO."); },
     async logout() { sess = null; LS.del(KEY + "-sess"); },
     async load() {
+      if (!db.reports && db.history.length && typeof BILAN !== "undefined") { const l = lundi(bizDate()); demoReport(plusJ(l, -7), plusJ(l, -1)); save(); } // bilan de la semaine passée, déjà prêt
       const me = ctx(), cs = me.role !== "serveuse", mg = ["directeur", "pdg"].includes(me.role), pg = me.role === "pdg";
       const day = db.days.find(d => d.status === "open") || null, mine = x => cs || !!me.head || x.waitress_id === me.id, own = x => x.staff_id === me.id;
       const clone = o => JSON.parse(JSON.stringify(o));
@@ -1454,7 +1507,7 @@ function DemoBackend() {
         audit: cs ? db.audit.slice(0, 200) : [], moves: cs ? db.moves.slice(0, 150) : [],
         days: cs ? db.days.filter(d => d.status === "closed").sort((a, b) => a.closed_at < b.closed_at ? 1 : -1).slice(0, 30) : [],
         shifts: db.shifts, attendance: db.attendance.filter(a => mg || own(a)).sort((a, b) => a.day < b.day ? 1 : -1), leaves: db.leaves.filter(l => mg || own(l)),
-        salaries: db.salaries.filter(x => pg || own(x)), payroll: db.payroll.filter(x => pg || own(x)), subs: mg ? db.subs : [], invoices: mg ? (db.invoices || []) : [],
+        salaries: db.salaries.filter(x => pg || own(x)), payroll: db.payroll.filter(x => pg || own(x)), subs: mg ? db.subs : [], invoices: mg ? (db.invoices || []) : [], reports: mg ? (db.reports || []) : [],
         handovers: cs ? (db.handovers || []) : [], credit: (db.credit_clients || []).map(c => ({ id: c.id, name: c.name, active: c.active })), resas: db.resas || [], door: cs ? (db.door || []) : [], kept: (db.kept || []).filter(k => k.status === "gardee"), kitchen: (db.kitchen || []).filter(o => (cs || me.head || o.waitress_id === me.id) && (["attente", "prep", "pret", "a_decider", "revente"].includes(o.status) || Date.now() - new Date(o.created_at) < 18 * 3600e3)), recipes: db.recipes || [], platform: { holder_name: "BIYONG BIYONG SIMON STEVE (BISMO AGENCY)", om_number: "691468175", mtn_number: "673383951", om_tpl: null, mtn_tpl: null, sub_push: true } });
     },
     logError() {},
@@ -1575,7 +1628,8 @@ function LiveBackend() {
         q(sb.from("credit_clients").select("id,name,active").order("name")),
         q(sb.from("reservations").select("*").gte("day", dd(-1)).order("day").limit(300)), q(sb.from("door_entries").select("*").order("created_at", { ascending: false }).limit(300)),
         q(sb.from("kept_bottles").select("*").eq("status", "gardee").order("created_at", { ascending: false }).limit(300)),
-        q(sb.from("invoices").select("id,subscription_id,number,title,issued_at,amount,plan_label,months,period_from,period_to,email_status,email_to,email_at,pdf_path,is_test").order("issued_at", { ascending: false }).limit(60))]);
+        q(sb.from("invoices").select("id,subscription_id,number,title,issued_at,amount,plan_label,months,period_from,period_to,email_status,email_to,email_at,pdf_path,is_test").order("issued_at", { ascending: false }).limit(60)),
+        ["pdg", "directeur"].includes(me.role) ? q(sb.from("weekly_reports").select("id,week_start,week_end,stats,summary,source,status,created_at,ready_at").order("week_start", { ascending: false }).limit(8)) : Promise.resolve([])]);
       extra.catch(() => {});
       let tq = sb.from("tickets").select("*, ticket_items(product_id,qty,unit_price)").order("created_at", { ascending: false }).limit(600);
       tq = tq.or("status.in.(draft,sent,cashed),change_status.eq.pending" + (day ? ",day_id.eq." + day.id : ""));
@@ -1585,11 +1639,11 @@ function LiveBackend() {
         q(sb.from("stock_moves").select("*").order("created_at", { ascending: false }).limit(150)),
         q(sb.from("service_days").select("*").eq("status", "closed").order("closed_at", { ascending: false }).limit(30)));
       const [tickets, holdings, vouchers, remits, audit = [], moves = [], closed = []] = await Promise.all(jobs);
-      const [shifts, attendance, leaves, salaries, payroll, subs, plat, kitchen, recipes, handovers, credit, resas, door, kept, invoices] = await extra;
+      const [shifts, attendance, leaves, salaries, payroll, subs, plat, kitchen, recipes, handovers, credit, resas, door, kept, invoices, reports] = await extra;
       subscribe(bars[0].id);
       return { bar: bars[0], me, staff: staff.map(s => ({ id: s.id, name: s.name, role: s.role, active: s.active })), products, day,
         tickets: tickets.map(t => { const { ticket_items, ...r } = t; return { ...r, items: ticket_items || [] }; }), holdings, vouchers, remits, audit, moves, days: closed,
-        shifts, attendance, leaves, salaries, payroll, subs, platform: plat[0] || {}, kitchen: kitchen || [], recipes: recipes || [], handovers: (handovers || []).reverse(), credit: credit || [], resas: resas || [], door: door || [], kept: kept || [], invoices: invoices || [] };
+        shifts, attendance, leaves, salaries, payroll, subs, platform: plat[0] || {}, kitchen: kitchen || [], recipes: recipes || [], handovers: (handovers || []).reverse(), credit: credit || [], resas: resas || [], door: door || [], kept: kept || [], invoices: invoices || [], reports: reports || [] };
     },
     async invoicePdf(inv) { // PDF conservé sur le serveur (lien temporaire de 5 minutes)
       const { data, error } = await sb.storage.from("factures").createSignedUrl(inv.pdf_path, 300); if (error || !data) throw bizErr("Document indisponible pour le moment. Réessayez dans une minute.");
@@ -3312,7 +3366,7 @@ function wService() {
 }
 
 /* ═══════════════ Cadre commun : rubriques par rôle, menu, recherche ═══════════════ */
-const IC = { resa: '<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/>', porte: '<path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18M15 12h.01"/>', ardoise: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18M12 8h4M12 12h4M12 16h2"/>', phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+const IC = { bilan: '<path d="M4 4v15h16"/><path d="M8 15l3-4 3 2 4-6"/><path d="M18.5 2.5l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z"/>', resa: '<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/>', porte: '<path d="M5 21V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17"/><path d="M3 21h18M15 12h.01"/>', ardoise: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v18M12 8h4M12 12h4M12 16h2"/>', phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
   kitchen: '<path d="M5 12h14v6a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z"/><path d="M3 12h18"/><path d="M8.5 8.5c0-1.6 1-1.6 1-3.2M12 8.5c0-1.6 1-1.6 1-3.2M15.5 8.5c0-1.6 1-1.6 1-3.2"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
   service: '<path d="M4 7h16l-1.5 11a2 2 0 0 1-2 1.7H7.5a2 2 0 0 1-2-1.7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/>',
@@ -3353,6 +3407,7 @@ const SEC = {
   direct: ["Commandes", "orders", "Commandes en direct, versements, comptoir et dotations"],
   sup: ["Supervision", "eye", "Commandes prises et servies, équipe du jour"],
   home: ["Accueil", "home", "Vue d’ensemble de votre bar"],
+  bilan: ["Bilan", "bilan", "Bilan intelligent de la semaine : ventes, ruptures, écarts, quoi faire"],
   stock: ["Stock", "stock", "Inventaire, approvisionnement, carte des produits"],
   vouch: ["Bons", "bon", "Vérifier et suivre les bons de reliquat"],
   ardoise: ["Ardoise", "ardoise", "Clients qui paient plus tard : soldes, plafonds, remboursements"],
@@ -3378,8 +3433,8 @@ const NAV = {
   serveuse: ["service", "qr", "planning", "moi"],
   cuisine: ["kitchen", "planning", "moi"],
   caisse: ["direct", "stock", "vouch", "sales", "day", "planning", "moi"],
-  directeur: ["sup", "pres", "planning", "team", "sales", "day", "log", "abo", "moi"],
-  pdg: ["home", "paie", "acc", "team", "sales", "rev", "pres", "planning", "day", "log", "abo", "settings"]
+  directeur: ["sup", "pres", "planning", "team", "sales", "bilan", "day", "log", "abo", "moi"],
+  pdg: ["home", "bilan", "paie", "acc", "team", "sales", "rev", "pres", "planning", "day", "log", "abo", "settings"]
 };
 function barBlock() { if (!S || !S.bar) return null; const b = S.bar; if (b.suspended) return "suspendu";
   if (b.plan && b.plan !== "beta" && b.plan_until) { const lim = new Date(b.plan_until + "T23:59:59"); lim.setDate(lim.getDate() + 3);
@@ -3598,7 +3653,7 @@ function vApp() {
   const VIEW = {
     service: () => wService(), direct: () => (ROLE() === "caisse" ? shiftBanner() : "") + hovBanner() + headLine() + cOps(), sup: () => headLine() + dSup(), home: pHome,
     stock: () => cStock(), vouch: () => keepCard() + cVouch(S.vouchers.filter(v => v.status === "active")), sales: () => cSales(dayT()),
-    rev: cRev, acc: () => tier() >= 2 ? cAcc() : lockCard(2, "Compta du mois", "Recettes, dépenses, achats de stock et salaires réunis automatiquement chaque mois, avec le bénéfice net."), paie: () => tier() >= 2 ? pPaie() : lockCard(2, "Paie", "Salaires, primes, avances, retenues et fiches de paie de toute l’équipe."), qr: vQr, abo: vAbo, pres: mPres, planning: vPlanning, team: cTeam, day: () => cDay(dayT()), log: cLog, settings: cSettings, moi: vMoi, kitchen: () => vKitchen() + (S.bar.kitchen_on && !V.kds ? marketCard() : ""), plats: vPlats, ardoise: vArdoise, resa: vResa, porte: vPorte };
+    rev: cRev, bilan: pBilan, acc: () => tier() >= 2 ? cAcc() : lockCard(2, "Compta du mois", "Recettes, dépenses, achats de stock et salaires réunis automatiquement chaque mois, avec le bénéfice net."), paie: () => tier() >= 2 ? pPaie() : lockCard(2, "Paie", "Salaires, primes, avances, retenues et fiches de paie de toute l’équipe."), qr: vQr, abo: vAbo, pres: mPres, planning: vPlanning, team: cTeam, day: () => cDay(dayT()), log: cLog, settings: cSettings, moi: vMoi, kitchen: () => vKitchen() + (S.bar.kitchen_on && !V.kds ? marketCard() : ""), plats: vPlats, ardoise: vArdoise, resa: vResa, porte: vPorte };
   const ask = "Notification" in window && Notification.permission === "default" && !LS.get("gesco-ntf-ask", 0) ? `<div class="note info between" style="flex-wrap:wrap;margin-bottom:12px"><span>${ico("alert")} Activez les notifications pour être prévenu(e) même quand le téléphone est en veille.</span><span class="row"><button class="btn sm" data-a="notifOn">Activer</button><button class="btn ghost sm" data-a="notifLater">Plus tard</button></span></div>` : "";
   return header(b) + `<main class="sec" style="--el:${elapsed(V.secT)}ms"><div class="ptitle"><h1>${l}</h1><p class="mu">${d}</p></div>${ask}${VIEW[V.tab]()}</main>`
     + bnav(nav, b) + (V.menu ? drawer(nav, b) : "");
@@ -3917,6 +3972,7 @@ function pHome() {
     lateOrders().length && ["alert", `${lateOrders().length} commande(s) servie(s) en retard`, "Plus de 10 minutes sans service", "sales"],
     unpaid.length && ["pay", `${unpaid.length} salaire(s) à payer`, monthName(cur), "paie"],
     (() => { const ps = planState(); return ps.essai ? (ps.expired ? ["star", "Essai gratuit terminé", "Choisissez votre formule", "abo"] : ["star", `Essai gratuit : ${ps.days} jour(s) restant(s)`, "Choisissez votre formule quand vous êtes prêt", "abo"]) : ps.expired ? ["star", "Abonnement expiré", "Renouvelez en un geste", "abo"] : ps.days != null && ps.days <= 7 ? ["star", `Abonnement : ${ps.days} jour(s) restant(s)`, "Renouvelez en un geste", "abo"] : null; })(),
+    (() => { const r = (S.reports || [])[0]; return r && r.status === "pret" && r.ready_at && Date.now() - new Date(r.ready_at) < 3 * 864e5 ? ["bilan", "Bilan de la semaine prêt", (r.summary && r.summary.resume || "").slice(0, 90), "bilan"] : null; })(),
     !S.bar.niu && ["gear", "Identité légale à compléter", "Raison sociale et NIU (facultatif)", "settings"]].filter(Boolean);
   return `<div class="stack"><div class="hero-pdg"><div style="min-width:0"><span class="eyebrow">${dfr(td, { weekday: "long", day: "numeric", month: "long" })}</span><h2>${hello} ${esc(S.me.name)}</h2>
       <p>${esc(S.bar.name)} · ${here.length} employé(s) présent(s) sur ${planned.length} prévu(s)</p></div><div class="hero-num"><span>Ventes du jour</span><b class="num">${F(sum(DT.filter(sold), t => t.total))}</b></div></div>
@@ -3932,7 +3988,7 @@ function pHome() {
       return `<div class="card stack"><div class="between"><h3>Dernière journée clôturée</h3><span class="pill ${e < 0 ? "bad" : "ok"}">Écart ${F(e)}</span></div>
         <div class="between"><span><b>${dfr(d0.business_date, { weekday: "long", day: "numeric", month: "long" })}</b><br><span class="mu">Clôturée par ${esc(staffName(d0.closed_by))} à ${hm(d0.closed_at)}</span></span><b class="num" style="font:800 20px var(--display)">${F(d0.summary && d0.summary.ventes)}</b></div>
         <button class="btn soft" data-a="showDay" data-id="${d0.id}">Voir le rapport de la caisse</button></div>`; })()}
-    <div class="card"><h3>Accès rapide</h3><div class="quick">${["paie", "acc", "rev", "sales", "planning", "team", "day", "settings"].map((k, i) => `<button data-a="go" data-v="${k}" style="--i:${i}">${ico(SEC[k][1])}<span>${SEC[k][0]}</span></button>`).join("")}</div></div></div>`;
+    <div class="card"><h3>Accès rapide</h3><div class="quick">${["bilan", "paie", "acc", "rev", "sales", "planning", "team", "day"].map((k, i) => `<button data-a="go" data-v="${k}" style="--i:${i}">${ico(SEC[k][1])}<span>${SEC[k][0]}</span></button>`).join("")}</div></div></div>`;
 }
 function pPaie() {
   const mo = V.f.mo || curMonth(), st = statRows(), paid = id => (S.payroll || []).find(p => p.staff_id === id && p.month === mo), salOf = id => ((S.salaries || []).find(x => x.staff_id === id) || {}).salary || 0;
@@ -4702,6 +4758,136 @@ function vModal() {
   return `<div class="scrim" data-a="${m.type === "confirm" ? "close" : ""}" data-self="1"><div class="sheet" role="dialog" aria-modal="true">${c}</div></div>`;
 }
 
+/* ═══════════════ Bilan intelligent de la semaine (PDG et directeur) ═══════════════ */
+// Les chiffres viennent de la base (gb_private.week_stats, migration 040) ; le commentaire est rédigé par l'IA
+// et vérifié par la fonction edge gesco-rapport (aucun chiffre absent des données). Formules Snack-Restaurant et Lounge.
+const BILAN = (() => { // GesCo Bar · bilan de la semaine : textes et contrôle des chiffres.
+// Partagé tel quel par la fonction edge gesco-rapport et par l'application (build.py l'insère à la place de /*BILAN_JS*/).
+// - resumeCalcule(stats) : bilan rédigé sans IA, à partir des seuls chiffres calculés par la base (secours, et démo)
+// - chiffresInconnus(summary, stats) : chiffres cités par l'IA qui n'existent pas dans les données (doit être vide)
+// - normaliserBilan(obj) : remet la réponse de l'IA dans la forme attendue
+
+const fcfa = n => (Math.round(Number(n) || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " FCFA";
+const dateFr = s => { const d = String(s || "").slice(0, 10).split("-"); return d.length === 3 ? `${d[2]}/${d[1]}` : ""; };
+
+function resumeCalcule(st) {
+  const v = st.ventes || {}, p = st.periode || {}, out = { resume: "", points_forts: [], alertes: [], actions: [] };
+  const evo = v.evol_pct == null ? "" : v.evol_pct >= 0 ? `, en hausse de ${v.evol_pct} % sur la semaine précédente` : `, en baisse de ${-v.evol_pct} % sur la semaine précédente`;
+  out.resume = (p.complete ? `Semaine du ${dateFr(p.du)} au ${dateFr(p.au)} : ` : `Semaine en cours, du ${dateFr(p.du)} au ${dateFr(p.au)} : `) +
+    (v.total ? `${fcfa(v.total)} de ventes${evo}, ${v.tickets} tickets, panier moyen ${fcfa(v.panier_moyen)}.` : "aucune vente enregistrée.");
+  if (v.total && v.plats) out.resume += ` Boissons ${fcfa(v.boissons)}, cuisine ${fcfa(v.plats)}.`;
+  if (st.meilleur_jour && st.meilleur_jour.total > 0) out.points_forts.push(`Meilleur jour : ${st.meilleur_jour.jour} (${fcfa(st.meilleur_jour.total)}).`);
+  const top = (st.top_produits || [])[0]; if (top) out.points_forts.push(`Produit qui rapporte le plus : ${top.nom} (${fcfa(top.montant)}, ${top.qte} vendu${top.qte > 1 ? "s" : ""}).`);
+  if (v.evol_pct > 0) out.points_forts.push(`Ventes en hausse de ${v.evol_pct} %.`);
+  const s1 = (st.serveuses || [])[0]; if (s1 && s1.ventes > 0) out.points_forts.push(`Meilleure vendeuse : ${s1.nom} (${fcfa(s1.ventes)}).`);
+  out.alertes = (st.alertes || []).map(a => a.texte).slice(0, 5);
+  for (const c of (st.a_commander || []).slice(0, 3))
+    out.actions.push(c.rupture ? `Réapprovisionner ${c.nom} tout de suite : le stock est à ${c.stock}.` :
+      `Commander ${c.nom}${c.conseil_qte > 0 ? ` (environ ${c.conseil_qte})` : ""} : il reste ${c.stock}${c.jours_restants == null ? "" : c.jours_restants < 1 ? ", moins d'un jour de vente" : `, soit ${c.jours_restants} jour${c.jours_restants > 1 ? "s" : ""} de vente`}.`);
+  for (const s of (st.serveuses || []).filter(s => s.ecarts_negatifs >= 2).slice(0, 2))
+    out.actions.push(`Recompter avec ${s.nom} à chaque versement cette semaine (${s.ecarts_negatifs} écarts${s.ecart < 0 ? `, il manque ${fcfa(-s.ecart)}` : ""}).`);
+  const c = st.caisse || {}; if (c.journees > c.journees_cloturees)
+    { const n = c.journees - c.journees_cloturees; out.actions.push(`Clôturer la caisse chaque soir : ${n} journée${n > 1 ? "s" : ""} sur ${c.journees} sans clôture cette semaine.`); }
+  if (st.en_baisse && st.en_baisse[0]) out.actions.push(`Regarder pourquoi ${st.en_baisse[0].nom} se vend moins (${st.en_baisse[0].qte} contre ${st.en_baisse[0].qte_prec}).`);
+  if (!out.actions.length) out.actions.push("Rien d'urgent : continuez à valider les versements et à clôturer chaque journée.");
+  out.actions = out.actions.slice(0, 5); out.points_forts = out.points_forts.slice(0, 3);
+  return out;
+}
+
+// Tous les nombres présents dans les données (montants, quantités, %, dates), sous forme d'entiers positifs
+function autorises(st) {
+  const ok = new Set([0, 1, 45]);   // 45 : le délai de versement en minutes, cité dans les alertes
+  const add = n => { if (Number.isFinite(n)) { ok.add(Math.abs(Math.round(n))); } };
+  const walk = x => {
+    if (x == null) return;
+    if (typeof x === "number") return add(x);
+    if (typeof x === "string") { const d = x.match(/^(\d{4})-(\d{2})-(\d{2})/); if (d) { add(+d[1]); add(+d[2]); add(+d[3]); } (x.match(/\d[\d\s\u00a0\u202f]*/g) || []).forEach(m => add(+m.replace(/\D/g, ""))); return; }
+    if (Array.isArray(x)) { add(x.length); return x.forEach(walk); }
+    if (typeof x === "object") Object.values(x).forEach(walk);
+  };
+  walk(st);
+  return ok;
+}
+
+/** Chiffres cités dans le texte qui ne figurent pas dans les données : la réponse de l'IA est refusée s'il y en a. */
+function chiffresInconnus(summary, st) {
+  const ok = autorises(st), bad = [];
+  const texte = [summary.resume, ...(summary.points_forts || []), ...(summary.alertes || []), ...(summary.actions || [])].join(" \n ");
+  const t = texte.replace(/(\d)[\s\u00a0\u202f.](?=\d{3}\b)/g, "$1").replace(/(\d)[\s\u00a0\u202f.](?=\d{3}\b)/g, "$1");
+  for (const m of t.matchAll(/\d+(?:[,.]\d+)?/g)) {
+    const n = Number(m[0].replace(",", "."));
+    if (!Number.isInteger(n) || !ok.has(n)) bad.push(m[0]);
+  }
+  return [...new Set(bad)];
+}
+
+/** Forme attendue : textes courts, listes limitées. Renvoie null si la réponse est inutilisable. */
+function normaliserBilan(o) {
+  if (!o || typeof o !== "object") return null;
+  const txt = s => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, 400);
+  const list = (a, n) => (Array.isArray(a) ? a : []).map(txt).filter(Boolean).slice(0, n);
+  const r = { resume: txt(o.resume), points_forts: list(o.points_forts, 3), alertes: list(o.alertes, 5), actions: list(o.actions, 5) };
+  return r.resume && r.actions.length ? r : null;
+}
+ ; return { resumeCalcule, chiffresInconnus, normaliserBilan, fcfa, dateFr }; })(); // supabase/functions/gesco-rapport/bilan.js
+const BILAN_TIER = 2;
+const bilanSel = () => { const r = S.reports || []; return r.find(x => x.id === V.bilanId) || r[0] || null; };
+const bilanPartiel = r => !!(r.stats && r.stats.periode && !r.stats.periode.complete);
+const bilanPeriode = r => `${bilanPartiel(r) ? "Semaine en cours" : "Semaine"} du ${BILAN.dateFr(r.week_start)} au ${BILAN.dateFr(r.week_end)}`;
+const bilanList = (titre, items, cls) => items && items.length ? `<div class="card bil-${cls}"><h3>${titre}</h3><ul class="bil-ul">${items.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "";
+
+function bilanText(r) { // texte pour WhatsApp : le commentaire et les chiffres principaux
+  const s = r.summary || {}, v = (r.stats || {}).ventes || {};
+  return [`*Bilan GesCo · ${(r.stats || {}).bar || S.bar.name}*`, bilanPeriode(r), "", s.resume || "",
+    `Ventes : ${F(v.total)}${v.evol_pct != null ? ` (${v.evol_pct > 0 ? "+" : ""}${v.evol_pct} %)` : ""} · ${v.tickets || 0} tickets`,
+    ...(s.alertes && s.alertes.length ? ["", "*À surveiller*", ...s.alertes.map(x => "• " + x)] : []),
+    ...(s.actions && s.actions.length ? ["", "*À faire cette semaine*", ...s.actions.map(x => "• " + x)] : [])].join("\n");
+}
+
+function bilanChiffres(st) {
+  const v = st.ventes || {}, c = st.caisse || {}, d = st.depenses || {}, mx = Math.max(1, ...(st.jours || []).map(j => j.total));
+  const tab = (rows, cols) => rows.length ? `<div class="scroll"><table><thead><tr>${cols.map(c2 => `<th>${c2[0]}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${cols.map(c2 => `<td>${c2[1](r)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : '<div class="empty">Rien à signaler.</div>';
+  return `<div class="kpis" style="margin:0">${kpi("Ventes", F(v.total), "hl", v.evol_pct == null ? "Pas de semaine à comparer" : `${v.evol_pct > 0 ? "+" : ""}${v.evol_pct} % sur la semaine précédente`)}
+      ${kpi("Tickets", String(v.tickets || 0), "", v.panier_moyen ? `Panier moyen ${F(v.panier_moyen)}` : "")}
+      ${kpi("Boissons / cuisine", F(v.boissons), "", v.plats ? `Cuisine ${F(v.plats)}` : "Pas de cuisine")}
+      ${v.marge_brute != null ? kpi("Marge brute", F(v.marge_brute), "", "Ventes moins prix d’achat") : kpi("Écart de caisse", F(c.ecart_clotures || 0), (c.ecart_clotures || 0) < 0 ? "alert" : "", `${c.journees_cloturees || 0} / ${c.journees || 0} journée(s) clôturée(s)`)}</div>
+    <div class="card"><h3>Jour par jour</h3><div class="bil-jours">${(st.jours || []).map(j => `<div class="bil-j"><span class="bil-bar" style="height:${Math.round(j.total / mx * 100)}%" title="${F(j.total)}"></span><b>${esc(j.jour.slice(0, 3))}</b><small class="num">${j.total ? Math.round(j.total / 1000) + "k" : "–"}</small></div>`).join("")}</div></div>
+    <div class="card"><h3>À commander</h3>${tab(st.a_commander || [], [["Produit", r => esc(r.nom) + (r.rupture ? ' <span class="pill bad">Rupture</span>' : "")], ["Stock", r => r.stock], ["Jours restants", r => r.jours_restants == null ? "–" : r.jours_restants], ["Conseil", r => r.conseil_qte || "–"]])}
+      <p class="mu" style="margin:8px 0 0">Même calcul que Stock → Réapprovisionnement : rythme de vente des 14 derniers jours, pour tenir 7 jours.</p></div>
+    <div class="card"><h3>Ce qui rapporte le plus</h3>${(st.top_produits || []).length ? "" : '<div class="empty">Pas de détail par produit pour cette période.</div>'}${(st.top_produits || []).length ? tab(st.top_produits, [["Produit", r => esc(r.nom)], ["Vendus", r => r.qte], ["Montant", r => `<b class="num">${F(r.montant)}</b>`]]) : ""}</div>
+    <div class="card"><h3>Serveuses</h3>${tab(st.serveuses || [], [["Nom", r => esc(r.nom)], ["Ventes", r => `<b class="num">${F(r.ventes)}</b>`], ["Écart versé", r => `<span class="${r.ecart < 0 ? "bad-t" : ""}">${F(r.ecart)}</span>`], ["Retards", r => r.retards], ["Annulés", r => r.annulations], ["Corrections", r => r.corrections]])}
+      <p class="mu" style="margin:8px 0 0">Retard : espèces versées plus de 45 minutes après l’encaissement. Un écart n’est pas une preuve de vol : vérifiez avec la personne.</p></div>
+    <div class="grid"><div class="card"><h3>Dépenses</h3><div class="between"><span>Total de la semaine</span><b class="num">${F(d.total || 0)}</b></div>${(d.principales || []).map(x => `<div class="between mu"><span>${esc(x.libelle)}</span><span class="num">${F(x.montant)}</span></div>`).join("")}</div>
+      ${st.cuisine ? `<div class="card"><h3>Cuisine</h3><div class="between"><span>Bons envoyés</span><b>${st.cuisine.bons}</b></div><div class="between"><span>Plats perdus ou offerts</span><b>${st.cuisine.pertes_n}${st.cuisine.pertes_valeur ? ` · ${F(st.cuisine.pertes_valeur)}` : ""}</b></div>${st.cuisine.attente_moy_min != null ? `<div class="between"><span>Préparation moyenne</span><b>${st.cuisine.attente_moy_min} min</b></div>` : ""}</div>` : ""}
+      ${st.ardoise ? `<div class="card"><h3>Ardoise</h3><div class="between"><span>Reste dû par les clients</span><b class="num">${F(st.ardoise.encours)}</b></div><div class="between mu"><span>Nouvelles dettes / remboursements</span><span class="num">${F(st.ardoise.nouvelles_dettes)} / ${F(st.ardoise.remboursements)}</span></div></div>` : ""}
+      ${st.lounge ? `<div class="card"><h3>Entrées</h3><div class="between"><span>${st.lounge.entrees} entrée(s)</span><b class="num">${F(st.lounge.montant)}</b></div></div>` : ""}</div>`;
+}
+
+function pBilan() {
+  if (tier() < BILAN_TIER) return lockCard(BILAN_TIER, "Bilan intelligent de la semaine", "Chaque lundi matin, un bilan écrit comme par un gérant expérimenté : ventes, ruptures à venir, écarts de caisse, quoi commander. Sur votre téléphone et par e-mail.");
+  const list = S.reports || [], r = bilanSel(), wait = list.some(x => x.status === "en_attente");
+  const head = `<div class="card stack"><div class="bil-head"><div class="grow"><h3 style="margin:0">Bilan de la semaine</h3><span class="mu">Prêt chaque lundi matin. Vous pouvez aussi demander celui de la semaine en cours.</span></div>
+      <button class="btn ${wait ? "soft" : "primary"}" data-a="bilanAsk"${wait ? " disabled" : ""}>${wait ? "Préparation…" : "Bilan de la semaine en cours"}</button></div>
+    ${list.length > 1 ? `<div class="chips">${list.map(x => `<button class="chip pick${r && x.id === r.id ? " on" : ""}" data-a="bilanPick" data-id="${x.id}">${BILAN.dateFr(x.week_start)}${bilanPartiel(x) ? " (en cours)" : ""}</button>`).join("")}</div>` : ""}</div>`;
+  if (!r) return `<div class="stack">${head}<div class="card empty">Pas encore de bilan. Le premier arrivera lundi matin, ou touchez « Bilan de la semaine en cours ».</div></div>`;
+  if (r.status === "en_attente") return `<div class="stack">${head}<div class="card empty">Le bilan est en préparation : les chiffres sont prêts, le commentaire arrive dans quelques secondes.</div>${bilanChiffres(r.stats || {})}</div>`;
+  const s = r.summary || BILAN.resumeCalcule(r.stats || {}), ia = r.source === "ia";
+  return `<div class="stack">${head}
+    <div class="card bil-resume"><b>${esc(bilanPeriode(r))}</b><p class="bil-p">${esc(s.resume)}</p>
+      <div class="between"><span class="mu">${ia ? "Commentaire rédigé par l’IA à partir de vos chiffres, vérifiés par GesCo." : "Bilan rédigé automatiquement à partir de vos chiffres."}</span>
+      <a class="btn soft sm" href="https://wa.me/?text=${encodeURIComponent(bilanText({ ...r, summary: s }))}" target="_blank" rel="noopener">${ico("share")} WhatsApp</a></div></div>
+    ${bilanList("À surveiller", s.alertes, "alert")}${bilanList("À faire cette semaine", s.actions, "todo")}${bilanList("Ce qui marche", s.points_forts, "ok")}
+    ${bilanChiffres(r.stats || {})}</div>`;
+}
+
+A.bilanPick = d => { V.bilanId = d.id; render(); };
+A.bilanAsk = () => run(async () => {
+  if (!V.online) throw bizErr("Le bilan a besoin du réseau : réessayez quand la connexion revient.");
+  V.bilanId = await B.rpc("gb_report_request"); await refresh(); toast("Bilan demandé : les chiffres sont prêts, le commentaire arrive dans quelques secondes.");
+  // Suivi rapproché jusqu'à ce que le commentaire soit prêt (une minute au plus)
+  let n = 0; const tick = async () => { n++; await refresh().catch(() => {}); const r = bilanSel(); if (r && r.status === "en_attente" && n < 12) setTimeout(tick, 5000); };
+  setTimeout(tick, 5000);
+});
 /* ═══════════════ Rendu principal et événements ═══════════════ */
 function render() {
   try { document.body.classList.toggle("kds-on", kdsActive()); } catch (e) {}

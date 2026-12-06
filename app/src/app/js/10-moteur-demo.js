@@ -31,6 +31,43 @@ function DemoBackend() {
   // Espèces sorties du tiroir (courses payées par la caisse) depuis l'ouverture de la journée
   const tiroirOut = since => { const od = since || (db.days.find(x => x.status === "open") || {}).opened_at; if (!od) return 0;
     return (db.expenses || []).filter(e => e.method === "tiroir" && e.created_at >= od).reduce((x, e) => x + e.amount, 0); };
+  // Bilan de la semaine (démo) : mêmes champs que gb_private.week_stats, à partir de l'historique simulé et des tickets du jour
+  const DOW = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+  const plusJ = (d, n) => new Date(new Date(d + "T12:00:00").getTime() + n * 864e5).toLocaleDateString("sv-SE");
+  const demoWeek = (from, to) => {
+    const dates = []; for (let d = from; d <= to; d = plusJ(d, 1)) dates.push(d);
+    const prev = dates.map(d => plusJ(d, -7)), dayOf = id => (db.days.find(d => d.id === id) || {}).business_date || bizDate();
+    const live = db.tickets.filter(t => ["cashed", "paid"].includes(t.status)), isDish = p => p.category === "Cuisine" || ["plat", "portion"].includes(p.unit);
+    const tot = ds => { let m = 0, n = 0; db.history.filter(h => ds.includes(h.date)).forEach(h => { m += h.total; n += h.tickets; });
+      live.filter(t => ds.includes(dayOf(t.day_id))).forEach(t => { m += t.total; n++; }); return [m, n]; };
+    const [T, N] = tot(dates), [TP] = tot(prev), pct = (a, b) => b > 0 ? Math.round((a - b) * 100 / b) : null;
+    const jours = dates.map(d => ({ date: d, jour: DOW[new Date(d + "T12:00:00").getDay()], total: tot([d])[0] }));
+    const best = [...jours].sort((a, b) => b.total - a.total)[0]; let worst = jours.filter(j => j.total > 0).sort((a, b) => a.total - b.total)[0]; if (worst === best) worst = null;
+    const P = {}; let plats = 0;
+    live.filter(t => dates.includes(dayOf(t.day_id))).forEach(t => t.items.forEach(i => { const p = db.products.find(x => x.id === i.product_id); if (!p) return;
+      const o = P[p.id] = P[p.id] || { nom: p.name, qte: 0, montant: 0 }; o.qte += i.qty; o.montant += i.qty * i.unit_price; if (isDish(p)) plats += i.qty * i.unit_price; }));
+    const W = {}, w0 = n => W[n] = W[n] || { nom: n, ventes: 0, tickets: 0, retards: 0, corrections: 0, annulations: 0, ecart: 0, ecarts_negatifs: 0 };
+    db.history.filter(h => dates.includes(h.date)).forEach(h => { const w = w0(h.waitress); w.ventes += h.total; w.tickets += h.tickets; });
+    live.filter(t => dates.includes(dayOf(t.day_id))).forEach(t => { const w = w0((db.staff.find(x => x.id === t.waitress_id) || {}).name || "?"); w.ventes += t.total; w.tickets++; w.corrections += t.corrections || 0; });
+    db.remits.filter(r => r.ticket_count > 0 && dates.includes(dayOf(r.day_id))).forEach(r => { const w = w0((db.staff.find(x => x.id === r.waitress_id) || {}).name || "?"); w.ecart += r.diff; if (r.diff < 0) w.ecarts_negatifs++; });
+    const srv = Object.values(W).sort((a, b) => b.ventes - a.ventes);
+    const cmd = db.products.filter(p => p.active !== false && !p.parent_id && !isDish(p) && p.stock <= Math.max(p.reorder_min || 0, 6)).slice(0, 8)
+      .map(p => ({ nom: p.name, stock: p.stock, chez_serveuses: 0, jours_restants: null, conseil_qte: Math.max(p.reorder_min || 0, p.pack || 12), rupture: p.stock <= 0 }));
+    const ds = db.days.filter(d => dates.includes(d.business_date)), dep = (db.expenses || []).filter(e => dates.includes(e.day));
+    const caisse = { ecart_versements: srv.reduce((a, w) => a + w.ecart, 0), ecart_clotures: ds.filter(d => d.status === "closed").reduce((a, d) => a + ((d.counted_cash || 0) - (d.expected_cash || 0)), 0),
+      journees: ds.length, journees_cloturees: ds.filter(d => d.status === "closed").length };
+    const al = [], F0 = BILAN.fcfa; if (pct(T, TP) <= -15) al.push({ niveau: "orange", texte: `Ventes en baisse de ${-pct(T, TP)} % par rapport à la semaine précédente (${F0(T)} contre ${F0(TP)}).` });
+    srv.filter(w => w.ecarts_negatifs >= 2).forEach(w => al.push({ niveau: "rouge", texte: `Écarts de versement répétés pour ${w.nom} : ${w.ecarts_negatifs} fois cette semaine, ${F0(w.ecart)} au total.` }));
+    cmd.filter(c => c.rupture).forEach(c => al.push({ niveau: "rouge", texte: `Rupture de stock : ${c.nom}.` }));
+    return { bar: db.bar.name, periode: { du: from, au: to, jours: dates.length, prec_du: prev[0], prec_au: prev[prev.length - 1], complete: dates.length === 7 },
+      ventes: { total: T, boissons: T - plats, plats, tickets: N, panier_moyen: N ? Math.round(T / N) : null, marge_brute: null, total_prec: TP, evol_pct: pct(T, TP) },
+      jours, meilleur_jour: best, jour_plus_faible: worst, top_produits: Object.values(P).sort((a, b) => b.montant - a.montant).slice(0, 5), en_baisse: [], a_commander: cmd,
+      serveuses: srv, caisse, depenses: { total: dep.reduce((a, e) => a + e.amount, 0), n: dep.length, principales: [] }, cuisine: null, ardoise: null, lounge: null, alertes: al };
+  };
+  const demoReport = (from, to) => { const st = demoWeek(from, to); db.reports = (db.reports || []).filter(r => r.week_start !== from);
+    const r = { id: uuid(), week_start: from, week_end: to, stats: st, summary: BILAN.resumeCalcule(st), source: "calcul", status: "pret", created_at: now(), ready_at: now() };
+    db.reports.unshift(r); db.reports.sort((a, b) => a.week_start < b.week_start ? 1 : -1); return r; };
+  const lundi = d => plusJ(d, -((new Date(d + "T12:00:00").getDay() + 6) % 7));
   // Vides théoriques d'un emballage (démo) : dernier comptage + vendus/ouverts depuis − rendus − casse
   const packTheo = id => { const M = (db.pack_moves || []).filter(m => m.packaging_id === id), lc = M.filter(m => m.kind === "comptage").sort((a, b) => a.at < b.at ? 1 : -1)[0], k = (db.packagings || []).find(x => x.id === id) || {};
     const t0 = lc ? lc.at : (k.created_at || "1970"), pids = new Set(db.products.filter(p => p.packaging_id === id).map(p => p.id));
@@ -475,6 +512,8 @@ function DemoBackend() {
       db.shifts.push({ id: uuid(), staff_id: p_staff, day: p_day, kind: p_kind, start_time: p_kind === "travail" ? t8(p_start) : null, end_time: p_kind === "travail" ? t8(p_end) : null,
         note: (p_note || "").trim() || null, updated_by: c.id });
     },
+    gb_report_request() { const c = ctx(); mgr(c); demoTier(db.bar, 2, "Le bilan intelligent de la semaine");
+      const td = bizDate(); return demoReport(lundi(td), td).id; },
     gb_plan_load() { const c = ctx(); mgr(c); const by = {}; db.history.forEach(h => { by[h.date] = (by[h.date] || 0) + h.tickets; });
       const acc = [[], [], [], [], [], [], []]; Object.entries(by).slice(-56).forEach(([d, n]) => acc[(new Date(d + "T12:00:00").getDay() + 6) % 7].push(n));
       return acc.map(a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length * 10) / 10 : 0); },
@@ -695,6 +734,7 @@ function DemoBackend() {
     async register() { throw bizErr("La création d’un bar se fait sur la version en ligne. En démo, utilisez le bar DEMO."); },
     async logout() { sess = null; LS.del(KEY + "-sess"); },
     async load() {
+      if (!db.reports && db.history.length && typeof BILAN !== "undefined") { const l = lundi(bizDate()); demoReport(plusJ(l, -7), plusJ(l, -1)); save(); } // bilan de la semaine passée, déjà prêt
       const me = ctx(), cs = me.role !== "serveuse", mg = ["directeur", "pdg"].includes(me.role), pg = me.role === "pdg";
       const day = db.days.find(d => d.status === "open") || null, mine = x => cs || !!me.head || x.waitress_id === me.id, own = x => x.staff_id === me.id;
       const clone = o => JSON.parse(JSON.stringify(o));
@@ -704,7 +744,7 @@ function DemoBackend() {
         audit: cs ? db.audit.slice(0, 200) : [], moves: cs ? db.moves.slice(0, 150) : [],
         days: cs ? db.days.filter(d => d.status === "closed").sort((a, b) => a.closed_at < b.closed_at ? 1 : -1).slice(0, 30) : [],
         shifts: db.shifts, attendance: db.attendance.filter(a => mg || own(a)).sort((a, b) => a.day < b.day ? 1 : -1), leaves: db.leaves.filter(l => mg || own(l)),
-        salaries: db.salaries.filter(x => pg || own(x)), payroll: db.payroll.filter(x => pg || own(x)), subs: mg ? db.subs : [], invoices: mg ? (db.invoices || []) : [],
+        salaries: db.salaries.filter(x => pg || own(x)), payroll: db.payroll.filter(x => pg || own(x)), subs: mg ? db.subs : [], invoices: mg ? (db.invoices || []) : [], reports: mg ? (db.reports || []) : [],
         handovers: cs ? (db.handovers || []) : [], credit: (db.credit_clients || []).map(c => ({ id: c.id, name: c.name, active: c.active })), resas: db.resas || [], door: cs ? (db.door || []) : [], kept: (db.kept || []).filter(k => k.status === "gardee"), kitchen: (db.kitchen || []).filter(o => (cs || me.head || o.waitress_id === me.id) && (["attente", "prep", "pret", "a_decider", "revente"].includes(o.status) || Date.now() - new Date(o.created_at) < 18 * 3600e3)), recipes: db.recipes || [], platform: { holder_name: "BIYONG BIYONG SIMON STEVE (BISMO AGENCY)", om_number: "691468175", mtn_number: "673383951", om_tpl: null, mtn_tpl: null, sub_push: true } });
     },
     logError() {},

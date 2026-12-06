@@ -52,7 +52,8 @@ function LiveBackend() {
         q(sb.from("credit_clients").select("id,name,active").order("name")),
         q(sb.from("reservations").select("*").gte("day", dd(-1)).order("day").limit(300)), q(sb.from("door_entries").select("*").order("created_at", { ascending: false }).limit(300)),
         q(sb.from("kept_bottles").select("*").eq("status", "gardee").order("created_at", { ascending: false }).limit(300)),
-        q(sb.from("invoices").select("id,subscription_id,number,title,issued_at,amount,plan_label,months,period_from,period_to,email_status,email_to,email_at,pdf_path,is_test").order("issued_at", { ascending: false }).limit(60))]);
+        q(sb.from("invoices").select("id,subscription_id,number,title,issued_at,amount,plan_label,months,period_from,period_to,email_status,email_to,email_at,pdf_path,is_test").order("issued_at", { ascending: false }).limit(60)),
+        ["pdg", "directeur"].includes(me.role) ? q(sb.from("weekly_reports").select("id,week_start,week_end,stats,summary,source,status,created_at,ready_at").order("week_start", { ascending: false }).limit(8)) : Promise.resolve([])]);
       extra.catch(() => {});
       let tq = sb.from("tickets").select("*, ticket_items(product_id,qty,unit_price)").order("created_at", { ascending: false }).limit(600);
       tq = tq.or("status.in.(draft,sent,cashed),change_status.eq.pending" + (day ? ",day_id.eq." + day.id : ""));
@@ -62,11 +63,11 @@ function LiveBackend() {
         q(sb.from("stock_moves").select("*").order("created_at", { ascending: false }).limit(150)),
         q(sb.from("service_days").select("*").eq("status", "closed").order("closed_at", { ascending: false }).limit(30)));
       const [tickets, holdings, vouchers, remits, audit = [], moves = [], closed = []] = await Promise.all(jobs);
-      const [shifts, attendance, leaves, salaries, payroll, subs, plat, kitchen, recipes, handovers, credit, resas, door, kept, invoices] = await extra;
+      const [shifts, attendance, leaves, salaries, payroll, subs, plat, kitchen, recipes, handovers, credit, resas, door, kept, invoices, reports] = await extra;
       subscribe(bars[0].id);
       return { bar: bars[0], me, staff: staff.map(s => ({ id: s.id, name: s.name, role: s.role, active: s.active })), products, day,
         tickets: tickets.map(t => { const { ticket_items, ...r } = t; return { ...r, items: ticket_items || [] }; }), holdings, vouchers, remits, audit, moves, days: closed,
-        shifts, attendance, leaves, salaries, payroll, subs, platform: plat[0] || {}, kitchen: kitchen || [], recipes: recipes || [], handovers: (handovers || []).reverse(), credit: credit || [], resas: resas || [], door: door || [], kept: kept || [], invoices: invoices || [] };
+        shifts, attendance, leaves, salaries, payroll, subs, platform: plat[0] || {}, kitchen: kitchen || [], recipes: recipes || [], handovers: (handovers || []).reverse(), credit: credit || [], resas: resas || [], door: door || [], kept: kept || [], invoices: invoices || [], reports: reports || [] };
     },
     async invoicePdf(inv) { // PDF conservé sur le serveur (lien temporaire de 5 minutes)
       const { data, error } = await sb.storage.from("factures").createSignedUrl(inv.pdf_path, 300); if (error || !data) throw bizErr("Document indisponible pour le moment. Réessayez dans une minute.");

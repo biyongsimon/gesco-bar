@@ -64,10 +64,16 @@ LOGO = (SRC / "logo.b64").read_text().strip()
 
 # ── Application ──────────────────────────────────────────────────────────────
 APP_RAW, APP_SEGS = assemble(SRC / "app/index.html")
-# Mise en page des reçus / factures : le même fichier sert au serveur (gesco-factures) et à l'application
-RENDER = (ROOT.parent / "supabase/functions/gesco-factures/render.js").read_text(encoding="utf-8")
-RENDER = re.sub(r"^export (async function|function|const) ", r"\1 ", RENDER, flags=re.M)
-APP = APP_RAW.replace("__LOGO_B64__", LOGO).replace("/*FACTURE_RENDER*/", RENDER)
+# Modules partagés avec les fonctions serveur : le même fichier sert au serveur et à l'application.
+# Chaque repère est remplacé par le fichier, sans ses « export ».
+SHARED = {
+    "/*FACTURE_RENDER*/": ROOT.parent / "supabase/functions/gesco-factures/render.js",   # mise en page des reçus
+    "/*BILAN_JS*/": ROOT.parent / "supabase/functions/gesco-rapport/bilan.js",           # textes du bilan de la semaine
+}
+APP = APP_RAW.replace("__LOGO_B64__", LOGO)
+for mark, path in SHARED.items():
+    code = re.sub(r"^export (async function|function|const) ", r"\1 ", path.read_text(encoding="utf-8"), flags=re.M)
+    APP = APP.replace(mark, code)
 APP = APP.replace("__BUILD__", build_hash(APP))
 
 live_cfg = '{ mode: /[?&]demo\\b/.test(location.search) ? "demo" : "live", url: %s, key: %s }' % (json.dumps(SUPABASE_URL), json.dumps(SUPABASE_KEY))
@@ -125,18 +131,19 @@ demo = APP.replace("/*PIMG*/null", json.dumps(PIMG)).replace("/*CONFIG*/", '{ mo
 
 
 # ── Carte des lignes (pour situer une erreur dans le bon fichier source) ─────
-def page_map(final: str, assembled: str, segs, placeholder=None, inserted=None):
+def page_map(final: str, assembled: str, segs, shared=None):
     """Positions des segments dans la page finale (la page ajoute quelques lignes autour du squelette).
-    Si `placeholder` est remplacé par le fichier `inserted` (render.js), le segment qui le contient est coupé
-    en trois pour que les numéros de ligne restent justes."""
+    Un segment qui contient un repère de `shared` (remplacé par un fichier partagé) est coupé en trois
+    pour que les numéros de ligne restent justes. Un seul repère par fichier source."""
     src = assembled.split("\n")
     lines = final.split("\n")
     expanded = []
     for s in segs:
         part_lines = (ROOT.parent / s["file"]).read_text(encoding="utf-8").split("\n") if s["lines"] > 1 else []
-        k = next((i for i, l in enumerate(part_lines) if placeholder and placeholder in l), None)
-        if k is None:
+        hit = next(((i, m) for i, l in enumerate(part_lines) for m in (shared or {}) if m in l), None)
+        if hit is None:
             expanded.append(dict(s, first=src[s["from"] - 1])); continue
+        k, inserted = hit[0], shared[hit[1]]
         extra = inserted.read_text(encoding="utf-8").count("\n")
         expanded.append(dict(s, lines=k, first=part_lines[0]))
         expanded.append({"file": str(inserted.relative_to(ROOT.parent)), "line": 1, "lines": extra + 1, "first": None})
@@ -151,7 +158,7 @@ def page_map(final: str, assembled: str, segs, placeholder=None, inserted=None):
 
 
 (OUT / "build-map.json").write_text(json.dumps({
-    "dist/web/index.html": page_map(doc, APP_RAW, APP_SEGS, "/*FACTURE_RENDER*/", ROOT.parent / "supabase/functions/gesco-factures/render.js"),
+    "dist/web/index.html": page_map(doc, APP_RAW, APP_SEGS, SHARED),
     "dist/web/console.html": page_map(console, CON_RAW, CON_SEGS),
 }, ensure_ascii=False, indent=0), encoding="utf-8")
 print("ok", len(doc), len(demo))

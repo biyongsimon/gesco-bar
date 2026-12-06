@@ -2,6 +2,14 @@
 
 Les changements les plus récents en haut. Chaque entrée dit ce qui change pour l'utilisateur, puis les migrations et fonctions concernées.
 
+## v4.32 — Bilan intelligent de la semaine pour le PDG (6 décembre 2026)
+- Nouvelle rubrique **Bilan** (PDG et directeur, formules Snack-Restaurant et Lounge) : résumé, à surveiller, à faire cette semaine, ce qui marche, puis les chiffres (ventes et évolution, jour par jour, produits, stock à commander, serveuses, dépenses, cuisine, ardoise, entrées). Partage WhatsApp en un geste.
+- Prêt chaque lundi à 6 h 15 avec notification et copie par e-mail ; bouton « Bilan de la semaine en cours » (une fois toutes les 30 minutes).
+- Les chiffres sont calculés par la base ; le commentaire est rédigé par Claude et **rejeté s'il cite un chiffre absent des données** (second essai, puis texte automatique). Sans IA disponible, le bilan reste complet avec un texte automatique.
+- Le stock à commander du bilan utilise exactement le calcul de l'écran Stock → Réapprovisionnement (`gb_private.reappro`, extrait de `gb_reappro`).
+- Fonction edge `gesco-rapport` ; module partagé `_shared/mail.ts` (Resend ou Gmail) utilisé aussi par `gesco-factures`.
+- Migrations 040 et 040b ; tâches `gesco-bilan-lundi` et `gesco-bilan-reprise`. Tests : scénario d'interface « Bilan » (32 au total), tests serveur du bilan (droits, formule, double demande).
+
 ## v4.31 — La caisse et la cuisine continuent sans réseau (6 décembre 2026)
 - Caisse hors ligne : valider un versement (seuls les tickets affichés à la caissière y entrent), marquer la monnaie remise, refuser une annulation, vendre des entrées à la porte en espèces. Les ventes au comptoir l'étaient déjà.
 - Cuisine hors ligne : plat commencé, prêt, sort d'un plat annulé ; la serveuse confirme aussi le retrait hors ligne.
