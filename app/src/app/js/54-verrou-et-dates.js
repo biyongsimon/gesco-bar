@@ -1,3 +1,4 @@
+/* ═══════════════ Écran verrouillé (abonnement, suspension), dates, planning et présences : petits outils ═══════════════ */
 function lockView(k) {
   if (k === "suspendu") { if (!V.react && !V.reactBusy) setTimeout(reactLoad, 0); const r = V.react || {}, why = r.reason || S.bar.suspend_reason, since = r.since || S.bar.suspended_at;
     return `<div class="lockv"><div class="lock-ic">${ico("alert")}</div><h1>Accès suspendu</h1>

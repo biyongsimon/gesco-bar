@@ -1,3 +1,4 @@
+/* ═══════════════ En-tête, barre du bas, menu latéral, recherche, vue principale et bandeau du service ═══════════════ */
 function badges() {
   const act = S.tickets.filter(t => t.status !== "cancelled"), b = {};
   const alerts = act.filter(t => t.cancel_requested || (t.status === "cashed" && t.pay_method === "momo") || t.change_status === "pending").length;

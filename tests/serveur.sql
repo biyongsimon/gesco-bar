@@ -234,5 +234,23 @@ begin
   perform pg_temp.ok(total = 1, 'chaque compte ne voit que son propre bar (règles d''accès de la base)');
 end $$;
 
+-- Droits du visiteur non connecté (rôle anon) : aucune table, aucune fonction sauf le signalement d'erreur
+do $$
+declare n int;
+begin
+  select count(*) into n from pg_class c join pg_namespace s on s.oid = c.relnamespace
+   where s.nspname = 'public' and c.relkind = 'r' and has_table_privilege('anon', c.oid, 'select,insert,update,delete');
+  perform pg_temp.ok(n = 0, 'le visiteur non connecté n''a accès à aucune table');
+  select count(*) into n from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+   where s.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute') and p.proname <> 'gb_log_error';
+  perform pg_temp.ok(n = 0, 'le visiteur non connecté ne peut appeler aucune fonction (sauf le signalement d''erreur)');
+  select count(*) into n from pg_class c join pg_namespace s on s.oid = c.relnamespace
+   where s.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity;
+  perform pg_temp.ok(n = 0, 'toutes les tables ont les règles d''accès par ligne (RLS) activées');
+  select count(*) into n from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+   where s.nspname in ('public', 'gb_private') and p.prosecdef and not coalesce(p.proconfig::text like '%search_path%', false);
+  perform pg_temp.ok(n = 0, 'toutes les fonctions à droits élevés ont un search_path fixé');
+end $$;
+
 -- Tout est annulé : aucune donnée de test ne reste
 do $$ begin raise exception 'TESTS_SERVEUR_OK'; end $$;

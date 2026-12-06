@@ -21,6 +21,8 @@ jobs:
         run: |
           python3 app/build.py
           git diff --stat --exit-code -- dist || { echo "::error::dist/ n'est pas à jour : lancez python3 app/build.py puis envoyez dist/"; exit 1; }
+          python3 tools/index_sql.py
+          git diff --stat --exit-code -- docs/index-sql.md || { echo "::error::docs/index-sql.md n'est pas à jour : lancez npm run docs"; exit 1; }
       - name: Outils de développement (versions figées par package-lock.json)
         run: npm ci --no-audit --no-fund
       - name: "Contrôle du code (ESLint, variables inconnues, doublons, code mort)"
@@ -47,3 +49,11 @@ jobs:
           cat sortie.txt
           grep -q "TESTS_SERVEUR_OK" sortie.txt || { echo "::error::$(grep -m1 -o 'ECHEC : .*' sortie.txt || echo 'les tests serveur ont échoué')"; exit 1; }
           echo "::notice::Tous les tests serveur sont passés (et annulés)."
+      - name: Instantané du schéma à jour ? (supabase/schema.sql)
+        run: |
+          if [ -z "$DB_URL" ]; then exit 0; fi
+          psql "$DB_URL" -At -f tools/instantane_schema.sql > /tmp/schema.sql
+          if ! diff -q /tmp/schema.sql supabase/schema.sql > /dev/null; then
+            echo "::warning::supabase/schema.sql ne correspond plus à la base : régénérez-le (voir tools/instantane_schema.sql)."
+            diff /tmp/schema.sql supabase/schema.sql | head -40 || true
+          else echo "Instantané du schéma à jour."; fi

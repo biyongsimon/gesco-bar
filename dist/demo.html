@@ -596,7 +596,7 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
     var C = window.GESCO_CONFIG; if (!C || C.mode !== "live" || !window.fetch) return;
     var tok = C.key; try { var a = JSON.parse(localStorage.getItem("gesco-auth") || "null"); if (a && a.access_token && a.expires_at * 1000 > Date.now()) tok = a.access_token; } catch (x) {}
     var body = JSON.stringify({ p_message: "DÉMARRAGE : GesCo ne s'est pas affiché" + (errs[0] ? " — " + errs[0].split("\n")[0] : " (délai dépassé)"), p_stack: errs.join("\n---\n") || null,
-      p_source: "app", p_url: location.pathname, p_tab: "démarrage", p_version: "1e83e4e6", p_ua: navigator.userAgent.slice(0, 200) });
+      p_source: "app", p_url: location.pathname, p_tab: "démarrage", p_version: "d59eff4f", p_ua: navigator.userAgent.slice(0, 200) });
     var go = function (t) { return fetch(C.url + "/rest/v1/rpc/gb_log_error", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", apikey: C.key, Authorization: "Bearer " + t }, body: body }); };
     go(tok).then(function (r) { if (!r.ok && tok !== C.key) go(C.key); }).catch(function () {
       try { var q = JSON.parse(localStorage.getItem("gesco-errq") || "[]"); q.push(JSON.parse(body)); localStorage.setItem("gesco-errq", JSON.stringify(q.slice(-20))); } catch (x) {} });
@@ -632,7 +632,7 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
 "use strict";
 /* ═══════════════ Outils ═══════════════ */
 const CFG = window.GESCO_CONFIG;
-const APP_BUILD = "1e83e4e6";
+const APP_BUILD = "d59eff4f";
 /* Remontée des erreurs inattendues vers la console éditeur (jamais les messages métier, réseau ou de session) */
 const ERR_SEEN = {};
 function reportErr(e, kind) {
@@ -3416,6 +3416,7 @@ A.reactSend = () => run(async () => { const files = window.__reF || [], msg = (V
   await B.rpc("gb_reactivation_send", { p_message: msg, p_files: paths, p_contact: (V.f.re_ct || "").trim() || null });
   V.f.re_msg = ""; window.__reF = []; const fi = document.getElementById("re_files"); if (fi) fi.value = "";
   toast("Demande envoyée à BISMO Agency : la réponse s’affichera ici."); reactLoad(); });
+/* ═══════════════ Écran verrouillé (abonnement, suspension), dates, planning et présences : petits outils ═══════════════ */
 function lockView(k) {
   if (k === "suspendu") { if (!V.react && !V.reactBusy) setTimeout(reactLoad, 0); const r = V.react || {}, why = r.reason || S.bar.suspend_reason, since = r.since || S.bar.suspended_at;
     return `<div class="lockv"><div class="lock-ic">${ico("alert")}</div><h1>Accès suspendu</h1>
@@ -3457,6 +3458,7 @@ const nextShift = () => (S.shifts || []).filter(x => x.staff_id === S.me.id && x
 const crewOf = () => S.staff.filter(s => s.active && s.role !== "pdg").sort(roleSort);
 const elapsed = t => Math.max(0, Date.now() - (t || 0));
 
+/* ═══════════════ En-tête, barre du bas, menu latéral, recherche, vue principale et bandeau du service ═══════════════ */
 function badges() {
   const act = S.tickets.filter(t => t.status !== "cancelled"), b = {};
   const alerts = act.filter(t => t.cancel_requested || (t.status === "cashed" && t.pay_method === "momo") || t.change_status === "pending").length;
@@ -3890,6 +3892,7 @@ function pPaie() {
             <button class="btn" data-a="pay" data-s="${x.id}" ${net > 0 ? "" : "disabled"}>Payer ${esc(x.name)} · ${F(net)}</button>` : ""}`}</div>`; }).join("") || '<div class="card empty">Ajoutez votre équipe dans Équipe.</div>'}</div>`;
 }
 
+/* ═══════════════ Caisse et gestion : commandes en direct, ventes, revenus, bons, stock, équipe ═══════════════ */
 function cDirect(act, toRecv, pend, cancels, momo, credits = []) {
   const ws = S.staff.filter(s => s.active && s.role === "serveuse");
   const todo = [...credits.map(crRow),

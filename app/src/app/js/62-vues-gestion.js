@@ -1,3 +1,4 @@
+/* ═══════════════ Caisse et gestion : commandes en direct, ventes, revenus, bons, stock, équipe ═══════════════ */
 function cDirect(act, toRecv, pend, cancels, momo, credits = []) {
   const ws = S.staff.filter(s => s.active && s.role === "serveuse");
   const todo = [...credits.map(crRow),
