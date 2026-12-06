@@ -659,7 +659,7 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
     var C = window.GESCO_CONFIG; if (!C || C.mode !== "live" || !window.fetch) return;
     var tok = C.key; try { var a = JSON.parse(localStorage.getItem("gesco-auth") || "null"); if (a && a.access_token && a.expires_at * 1000 > Date.now()) tok = a.access_token; } catch (x) {}
     var body = JSON.stringify({ p_message: "DÉMARRAGE : GesCo ne s'est pas affiché" + (errs[0] ? " — " + errs[0].split("\n")[0] : " (délai dépassé)"), p_stack: errs.join("\n---\n") || null,
-      p_source: "app", p_url: location.pathname, p_tab: "démarrage", p_version: "2dabcd1b", p_ua: navigator.userAgent.slice(0, 200) });
+      p_source: "app", p_url: location.pathname, p_tab: "démarrage", p_version: "27d2f9d0", p_ua: navigator.userAgent.slice(0, 200) });
     var go = function (t) { return fetch(C.url + "/rest/v1/rpc/gb_log_error", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", apikey: C.key, Authorization: "Bearer " + t }, body: body }); };
     go(tok).then(function (r) { if (!r.ok && tok !== C.key) go(C.key); }).catch(function () {
       try { var q = JSON.parse(localStorage.getItem("gesco-errq") || "[]"); q.push(JSON.parse(body)); localStorage.setItem("gesco-errq", JSON.stringify(q.slice(-20))); } catch (x) {} });
@@ -695,7 +695,7 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
 "use strict";
 /* ═══════════════ Outils ═══════════════ */
 const CFG = window.GESCO_CONFIG;
-const APP_BUILD = "2dabcd1b";
+const APP_BUILD = "27d2f9d0";
 /* Remontée des erreurs inattendues vers la console éditeur (jamais les messages métier, réseau ou de session) */
 const ERR_SEEN = {};
 function reportErr(e, kind) {
@@ -1060,6 +1060,15 @@ function DemoBackend() {
         vigilance: { serveuses: [{ id: "x1", nom: "Prisca", ventes: 210000, tickets: 96, especes: 70, retards: 9, corrections: 2, annulations: 1, brouillons: 0, manque: 0, n_manques: 0 },
           { id: "x2", nom: "Sandrine", ventes: 185000, tickets: 88, especes: 61, retards: 1, corrections: 1, annulations: 0, brouillons: 0, manque: 0, n_manques: 0 }], anomalies: [] } };
       return { groupe: { id: "demo-groupe", nom: db.group }, ici: moi.id, bars: [moi, ex] }; },
+    // WhatsApp : la démo simule la liaison (aucun message n'est envoyé)
+    gb_wa_status() { const c = ctx(); if (!["pdg", "directeur"].includes(c.role)) E("Action réservée au directeur ou au PDG."); const l = (db.wa || {})[c.id];
+      return { actif: true, lie: !!l, numero: l ? "+237 ••• " + l.phone.slice(-4) : null, alertes: l ? l.notify : true, depuis: l ? l.at : null, numero_gesco: "237673383951" }; },
+    gb_wa_link_start() { const c = ctx(); if (!["pdg", "directeur"].includes(c.role)) E("Action réservée au directeur ou au PDG.");
+      const k = String(Math.floor(100000 + Math.random() * 899999)); db.waCode = { code: k, staff: c.id }; db.wa = db.wa || {};
+      db.wa[c.id] = { phone: "237690000" + String(Math.floor(100 + Math.random() * 899)), notify: true, at: now() };   // démo : comme si le message était parti
+      return { code: k, texte: "GESCO " + k, numero: "237673383951", expire: new Date(Date.now() + 18e5).toISOString() }; },
+    gb_wa_settings({ p_notify, p_unlink }) { const c = ctx(); if (!["pdg", "directeur"].includes(c.role)) E("Action réservée au directeur ou au PDG."); db.wa = db.wa || {};
+      if (p_unlink) { delete db.wa[c.id]; log(c, "whatsapp_delie", {}); } else if (p_notify != null && db.wa[c.id]) db.wa[c.id].notify = !!p_notify; },
     gb_group_rename({ p_name }) { const c = ctx(); if (c.role !== "pdg") E("Réservé au PDG."); if (!db.group) E("Vous n’avez pas encore de groupe.");
       const n = String(p_name || "").trim(); if (n.length < 1 || n.length > 60) E("Nom du groupe : 1 à 60 caractères."); db.group = n; },
     gb_bl_apply({ p_scan, p_supplier, p_items }) { const c = ctx(); caisse(c); const sc = (db.scans || []).find(x => x.id === p_scan) || E("Bon de livraison introuvable.");
@@ -2174,7 +2183,7 @@ async function logout(silent) {
   await pushUnsub();
   try { await B.logout(); } catch (e) {}
   V.screen = "login"; S = null; LS.del(SNAP); LS.del(LKH); V.locked = false; ANIM.login = 0; ANIM.app = 0; V.open = {}; V.f = {}; V.modal = null; V.rev = null; V.vres = null; V.outbox = []; saveOutbox();
-  V.pin = ""; V.pick = null; V.list = null; V.ltab = "staff"; V.menu = false; V.stats = null; V.acc = null; V.wk = 0; V.ntf = null; SEEN = null; if (!silent) toast("Vous êtes déconnecté.");
+  V.pin = ""; V.pick = null; V.list = null; V.ltab = "staff"; V.menu = false; V.stats = null; V.acc = null; V.wk = 0; V.ntf = null; V.wa = null; V.waCode = null; SEEN = null; if (!silent) toast("Vous êtes déconnecté.");
   render();
   if (V.code && V.ltab === "staff") A.loadStaff(); // liste du personnel toujours à jour
 }
@@ -4095,7 +4104,7 @@ function vMoi() {
   const me = S.me.id, td = today(), m = curMonth(), att = (S.attendance || []).filter(a => a.staff_id === me).sort((a, b) => a.day < b.day ? 1 : -1), mA = att.filter(a => a.day.slice(0, 7) === m);
   const lv = (S.leaves || []).filter(l => l.staff_id === me), sal = (S.salaries || []).find(x => x.staff_id === me), pays = (S.payroll || []).filter(p => p.staff_id === me);
   const LST = { en_attente: ["warn", "En attente"], acceptee: ["ok", "Acceptée"], refusee: ["bad", "Refusée"] };
-  return `<div class="stack">${shiftBanner()}${printCard()}
+  return `<div class="stack">${shiftBanner()}${waCard()}${printCard()}
     <div class="kpis" style="margin:0">${kpi("Présences ce mois", mA.filter(a => ["present", "retard"].includes(a.status)).length)}
       ${kpi("Retards", mA.filter(a => a.status === "retard").length, mA.some(a => a.status === "retard") ? "hl" : "", `${sum(mA, a => a.late_minutes)} min au total`)}
       ${kpi("Absences", mA.filter(a => a.status === "absent").length, mA.some(a => a.status === "absent") ? "alert" : "")}${kpi("Permissions", mA.filter(a => a.status === "permission").length)}</div>
@@ -4559,7 +4568,7 @@ function cSettings() {
     ${payCfgCard()}
     <div class="card stack"><h3>Réglages du bar</h3><div class="row"><label class="f grow" for="b_n">Nom<input id="b_n" data-k="b_n" value="${esc(V.f.b_n ?? b.name)}"></label><label class="f grow" for="b_c">Ville et quartier<input id="b_c" data-k="b_c" value="${esc(V.f.b_c ?? (b.city || ""))}"></label></div>
       <button class="btn" data-a="saveBar">Enregistrer les réglages</button></div>
-    ${optCard()}${printCard()}${docCard()}${remitCard()}
+    ${optCard()}${waCard()}${printCard()}${docCard()}${remitCard()}
     <div class="card stack"><h3>Code du bar</h3><div class="code-big num">${esc(b.code)}</div><button class="btn soft" data-a="go" data-v="team">Installer l’application sur les téléphones</button></div></div>`;
 }
 
@@ -5415,6 +5424,35 @@ A.grpGo = d => run(async () => { grpOnline();
   const b = grpBars().find(x => x.id === d.id), nom = await B.switchBar(d.id);
   LS.del(SNAP); if (b) LS.set("gesco-code", b.code); // l'instantané hors ligne et le code mémorisé passent au nouveau bar
   toast(`Ouverture de ${nom}…`); setTimeout(() => location.reload(), 300); });
+/* ═══════════════ WhatsApp de GesCo : relier son WhatsApp (PDG dans Réglages, directeur dans Mon espace) ═══════════════ */
+// Preuve : la personne envoie elle-même « GESCO 123456 » depuis son WhatsApp au numéro de GesCo (fonction gesco-whatsapp,
+// migration 044). Ensuite : bilan du lundi, alertes du matin, questions sur le bar. La carte n'apparaît que quand
+// BISMO Agency a mis l'agent en service (platform_config.wa_on).
+A.waLoad = async () => { if (V.waBusy || !isMgr()) return; V.waBusy = true;
+  try { V.wa = await B.rpc("gb_wa_status", {}); } catch (e) { V.wa = { err: e.message }; } V.waBusy = false; render(); };
+const waNum = n => /^237\d{9}$/.test(n || "") ? `+237 ${n.slice(3, 6)} ${n.slice(6, 8)} ${n.slice(8, 10)} ${n.slice(10)}` : "+" + (n || "");
+function waCard() {
+  if (!isMgr()) return "";
+  if (!V.wa) { setTimeout(A.waLoad, 0); return ""; }
+  const w = V.wa; if (!w.actif) return "";
+  if (w.lie) return `<div class="card stack"><div class="between"><h3 style="margin:0">WhatsApp</h3><span class="pill ok">Relié</span></div>
+    <p class="mu" style="margin:0">Votre WhatsApp ${esc(w.numero)} reçoit le bilan du lundi et les alertes importantes. Écrivez au WhatsApp de GesCo pour poser vos questions : « ventes d’aujourd’hui ? », « quoi commander ? ».</p>
+    <label class="li" style="cursor:pointer"><input type="checkbox" data-a="waNotify" ${w.alertes ? "checked" : ""}> <span class="grow">Recevoir le bilan et les alertes sur WhatsApp</span></label>
+    <div class="row"><a class="btn soft grow" target="_blank" rel="noopener" href="https://wa.me/${esc(w.numero_gesco)}">Écrire à GesCo</a><button class="btn ghost" data-a="waUnlink">Délier</button></div></div>`;
+  const c = V.waCode;
+  return `<div class="card stack"><h3 style="margin:0">WhatsApp</h3>
+    <p class="mu" style="margin:0">Recevez le bilan du lundi et les alertes importantes sur WhatsApp, et posez vos questions sur le bar à tout moment (ventes, stock à commander, serveuses à vérifier). Les réponses viennent uniquement des chiffres de GesCo.</p>
+    ${c ? `<div class="sub stack" style="text-align:center"><span class="mu">Envoyez ce message depuis votre WhatsApp, dans les 30 minutes :</span>
+        <b class="num" style="font-size:24px;letter-spacing:2px">${esc(c.texte)}</b>
+        <a class="btn" target="_blank" rel="noopener" href="https://wa.me/${esc(c.numero)}?text=${encodeURIComponent(c.texte)}">Ouvrir WhatsApp avec le message</a>
+        <span class="mu" style="font-size:13px">Numéro de GesCo : ${esc(waNum(c.numero))}. Une fois le message envoyé, vous recevez une confirmation sur WhatsApp.</span>
+        <button class="btn soft" data-a="waCheck">J’ai envoyé le message : vérifier</button></div>`
+      : `<button class="btn" data-a="waStart">Relier mon WhatsApp</button>`}</div>`;
+}
+A.waStart = () => run(async () => { V.waCode = await B.rpc("gb_wa_link_start", {}); render(); });
+A.waCheck = () => run(async () => { V.wa = await B.rpc("gb_wa_status", {}); if (V.wa.lie) { V.waCode = null; toast("WhatsApp relié."); } else toast("Pas encore reçu. Envoyez le message tel quel, puis réessayez dans un instant."); });
+A.waNotify = () => run(async () => { await B.rpc("gb_wa_settings", { p_notify: !V.wa.alertes }); V.wa.alertes = !V.wa.alertes; toast(V.wa.alertes ? "Bilan et alertes sur WhatsApp : activés." : "Bilan et alertes sur WhatsApp : coupés."); });
+A.waUnlink = () => run(async () => { await B.rpc("gb_wa_settings", { p_unlink: true }); V.wa = null; V.waCode = null; toast("WhatsApp délié."); });
 /* ═══════════════ Rendu principal et événements ═══════════════ */
 function render() {
   try { document.body.classList.toggle("kds-on", kdsActive()); } catch (e) {}

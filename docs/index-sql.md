@@ -59,8 +59,10 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `041_bon_livraison_photo.sql` | 041 · Bon de livraison en photo. |
 | `042_vigilance.sql` | 042 · Contrôle : indicateurs de vigilance par serveuse et anomalies du bar. |
 | `043_multi_etablissements.sql` | 043 · Plusieurs établissements pour un même patron. |
+| `044_whatsapp.sql` | 044 · Agent WhatsApp de GesCo, sur le numéro de BISMO Agency (coexistence avec l'application WhatsApp Business). |
+| `044b_whatsapp_interrupteur.sql` | 044b · Interrupteur de l'agent WhatsApp : « Relier mon WhatsApp » n'apparaît dans GesCo qu'une fois le numéro branché |
 
-## Tables (50)
+## Tables (55)
 
 | Table | Créée dans | Dernière modification de la définition |
 |---|---|---|
@@ -113,11 +115,16 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.ticket_items` | 001_gesco_bar | 001_gesco_bar |
 | `public.tickets` | 001_gesco_bar | 001_gesco_bar |
 | `public.vouchers` | 001_gesco_bar | 001_gesco_bar |
+| `public.wa_contacts` | 044_whatsapp | 044_whatsapp |
+| `public.wa_link_codes` | 044_whatsapp | 044_whatsapp |
+| `public.wa_links` | 044_whatsapp | 044_whatsapp |
+| `public.wa_messages` | 044_whatsapp | 044_whatsapp |
+| `public.wa_outbox` | 044_whatsapp | 044_whatsapp |
 | `public.weekly_reports` | 040_bilan_semaine | 040_bilan_semaine |
 
-## Fonctions (215)
+## Fonctions (234)
 
-### API de l'application (appelées par B.rpc, contrôle du rôle à l'intérieur) (90)
+### API de l'application (appelées par B.rpc, contrôle du rôle à l'intérieur) (93)
 
 | Fonction | Créée dans | Dernière version dans |
 |---|---|---|
@@ -211,6 +218,9 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_voucher_check` | 001_gesco_bar | 001_gesco_bar |
 | `public.gb_voucher_issue` | 001_gesco_bar | 001_gesco_bar |
 | `public.gb_voucher_use` | 001_gesco_bar | 001_gesco_bar |
+| `public.gb_wa_link_start` | 044_whatsapp | 044b_whatsapp_interrupteur |
+| `public.gb_wa_settings` | 044_whatsapp | 044_whatsapp |
+| `public.gb_wa_status` | 044_whatsapp | 044b_whatsapp_interrupteur |
 
 ### Console éditeur BISMO (need_admin) (26)
 
@@ -243,7 +253,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_pf_trial_days` | 011_essai_gratuit | 011_essai_gratuit |
 | `public.gb_pf_whoami` | 009_espace_editeur | 009_espace_editeur |
 
-### Appelées par les fonctions serveur (service role uniquement) (32)
+### Appelées par les fonctions serveur (service role uniquement) (40)
 
 | Fonction | Créée dans | Dernière version dans |
 |---|---|---|
@@ -271,7 +281,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_admin_push_config` | 022_notifications_push | 022_notifications_push |
 | `public.gb_admin_push_set_vapid` | 022_notifications_push | 022_notifications_push |
 | `public.gb_admin_report_claim` | 040_bilan_semaine | 043_multi_etablissements |
-| `public.gb_admin_report_done` | 040_bilan_semaine | 040_bilan_semaine |
+| `public.gb_admin_report_done` | 040_bilan_semaine | 044_whatsapp |
 | `public.gb_admin_setup_open` | 009_espace_editeur | 009_espace_editeur |
 | `public.gb_admin_staff_list` | 001_gesco_bar | 001_gesco_bar |
 | `public.gb_admin_sub_get` | 013_abonnement_notchpay | 013_abonnement_notchpay |
@@ -279,8 +289,16 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_admin_sub_push_ref` | 013_abonnement_notchpay | 013_abonnement_notchpay |
 | `public.gb_admin_sub_push_start` | 013_abonnement_notchpay | 035_formules_par_etablissement * |
 | `public.gb_admin_sub_validate` | 007_paiements_qr_abonnement | 007_paiements_qr_abonnement |
+| `public.gb_admin_wa_claim` | 044_whatsapp | 044_whatsapp |
+| `public.gb_admin_wa_echo` | 044_whatsapp | 044_whatsapp |
+| `public.gb_admin_wa_history` | 044_whatsapp | 044_whatsapp |
+| `public.gb_admin_wa_inbound` | 044_whatsapp | 044_whatsapp |
+| `public.gb_admin_wa_lead` | 044_whatsapp | 044_whatsapp |
+| `public.gb_admin_wa_out` | 044_whatsapp | 044_whatsapp |
+| `public.gb_admin_wa_sent` | 044_whatsapp | 044_whatsapp |
+| `public.gb_admin_wa_snapshot` | 044_whatsapp | 044_whatsapp |
 
-### Fonctions internes (gb_private) : contrôles, déclencheurs, tâches planifiées (67)
+### Fonctions internes (gb_private) : contrôles, déclencheurs, tâches planifiées (75)
 
 | Fonction | Créée dans | Dernière version dans |
 |---|---|---|
@@ -350,4 +368,12 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `gb_private.tier_of` | 035_formules_par_etablissement | 035_formules_par_etablissement |
 | `gb_private.tiroir_out` | 028_caisse_plats_tiroir | 028_caisse_plats_tiroir |
 | `gb_private.vigilance` | 042_vigilance | 042_vigilance |
+| `gb_private.wa_cleanup` | 044_whatsapp | 044_whatsapp |
+| `gb_private.wa_enqueue` | 044_whatsapp | 044_whatsapp |
+| `gb_private.wa_kick` | 044_whatsapp | 044_whatsapp |
+| `gb_private.wa_morning` | 044_whatsapp | 044_whatsapp |
+| `gb_private.wa_param` | 044_whatsapp | 044_whatsapp |
+| `gb_private.wa_phone` | 044_whatsapp | 044_whatsapp |
+| `gb_private.wa_subscription` | 044_whatsapp | 044_whatsapp |
+| `gb_private.wa_who` | 044_whatsapp | 044_whatsapp |
 | `gb_private.week_stats` | 040_bilan_semaine | 040b_bilan_correctif |

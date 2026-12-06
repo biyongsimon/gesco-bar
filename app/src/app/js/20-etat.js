@@ -197,7 +197,7 @@ async function logout(silent) {
   await pushUnsub();
   try { await B.logout(); } catch (e) {}
   V.screen = "login"; S = null; LS.del(SNAP); LS.del(LKH); V.locked = false; ANIM.login = 0; ANIM.app = 0; V.open = {}; V.f = {}; V.modal = null; V.rev = null; V.vres = null; V.outbox = []; saveOutbox();
-  V.pin = ""; V.pick = null; V.list = null; V.ltab = "staff"; V.menu = false; V.stats = null; V.acc = null; V.wk = 0; V.ntf = null; SEEN = null; if (!silent) toast("Vous êtes déconnecté.");
+  V.pin = ""; V.pick = null; V.list = null; V.ltab = "staff"; V.menu = false; V.stats = null; V.acc = null; V.wk = 0; V.ntf = null; V.wa = null; V.waCode = null; SEEN = null; if (!silent) toast("Vous êtes déconnecté.");
   render();
   if (V.code && V.ltab === "staff") A.loadStaff(); // liste du personnel toujours à jour
 }

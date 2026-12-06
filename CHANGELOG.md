@@ -2,6 +2,14 @@
 
 Les changements les plus récents en haut. Chaque entrée dit ce qui change pour l'utilisateur, puis les migrations et fonctions concernées.
 
+## v4.36 — Agent WhatsApp de GesCo (6 décembre 2026)
+- **Relier mon WhatsApp** (PDG dans Réglages, directeur dans Mon espace) : GesCo donne un code, la personne envoie « GESCO 123456 » depuis son WhatsApp au numéro de GesCo, et c'est relié. Délier ou couper les alertes à tout moment.
+- Le PDG et le directeur reliés **posent leurs questions sur WhatsApp** (« ventes d'aujourd'hui ? », « quoi commander ? », « quelle serveuse vérifier ? ») ; les réponses viennent uniquement des chiffres de GesCo, jamais inventés.
+- **Bilan du lundi, alertes du matin** (ruptures, serveuse à vérifier, anomalie grave) et **rappel de fin d'abonnement** envoyés sur WhatsApp par des modèles validés par Meta.
+- **Support et prospects** : les bars posent leurs questions d'utilisation, les inconnus reçoivent la présentation de GesCo ; une demande humaine ou un prospect intéressé est signalé à BISMO Agency. Quand BISMO répond elle-même depuis son téléphone, l'agent se tait 12 h avec cette personne.
+- Tout reste éteint tant que le numéro n'est pas branché chez Meta (`platform_config.wa_on`) : la carte n'apparaît pas avant.
+- Migrations 044 et 044b (`wa_links`, `wa_link_codes`, `wa_contacts`, `wa_messages`, `wa_outbox`, `gb_wa_status`, `gb_wa_link_start`, `gb_wa_settings`, tâches `gesco-wa-*`), fonction edge `gesco-whatsapp`. Tests : `tests/whatsapp.mjs`, scénario d'interface (36 au total), tests serveur (interrupteur, liaison, doublons, pause, droits).
+
 ## v4.35 — Plusieurs établissements pour un même patron (6 décembre 2026)
 - Nouvelle rubrique **Établissements** (PDG, toutes formules). On y voit tous ses bars sur un écran : aujourd'hui, ce mois-ci et l'évolution sur le mois dernier, argent chez les serveuses, serveuses à vérifier, anomalies graves, ruptures, fin d'abonnement ; puis les totaux de tous les bars.
 - **« Ouvrir »** fait entrer dans un autre bar du groupe sans mot de passe ; l'application repart sur ce bar.

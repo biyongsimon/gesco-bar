@@ -28,7 +28,7 @@ jobs:
       - name: "Contrôle du code (ESLint, variables inconnues, doublons, code mort)"
         run: npm run lint
       - name: "Règles sans navigateur : bon de livraison lu en photo, score de vigilance"
-        run: node tests/lecture.mjs && node tests/vigilance.mjs
+        run: node tests/lecture.mjs && node tests/vigilance.mjs && node tests/whatsapp.mjs
       - name: Installation de Chrome pour les tests
         run: npx playwright install --with-deps chromium
       - name: Tests de l'interface

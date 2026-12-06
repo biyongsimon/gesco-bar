@@ -28,6 +28,7 @@ Postgres hébergé par Supabase, projet `tkiuepleshsvptranoik` (région Paris). 
 | Abonnement | `subscriptions`, `invoices` (reçus et factures, gardés 10 ans) |
 | Approvisionnement | `delivery_scans` (bons de livraison photographiés : `result` = lecture, `items` = ce qui a été ajouté au stock ; photo dans le compartiment privé `bons`) |
 | Groupes | `bar_groups` (établissements d'un même patron ; `bars.group_id`) — lus seulement par `gb_group_overview`, aucune lecture directe |
+| WhatsApp | `wa_links` (numéro relié à un PDG ou directeur, alertes oui/non), `wa_link_codes` (codes de liaison, 30 min), `wa_contacts` (pause de l'agent, prospect), `wa_messages` (reçus, envoyés, réponses manuelles ; 90 jours), `wa_outbox` (modèles à envoyer, sans doublon ; 30 jours) — aucune lecture directe, seulement par les fonctions |
 | Pilotage | `weekly_reports` (bilan de la semaine : `stats` = chiffres calculés par la base, `summary` = commentaire) |
 | Plateforme | `platform_config` (une ligne : numéros de réception, contact, `seller` = identité de l'éditeur sur les reçus), `platform_log`, `support_threads` / `support_messages` (assistance), `feedback` (avis), `client_errors`, `push_subscriptions` |
 | Journal | `audit_log` (toute correction après envoi, suppression, versement, réglage) |
@@ -95,6 +96,10 @@ Le visiteur non connecté (`anon`) n'a accès à aucune table et à aucune fonct
 | `gesco-bilan-lundi` (pg_cron, lundi 5 h 15 UTC) | | bilan de la semaine écoulée pour chaque bar actif (formule Snack-Restaurant ou Lounge) |
 | `gesco-bilan-reprise` (pg_cron, 15 min) | | relance des bilans restés sans commentaire (3 essais) |
 | `gesco-bons-menage` (pg_cron, 3 h 40 UTC) | | lectures de bons restées « en cours » plus d'une heure → échec |
+| `gesco-wa-alertes` (pg_cron, 6 h 40 UTC) | | alertes WhatsApp du matin (ruptures, serveuse à vérifier, anomalie grave) aux PDG/directeurs reliés |
+| `gesco-wa-abonnement` (pg_cron, 8 h 10 UTC) | | rappel WhatsApp de fin d'abonnement |
+| `gesco-wa-reprise` (pg_cron, 20 min) | | relance des messages WhatsApp en attente |
+| `gesco-wa-menage` (pg_cron, 3 h 50 UTC) | | efface codes expirés, messages de plus de 90 jours, file d'envoi de plus de 30 jours |
 
 ## Fuseau horaire et journée de service
 

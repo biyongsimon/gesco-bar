@@ -3,7 +3,7 @@ function vMoi() {
   const me = S.me.id, td = today(), m = curMonth(), att = (S.attendance || []).filter(a => a.staff_id === me).sort((a, b) => a.day < b.day ? 1 : -1), mA = att.filter(a => a.day.slice(0, 7) === m);
   const lv = (S.leaves || []).filter(l => l.staff_id === me), sal = (S.salaries || []).find(x => x.staff_id === me), pays = (S.payroll || []).filter(p => p.staff_id === me);
   const LST = { en_attente: ["warn", "En attente"], acceptee: ["ok", "Acceptée"], refusee: ["bad", "Refusée"] };
-  return `<div class="stack">${shiftBanner()}${printCard()}
+  return `<div class="stack">${shiftBanner()}${waCard()}${printCard()}
     <div class="kpis" style="margin:0">${kpi("Présences ce mois", mA.filter(a => ["present", "retard"].includes(a.status)).length)}
       ${kpi("Retards", mA.filter(a => a.status === "retard").length, mA.some(a => a.status === "retard") ? "hl" : "", `${sum(mA, a => a.late_minutes)} min au total`)}
       ${kpi("Absences", mA.filter(a => a.status === "absent").length, mA.some(a => a.status === "absent") ? "alert" : "")}${kpi("Permissions", mA.filter(a => a.status === "permission").length)}</div>

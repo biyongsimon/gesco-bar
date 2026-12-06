@@ -21,6 +21,7 @@ Ce document explique comment le logiciel est construit, pour qu'un développeur 
                                                    │  gesco-rapport   bilan de la semaine (IA)     │
                                                    │  gesco-bons      bon de livraison en photo    │
                                                    │  gesco-groupe    plusieurs établissements     │
+                                                   │  gesco-whatsapp  agent WhatsApp de GesCo      │
                                                    ├──────────────────────────────────────────────┤
                                                    │ Storage : produits (public), kyc, preuves,    │
                                                    │           factures (privés)                   │
@@ -124,6 +125,7 @@ Détails, tables et liste complète des fonctions : [base-de-donnees.md](base-de
 | `gesco-bons` | l'application (caisse ou PDG connectés, jeton de la personne) | lecture d'un bon de livraison photographié : droits et produits par `gb_bl_start`, photo gardée (compartiment privé `bons`), Claude recopie le bon, `lecture.js` convertit et signale les doutes ; rien n'entre dans le stock avant `gb_bl_apply` |
 
 | `gesco-groupe` | l'application (PDG connecté) | plusieurs établissements : `switch` (session du compte PDG d'un autre bar du groupe, même méthode que la connexion par PIN), `add` (nouveau bar, compte PDG sans e-mail réelle), `link` (bar existant, preuve par le PIN de son PDG) |
+| `gesco-whatsapp` | Meta (webhook signé `WA_APP_SECRET`) et la base (`x-hook` : `flush`, `modeles`, `etat`) | agent WhatsApp sur le numéro de BISMO Agency (coexistence avec l'application WhatsApp Business) : liaison « GESCO 123456 », réponses au PDG/directeur relié à partir de `gb_admin_wa_snapshot` (chiffres contrôlés par `agent.js`), aide aux bars avec la base de connaissances `gesco-admin/kb.ts`, prospects signalés ; envoi des modèles (`gesco_bilan`, `gesco_alerte`, `gesco_abonnement`) depuis `wa_outbox`. Réponse manuelle de BISMO depuis le téléphone (`smb_message_echoes`) = agent en pause 12 h. Éteint tant que `platform_config.wa_on` est faux |
 
 Code partagé entre fonctions : `supabase/functions/_shared/` (`mail.ts` : envoi par Resend si un domaine est vérifié, sinon Gmail SMTP). Deux fichiers sont aussi partagés avec l'application, insérés par `build.py` : `gesco-factures/render.js` (repère `/*FACTURE_RENDER*/`) `gesco-rapport/bilan.js` (repère `/*BILAN_JS*/`) et `gesco-bons/lecture.js` (repère `/*BON_JS*/`, testé sans IA par `tests/lecture.mjs`).
 

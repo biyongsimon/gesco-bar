@@ -625,6 +625,19 @@ async function tousLesOnglets(page) {
     ok(/Groupe Marcel/.test(await page.textContent("#app")), "nom du groupe non affiché");
   });
 
+  await test("WhatsApp : relier le PDG par code, couper les alertes, délier ; directeur dans Mon espace ; caissière exclue", async page => {
+    await login(page, "Marcel"); await page.evaluate(() => A.go({ v: "settings" })); await page.waitForSelector('[data-a="waStart"]', { timeout: 5000 });
+    await page.click('[data-a="waStart"]'); await page.waitForSelector('[data-a="waCheck"]', { timeout: 4000 });
+    const txt = await page.textContent("#app"); ok(/GESCO \d{6}/.test(txt), "code de liaison absent");
+    ok(/wa\.me\/237673383951\?text=GESCO%20\d{6}/.test(await page.getAttribute('a[href*="wa.me"]', "href")), "lien WhatsApp incorrect");
+    await page.click('[data-a="waCheck"]'); await page.waitForFunction(() => V.wa && V.wa.lie, null, { timeout: 4000 });
+    ok(/Relié/.test(await page.textContent("#app")) && await page.isChecked('[data-a="waNotify"]'), "carte reliée incorrecte");
+    await page.click('[data-a="waNotify"]'); await page.waitForTimeout(200); ok(await page.evaluate(() => V.wa.alertes === false), "alertes non coupées");
+    await page.click('[data-a="waUnlink"]'); await page.waitForSelector('[data-a="waStart"]', { timeout: 4000 });
+    await login(page, "Hervé"); await page.evaluate(() => A.go({ v: "moi" })); await page.waitForSelector('[data-a="waStart"]', { timeout: 5000 });
+    await login(page, "Mireille"); ok(!(await rpc(page, "gb_wa_link_start", {})).ok, "la caissière peut relier un WhatsApp de direction");
+  });
+
   await browser.close();
   const ko = bilan.filter(b => !b[1]).length;
   console.log(`\n${bilan.length - ko} réussi(s), ${ko} échoué(s) sur ${bilan.length}.`);

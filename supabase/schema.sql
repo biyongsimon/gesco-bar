@@ -419,7 +419,8 @@ create table public.platform_config (
   mtn_tpl text,
   trial_days integer,
   sub_push boolean default false not null,
-  seller jsonb default jsonb_build_object('nom', 'Biyong Biyong Simon Steve', 'statut', 'Entrepreneur individuel', 'enseigne', 'BISMO AGENCY', 'niu', 'P019718058368X', 'rccm', 'En cours d''immatriculation', 'adresse', 'Ngousso, Yaoundé, Cameroun', 'email', 'biyongsimonsteve@gmail.com', 'telephone', '+237 691 46 81 75', 'telephone2', '+237 673 38 39 51', 'site', 'gescobar-cm.pages.dev', 'titre', 'Reçu de paiement', 'prefixe', 'R') not null
+  seller jsonb default jsonb_build_object('nom', 'Biyong Biyong Simon Steve', 'statut', 'Entrepreneur individuel', 'enseigne', 'BISMO AGENCY', 'niu', 'P019718058368X', 'rccm', 'En cours d''immatriculation', 'adresse', 'Ngousso, Yaoundé, Cameroun', 'email', 'biyongsimonsteve@gmail.com', 'telephone', '+237 691 46 81 75', 'telephone2', '+237 673 38 39 51', 'site', 'gescobar-cm.pages.dev', 'titre', 'Reçu de paiement', 'prefixe', 'R') not null,
+  wa_on boolean default false not null
 );
 
 create table public.platform_log (
@@ -671,6 +672,59 @@ create table public.vouchers (
   used_at timestamp with time zone
 );
 
+create table public.wa_contacts (
+  phone text not null,
+  name text,
+  last_in_at timestamp with time zone,
+  paused_until timestamp with time zone,
+  lead jsonb,
+  lead_at timestamp with time zone,
+  created_at timestamp with time zone default now() not null
+);
+comment on table public.wa_contacts is 'Personnes qui ont écrit au WhatsApp de GesCo : pause de l''agent quand BISMO Agency répond, prospects.';
+
+create table public.wa_link_codes (
+  code text not null,
+  staff_id uuid not null,
+  expires_at timestamp with time zone not null
+);
+
+create table public.wa_links (
+  phone text not null,
+  staff_id uuid not null,
+  bar_id uuid not null,
+  notify boolean default true not null,
+  linked_at timestamp with time zone default now() not null
+);
+comment on table public.wa_links is 'WhatsApp de la direction relié à GesCo (bilan, alertes, questions sur le bar).';
+
+create table public.wa_messages (
+  id bigint generated always as identity not null,
+  phone text not null,
+  direction text not null,
+  kind text default 'text'::text not null,
+  body text,
+  wa_id text,
+  bar_id uuid,
+  created_at timestamp with time zone default now() not null
+);
+comment on table public.wa_messages is 'Messages WhatsApp reçus et envoyés par l''agent (gardés 90 jours).';
+
+create table public.wa_outbox (
+  id uuid default gen_random_uuid() not null,
+  phone text not null,
+  template text not null,
+  params jsonb default '[]'::jsonb not null,
+  bar_id uuid,
+  dedup text,
+  status text default 'en_attente'::text not null,
+  attempts integer default 0 not null,
+  error text,
+  created_at timestamp with time zone default now() not null,
+  sent_at timestamp with time zone
+);
+comment on table public.wa_outbox is 'Messages WhatsApp à envoyer à l''initiative de GesCo (modèles approuvés par Meta).';
+
 create table public.weekly_reports (
   id uuid default gen_random_uuid() not null,
   bar_id uuid not null,
@@ -849,6 +903,17 @@ alter table public.vouchers add constraint vouchers_bar_id_number_key UNIQUE (ba
 alter table public.vouchers add constraint vouchers_code_key UNIQUE (code);
 alter table public.vouchers add constraint vouchers_pkey PRIMARY KEY (id);
 alter table public.vouchers add constraint vouchers_status_check CHECK ((status = ANY (ARRAY['active'::text, 'used'::text, 'void'::text])));
+alter table public.wa_contacts add constraint wa_contacts_pkey PRIMARY KEY (phone);
+alter table public.wa_link_codes add constraint wa_link_codes_pkey PRIMARY KEY (code);
+alter table public.wa_links add constraint wa_links_phone_check CHECK ((phone ~ '^[0-9]{8,15}$'::text));
+alter table public.wa_links add constraint wa_links_pkey PRIMARY KEY (phone);
+alter table public.wa_links add constraint wa_links_staff_id_key UNIQUE (staff_id);
+alter table public.wa_messages add constraint wa_messages_direction_check CHECK ((direction = ANY (ARRAY['in'::text, 'out'::text, 'echo'::text])));
+alter table public.wa_messages add constraint wa_messages_pkey PRIMARY KEY (id);
+alter table public.wa_messages add constraint wa_messages_wa_id_key UNIQUE (wa_id);
+alter table public.wa_outbox add constraint wa_outbox_dedup_key UNIQUE (dedup);
+alter table public.wa_outbox add constraint wa_outbox_pkey PRIMARY KEY (id);
+alter table public.wa_outbox add constraint wa_outbox_status_check CHECK ((status = ANY (ARRAY['en_attente'::text, 'envoye'::text, 'echec'::text])));
 alter table public.weekly_reports add constraint weekly_reports_bar_id_week_start_key UNIQUE (bar_id, week_start);
 alter table public.weekly_reports add constraint weekly_reports_pkey PRIMARY KEY (id);
 alter table public.weekly_reports add constraint weekly_reports_status_check CHECK ((status = ANY (ARRAY['en_attente'::text, 'pret'::text, 'echec'::text])));
@@ -967,6 +1032,11 @@ alter table public.vouchers add constraint vouchers_issued_by_fkey FOREIGN KEY (
 alter table public.vouchers add constraint vouchers_ticket_id_fkey FOREIGN KEY (ticket_id) REFERENCES tickets(id);
 alter table public.vouchers add constraint vouchers_used_by_fkey FOREIGN KEY (used_by) REFERENCES staff(id);
 alter table public.vouchers add constraint vouchers_waitress_id_fkey FOREIGN KEY (waitress_id) REFERENCES staff(id);
+alter table public.wa_link_codes add constraint wa_link_codes_staff_id_fkey FOREIGN KEY (staff_id) REFERENCES staff(id) ON DELETE CASCADE;
+alter table public.wa_links add constraint wa_links_bar_id_fkey FOREIGN KEY (bar_id) REFERENCES bars(id) ON DELETE CASCADE;
+alter table public.wa_links add constraint wa_links_staff_id_fkey FOREIGN KEY (staff_id) REFERENCES staff(id) ON DELETE CASCADE;
+alter table public.wa_messages add constraint wa_messages_bar_id_fkey FOREIGN KEY (bar_id) REFERENCES bars(id) ON DELETE SET NULL;
+alter table public.wa_outbox add constraint wa_outbox_bar_id_fkey FOREIGN KEY (bar_id) REFERENCES bars(id) ON DELETE CASCADE;
 alter table public.weekly_reports add constraint weekly_reports_bar_id_fkey FOREIGN KEY (bar_id) REFERENCES bars(id) ON DELETE CASCADE;
 alter table public.weekly_reports add constraint weekly_reports_requested_by_fkey FOREIGN KEY (requested_by) REFERENCES staff(id) ON DELETE SET NULL;
 
@@ -1070,6 +1140,7 @@ CREATE INDEX vouchers_issued_by ON public.vouchers USING btree (issued_by);
 CREATE INDEX vouchers_ticket ON public.vouchers USING btree (ticket_id);
 CREATE INDEX vouchers_used_by ON public.vouchers USING btree (used_by);
 CREATE INDEX vouchers_waitress ON public.vouchers USING btree (waitress_id);
+CREATE INDEX wa_messages_phone_idx ON public.wa_messages USING btree (phone, id DESC);
 CREATE INDEX weekly_reports_requested_by_idx ON public.weekly_reports USING btree (requested_by);
 
 -- ── Règles d'accès par ligne (RLS) ──
@@ -1114,6 +1185,11 @@ alter table public.support_threads enable row level security;
 alter table public.ticket_items enable row level security;
 alter table public.tickets enable row level security;
 alter table public.vouchers enable row level security;
+alter table public.wa_contacts enable row level security;
+alter table public.wa_link_codes enable row level security;
+alter table public.wa_links enable row level security;
+alter table public.wa_messages enable row level security;
+alter table public.wa_outbox enable row level security;
 alter table public.weekly_reports enable row level security;
 create policy attendance_read on public.attendance as permissive for select to authenticated
   using (((bar_id = ( SELECT gb_private.bar() AS bar)) AND (( SELECT gb_private.is_manager() AS is_manager) OR (staff_id = ( SELECT gb_private.me() AS me)))));
@@ -2407,6 +2483,134 @@ begin
 end $function$
 ;
 
+-- gb_private.wa_cleanup() · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION gb_private.wa_cleanup()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  delete from public.wa_link_codes where expires_at < now();
+  delete from public.wa_messages where created_at < now() - interval '90 days';
+  delete from public.wa_outbox where created_at < now() - interval '30 days';
+end $function$
+;
+
+-- gb_private.wa_enqueue(p_bar uuid, p_template text, p_params jsonb, p_dedup text, p_roles text[]) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION gb_private.wa_enqueue(p_bar uuid, p_template text, p_params jsonb, p_dedup text, p_roles text[] DEFAULT ARRAY['pdg'::text, 'directeur'::text])
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare n int;
+begin
+  insert into public.wa_outbox(phone, template, params, bar_id, dedup)
+  select l.phone, p_template, coalesce(p_params, '[]'::jsonb), p_bar, p_dedup || ':' || l.phone
+  from public.wa_links l join public.staff s on s.id = l.staff_id and s.active
+  where l.bar_id = p_bar and l.notify and s.role = any(p_roles)
+  on conflict (dedup) do nothing;
+  get diagnostics n = row_count;
+  if n > 0 then perform gb_private.wa_kick(); end if;
+  return n;
+end $function$
+;
+
+-- gb_private.wa_kick() · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION gb_private.wa_kick()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare sec text;
+begin
+  select hook_secret into sec from gb_private.push_config where id = 1;
+  perform net.http_post(url := 'https://tkiuepleshsvptranoik.supabase.co/functions/v1/gesco-whatsapp',
+    body := jsonb_build_object('action', 'flush'), headers := jsonb_build_object('Content-Type', 'application/json', 'x-hook', sec), timeout_milliseconds := 30000);
+exception when others then null;
+end $function$
+;
+
+-- gb_private.wa_morning() · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION gb_private.wa_morning()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare b record; y date := gb_private.biz_date() - 1; v jsonb; items text[]; w jsonb; a jsonb;
+begin
+  for b in select distinct br.id, br.name from public.bars br join public.wa_links l on l.bar_id = br.id and l.notify where not br.suspended loop
+    v := gb_private.vigilance(b.id, y, y); items := array[]::text[];
+    for a in select e.value from jsonb_array_elements(v->'anomalies') e loop items := items || (a->>'texte'); end loop;
+    for w in select e.value from jsonb_array_elements(v->'serveuses') e loop
+      if (w->>'manque')::int >= 2000 then items := items || format('%s : versement(s) incomplet(s), %s manquants.', w->>'nom', gb_private.fcfa((w->>'manque')::int)); end if;
+      if (w->>'brouillons')::int > 0 then items := items || format('%s : %s commande(s) jamais envoyée(s) à la caisse.', w->>'nom', w->>'brouillons'); end if;
+    end loop;
+    if cardinality(items) > 0 then
+      perform gb_private.wa_enqueue(b.id, 'gesco_alerte',
+        jsonb_build_array(b.name, gb_private.wa_param(items[1] || case when cardinality(items) > 1 then format(' Et %s autre(s) point(s).', cardinality(items) - 1) else '' end, 500)),
+        'alerte-' || b.id || '-' || y);
+    end if;
+  end loop;
+end $function$
+;
+
+-- gb_private.wa_param(p text, p_max integer) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION gb_private.wa_param(p text, p_max integer DEFAULT 300)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO ''
+AS $function$
+  select left(regexp_replace(regexp_replace(coalesce(p, ''), '[\r\n\t]+', ' ', 'g'), ' {2,}', ' ', 'g'), p_max)
+$function$
+;
+
+-- gb_private.wa_phone(p text) · exécutable par : anon, authenticated
+CREATE OR REPLACE FUNCTION gb_private.wa_phone(p text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO ''
+AS $function$
+  select case when d ~ '^6[0-9]{8}$' then '237' || d when d ~ '^[0-9]{8,15}$' then d end
+  from (select regexp_replace(coalesce(p, ''), '\D', '', 'g') d) x
+$function$
+;
+
+-- gb_private.wa_subscription() · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION gb_private.wa_subscription()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare b record; td date := gb_private.biz_date();
+begin
+  for b in select br.id, br.name, br.plan_until from public.bars br
+           where not br.suspended and br.plan <> 'beta' and br.plan_until in (td + 3, td + 1) loop
+    perform gb_private.wa_enqueue(b.id, 'gesco_abonnement',
+      jsonb_build_array(b.name, to_char(b.plan_until, 'DD/MM/YYYY')), 'abo-' || b.id || '-' || b.plan_until || '-' || (b.plan_until - td), array['pdg']);
+  end loop;
+end $function$
+;
+
+-- gb_private.wa_who(p_phone text) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION gb_private.wa_who(p_phone text)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select jsonb_build_object('staff_id', s.id, 'nom', s.name, 'role', s.role, 'bar_id', b.id, 'bar', b.name, 'group_id', b.group_id, 'notify', l.notify)
+  from public.wa_links l join public.staff s on s.id = l.staff_id and s.active join public.bars b on b.id = s.bar_id
+  where l.phone = p_phone and s.role in ('pdg', 'directeur')
+$function$
+;
+
 -- gb_private.week_stats(p_bar uuid, p_from date, p_to date) · exécutable par : service role uniquement
 CREATE OR REPLACE FUNCTION gb_private.week_stats(p_bar uuid, p_from date, p_to date)
  RETURNS jsonb
@@ -3047,6 +3251,13 @@ begin
   perform gb_private.push(r.bar_id, who,
     case when r.week_end - r.week_start < 6 then 'Bilan de la semaine en cours prêt' else 'Votre bilan de la semaine est prêt' end,
     coalesce(left(p_summary->>'resume', 140), 'Touchez pour le lire.'), './?tab=bilan', 'bilan-' || r.week_start);
+  begin
+    perform gb_private.wa_enqueue(r.bar_id, 'gesco_bilan',
+      jsonb_build_array((select name from public.bars where id = r.bar_id),
+        gb_private.wa_param(coalesce(p_summary->>'resume', 'Le détail est dans GesCo.'), 600)),
+      'bilan-' || r.bar_id || '-' || r.week_start || '-' || r.week_end);
+  exception when others then null;
+  end;
 end $function$
 ;
 
@@ -3175,6 +3386,171 @@ begin
     update public.bars set plan = s.plan, plan_trial_until = null, trial_plan = null,
       plan_until = (greatest(coalesce(b.plan_until, current_date), current_date) + make_interval(months => s.months))::date where id = s.bar_id;
   else update public.bars set plan_trial_until = null, trial_plan = null where id = s.bar_id; end if;
+end $function$
+;
+
+-- public.gb_admin_wa_claim(p_limit integer) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION public.gb_admin_wa_claim(p_limit integer DEFAULT 20)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare r jsonb;
+begin
+  with c as (
+    select id from public.wa_outbox where status = 'en_attente' and attempts < 3 and created_at > now() - interval '2 days'
+    order by created_at limit least(greatest(p_limit, 1), 50) for update skip locked),
+  u as (update public.wa_outbox o set attempts = o.attempts + 1 from c where o.id = c.id returning o.id, o.phone, o.template, o.params)
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'phone', phone, 'template', template, 'params', params)), '[]'::jsonb) into r from u;
+  return r;
+end $function$
+;
+
+-- public.gb_admin_wa_echo(p_phone text, p_wa_id text, p_body text) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION public.gb_admin_wa_echo(p_phone text, p_wa_id text, p_body text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare ph text := gb_private.wa_phone(p_phone);
+begin
+  if ph is null then return; end if;
+  insert into public.wa_messages(phone, direction, body, wa_id) values (ph, 'echo', left(p_body, 4000), p_wa_id) on conflict (wa_id) do nothing;
+  insert into public.wa_contacts(phone, paused_until) values (ph, now() + interval '12 hours')
+    on conflict (phone) do update set paused_until = now() + interval '12 hours';
+end $function$
+;
+
+-- public.gb_admin_wa_history(p_phone text, p_n integer) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION public.gb_admin_wa_history(p_phone text, p_n integer DEFAULT 12)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select coalesce(jsonb_agg(jsonb_build_object('d', direction, 't', body) order by id), '[]'::jsonb)
+  from (select * from public.wa_messages where phone = gb_private.wa_phone(p_phone) and body is not null order by id desc limit least(p_n, 30)) m
+$function$
+;
+
+-- public.gb_admin_wa_inbound(p_phone text, p_name text, p_wa_id text, p_kind text, p_body text) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION public.gb_admin_wa_inbound(p_phone text, p_name text, p_wa_id text, p_kind text, p_body text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare ph text := gb_private.wa_phone(p_phone); n int; k text; lc public.wa_link_codes; s public.staff; b public.bars; ct public.wa_contacts; res jsonb := '{}'::jsonb; who jsonb;
+begin
+  if ph is null then return jsonb_build_object('ignore', true); end if;
+  insert into public.wa_messages(phone, direction, kind, body, wa_id) values (ph, 'in', coalesce(p_kind, 'text'), left(p_body, 4000), p_wa_id)
+    on conflict (wa_id) do nothing;
+  get diagnostics n = row_count;
+  if n = 0 then return jsonb_build_object('doublon', true); end if;
+  insert into public.wa_contacts(phone, name, last_in_at) values (ph, left(p_name, 80), now())
+    on conflict (phone) do update set name = coalesce(excluded.name, public.wa_contacts.name), last_in_at = now()
+    returning * into ct;
+  k := substring(coalesce(p_body, '') from '(?i)^\s*gesco\s*[-:]?\s*([0-9]{6})\s*$');
+  if k is not null then
+    select * into lc from public.wa_link_codes where code = k;
+    select st.* into s from public.staff st where st.id = lc.staff_id and st.active and st.role in ('pdg', 'directeur');
+    if lc.code is null or lc.expires_at < now() or s.id is null then
+      res := jsonb_build_object('liaison', 'invalide');
+    else
+      select * into b from public.bars where id = s.bar_id;
+      delete from public.wa_links where phone = ph or staff_id = s.id;
+      insert into public.wa_links(phone, staff_id, bar_id) values (ph, s.id, s.bar_id);
+      delete from public.wa_link_codes where staff_id = s.id;
+      perform gb_private.log(s.bar_id, s.id, 'whatsapp_relie', jsonb_build_object('numero', '+' || left(ph, 3) || ' ••• ' || right(ph, 4)));
+      res := jsonb_build_object('liaison', 'ok', 'nom', s.name, 'bar', b.name);
+    end if;
+  end if;
+  who := gb_private.wa_who(ph);
+  update public.wa_messages set bar_id = (who->>'bar_id')::uuid where wa_id = p_wa_id and who is not null;
+  return res || jsonb_build_object('qui', who, 'contact', jsonb_build_object('nom', ct.name, 'pause', ct.paused_until > now(), 'prospect', ct.lead));
+end $function$
+;
+
+-- public.gb_admin_wa_lead(p_phone text, p_lead jsonb) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION public.gb_admin_wa_lead(p_phone text, p_lead jsonb)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  update public.wa_contacts set lead = coalesce(lead, '{}'::jsonb) || p_lead, lead_at = now() where phone = gb_private.wa_phone(p_phone)
+$function$
+;
+
+-- public.gb_admin_wa_out(p_phone text, p_body text, p_wa_id text, p_pause boolean) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION public.gb_admin_wa_out(p_phone text, p_body text, p_wa_id text, p_pause boolean DEFAULT false)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare ph text := gb_private.wa_phone(p_phone);
+begin
+  insert into public.wa_messages(phone, direction, body, wa_id, bar_id) values (ph, 'out', left(p_body, 4000), p_wa_id, (gb_private.wa_who(ph)->>'bar_id')::uuid)
+    on conflict (wa_id) do nothing;
+  if p_pause then update public.wa_contacts set paused_until = now() + interval '12 hours' where phone = ph; end if;
+end $function$
+;
+
+-- public.gb_admin_wa_sent(p_id uuid, p_ok boolean, p_error text, p_wa_id text) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION public.gb_admin_wa_sent(p_id uuid, p_ok boolean, p_error text, p_wa_id text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare o public.wa_outbox;
+begin
+  update public.wa_outbox set status = case when p_ok then 'envoye' when attempts >= 3 then 'echec' else 'en_attente' end,
+    sent_at = case when p_ok then now() end, error = left(p_error, 500)
+  where id = p_id returning * into o;
+  if p_ok then
+    insert into public.wa_messages(phone, direction, kind, body, wa_id, bar_id) values (o.phone, 'out', 'modele', o.template || ' ' || o.params::text, p_wa_id, o.bar_id)
+      on conflict (wa_id) do nothing;
+  end if;
+end $function$
+;
+
+-- public.gb_admin_wa_snapshot(p_staff uuid) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION public.gb_admin_wa_snapshot(p_staff uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare s public.staff; b public.bars; td date := gb_private.biz_date(); dj uuid; r jsonb;
+begin
+  select * into s from public.staff where id = p_staff and active and role in ('pdg', 'directeur'); if not found then return null; end if;
+  select * into b from public.bars where id = s.bar_id;
+  select id into dj from public.service_days where bar_id = b.id and business_date = td order by opened_at desc limit 1;
+  r := jsonb_build_object('date_du_jour', td, 'heure', to_char(now() at time zone 'Africa/Douala', 'HH24:MI'), 'personne', s.name, 'role', s.role,
+    'bar', gb_private.bar_summary(b.id) - 'vigilance',
+    'ventes_par_serveuse_aujourdhui', coalesce((select jsonb_agg(jsonb_build_object('nom', st.name, 'ventes', v.tot, 'tickets', v.n) order by v.tot desc)
+       from (select t.waitress_id, sum(t.total) tot, count(*) n from public.tickets t where t.day_id = dj and t.status in ('cashed', 'paid') group by t.waitress_id) v
+       join public.staff st on st.id = v.waitress_id), '[]'::jsonb),
+    'produits_les_plus_vendus_aujourdhui', coalesce((select jsonb_agg(jsonb_build_object('nom', p.name, 'quantite', x.q) order by x.q desc)
+       from (select ti.product_id, sum(ti.qty) q from public.ticket_items ti join public.tickets t on t.id = ti.ticket_id
+             where t.day_id = dj and t.status in ('cashed', 'paid') group by ti.product_id order by 2 desc limit 5) x join public.products p on p.id = x.product_id), '[]'::jsonb),
+    'a_commander', coalesce((select jsonb_agg(jsonb_build_object('nom', p.name, 'stock', (e.value->>'stock')::int, 'conseil_qte', (e.value->>'conseil')::int,
+         'jours_restants', floor((e.value->>'jours')::numeric)::int, 'rupture', (e.value->>'dispo')::numeric <= 0)
+         order by (e.value->>'dispo')::numeric <= 0 desc, (e.value->>'jours')::numeric nulls last)
+       from jsonb_array_elements(gb_private.reappro(b.id, 7)->'items') e join public.products p on p.id = (e.value->>'id')::uuid
+       where (e.value->>'conseil')::int > 0 or (e.value->>'dispo')::numeric <= 0), '[]'::jsonb),
+    'controle_14_jours', gb_private.vigilance(b.id, td - 13, td),
+    'dernier_bilan', (select jsonb_build_object('du', w.week_start, 'au', w.week_end, 'resume', w.summary->>'resume', 'actions', w.summary->'actions')
+       from public.weekly_reports w where w.bar_id = b.id and w.status = 'pret' order by w.week_start desc limit 1));
+  if s.role = 'pdg' and b.group_id is not null then
+    r := r || jsonb_build_object('autres_etablissements', coalesce((select jsonb_agg(gb_private.bar_summary(o.id) - 'vigilance')
+      from public.bars o where o.group_id = b.group_id and o.id <> b.id), '[]'::jsonb));
+  end if;
+  return r;
 end $function$
 ;
 
@@ -5921,6 +6297,65 @@ begin
 end $function$
 ;
 
+-- public.gb_wa_link_start() · exécutable par : authenticated
+CREATE OR REPLACE FUNCTION public.gb_wa_link_start()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare c record; k text; num text;
+begin
+  select * into c from gb_private.ctx(); perform gb_private.need_manager(c.srole);
+  select gb_private.wa_phone(whatsapp) into num from public.platform_config where id = 1 and wa_on;
+  if num is null then raise exception 'Le WhatsApp de GesCo n''est pas encore en service.'; end if;
+  delete from public.wa_link_codes where staff_id = c.sid or expires_at < now();
+  loop
+    k := lpad((floor(random() * 1000000))::int::text, 6, '0');
+    exit when not exists (select 1 from public.wa_link_codes where code = k);
+  end loop;
+  insert into public.wa_link_codes(code, staff_id, expires_at) values (k, c.sid, now() + interval '30 minutes');
+  return jsonb_build_object('code', k, 'texte', 'GESCO ' || k, 'numero', num, 'expire', now() + interval '30 minutes');
+end $function$
+;
+
+-- public.gb_wa_settings(p_notify boolean, p_unlink boolean) · exécutable par : authenticated
+CREATE OR REPLACE FUNCTION public.gb_wa_settings(p_notify boolean DEFAULT NULL::boolean, p_unlink boolean DEFAULT false)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare c record;
+begin
+  select * into c from gb_private.ctx(); perform gb_private.need_manager(c.srole);
+  if p_unlink then
+    delete from public.wa_links where staff_id = c.sid;
+    perform gb_private.log(c.bid, c.sid, 'whatsapp_delie', '{}'::jsonb);
+  elsif p_notify is not null then
+    update public.wa_links set notify = p_notify where staff_id = c.sid;
+  end if;
+end $function$
+;
+
+-- public.gb_wa_status() · exécutable par : authenticated
+CREATE OR REPLACE FUNCTION public.gb_wa_status()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare c record; l public.wa_links; pc public.platform_config;
+begin
+  select * into c from gb_private.ctx(); perform gb_private.need_manager(c.srole);
+  select * into l from public.wa_links where staff_id = c.sid;
+  select * into pc from public.platform_config where id = 1;
+  return jsonb_build_object('actif', coalesce(pc.wa_on, false) and gb_private.wa_phone(pc.whatsapp) is not null,
+    'lie', l.phone is not null, 'numero', case when l.phone is not null then '+' || left(l.phone, 3) || ' ••• ' || right(l.phone, 4) end,
+    'alertes', coalesce(l.notify, true), 'depuis', l.linked_at, 'numero_gesco', gb_private.wa_phone(pc.whatsapp));
+end $function$
+;
+
 -- ── Déclencheurs ──
 CREATE TRIGGER bars_keep_prev_until BEFORE UPDATE OF plan_until ON public.bars FOR EACH ROW EXECUTE FUNCTION gb_private.bars_keep_prev_until();
 CREATE TRIGGER bars_tier_guard BEFORE UPDATE OF plan, plan_until, plan_trial_until, trial_plan, kitchen_on ON public.bars FOR EACH ROW EXECUTE FUNCTION gb_private.bars_tier_guard();
@@ -5938,6 +6373,10 @@ CREATE TRIGGER push_tickets AFTER UPDATE ON public.tickets FOR EACH ROW EXECUTE 
 -- gesco-bons-menage : « 40 3 * * * » → select gb_private.bl_cleanup()
 -- gesco-factures-reprise : « */10 * * * * » → select gb_private.invoice_retry()
 -- gesco-rappel-versement : « */5 * * * * » → select gb_private.remit_reminders()
+-- gesco-wa-abonnement : « 10 8 * * * » → select gb_private.wa_subscription()
+-- gesco-wa-alertes : « 40 6 * * * » → select gb_private.wa_morning()
+-- gesco-wa-menage : « 50 3 * * * » → select gb_private.wa_cleanup()
+-- gesco-wa-reprise : « */20 * * * * » → select gb_private.wa_kick() where exists (select 1 from public.wa_outbox where status = 'en_attente' and attempts < 3 and created_at > now() - interval '2 days')
 
 -- ── Stockage (compartiments) ──
 -- bons : privé, 4194304 octets max, types image/jpeg, image/png, image/webp

@@ -260,6 +260,15 @@ function DemoBackend() {
         vigilance: { serveuses: [{ id: "x1", nom: "Prisca", ventes: 210000, tickets: 96, especes: 70, retards: 9, corrections: 2, annulations: 1, brouillons: 0, manque: 0, n_manques: 0 },
           { id: "x2", nom: "Sandrine", ventes: 185000, tickets: 88, especes: 61, retards: 1, corrections: 1, annulations: 0, brouillons: 0, manque: 0, n_manques: 0 }], anomalies: [] } };
       return { groupe: { id: "demo-groupe", nom: db.group }, ici: moi.id, bars: [moi, ex] }; },
+    // WhatsApp : la démo simule la liaison (aucun message n'est envoyé)
+    gb_wa_status() { const c = ctx(); if (!["pdg", "directeur"].includes(c.role)) E("Action réservée au directeur ou au PDG."); const l = (db.wa || {})[c.id];
+      return { actif: true, lie: !!l, numero: l ? "+237 ••• " + l.phone.slice(-4) : null, alertes: l ? l.notify : true, depuis: l ? l.at : null, numero_gesco: "237673383951" }; },
+    gb_wa_link_start() { const c = ctx(); if (!["pdg", "directeur"].includes(c.role)) E("Action réservée au directeur ou au PDG.");
+      const k = String(Math.floor(100000 + Math.random() * 899999)); db.waCode = { code: k, staff: c.id }; db.wa = db.wa || {};
+      db.wa[c.id] = { phone: "237690000" + String(Math.floor(100 + Math.random() * 899)), notify: true, at: now() };   // démo : comme si le message était parti
+      return { code: k, texte: "GESCO " + k, numero: "237673383951", expire: new Date(Date.now() + 18e5).toISOString() }; },
+    gb_wa_settings({ p_notify, p_unlink }) { const c = ctx(); if (!["pdg", "directeur"].includes(c.role)) E("Action réservée au directeur ou au PDG."); db.wa = db.wa || {};
+      if (p_unlink) { delete db.wa[c.id]; log(c, "whatsapp_delie", {}); } else if (p_notify != null && db.wa[c.id]) db.wa[c.id].notify = !!p_notify; },
     gb_group_rename({ p_name }) { const c = ctx(); if (c.role !== "pdg") E("Réservé au PDG."); if (!db.group) E("Vous n’avez pas encore de groupe.");
       const n = String(p_name || "").trim(); if (n.length < 1 || n.length > 60) E("Nom du groupe : 1 à 60 caractères."); db.group = n; },
     gb_bl_apply({ p_scan, p_supplier, p_items }) { const c = ctx(); caisse(c); const sc = (db.scans || []).find(x => x.id === p_scan) || E("Bon de livraison introuvable.");

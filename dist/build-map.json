@@ -190,276 +190,282 @@
 "file": "app/src/app/js/10-moteur-demo.js",
 "line": 1,
 "from": 801,
-"lines": 892
+"lines": 901
 },
 {
 "file": "app/src/app/js/11-moteur-en-ligne.js",
 "line": 1,
-"from": 1693,
+"from": 1702,
 "lines": 132
 },
 {
 "file": "app/src/app/js/20-etat.js",
 "line": 1,
-"from": 1825,
+"from": 1834,
 "lines": 3
 },
 {
 "file": "supabase/functions/gesco-factures/render.js",
 "line": 1,
-"from": 1828,
+"from": 1837,
 "lines": 154
 },
 {
 "file": "app/src/app/js/20-etat.js",
 "line": 5,
-"from": 1982,
+"from": 1991,
 "lines": 200
 },
 {
 "file": "app/src/app/js/30-actions.js",
 "line": 1,
-"from": 2182,
+"from": 2191,
 "lines": 219
 },
 {
 "file": "app/src/app/js/40-connexion.js",
 "line": 1,
-"from": 2401,
+"from": 2410,
 "lines": 50
 },
 {
 "file": "app/src/app/js/41-composants.js",
 "line": 1,
-"from": 2451,
+"from": 2460,
 "lines": 241
 },
 {
 "file": "app/src/app/js/42-emballages.js",
 "line": 1,
-"from": 2692,
+"from": 2701,
 "lines": 54
 },
 {
 "file": "app/src/app/js/43-documents-pdf.js",
 "line": 1,
-"from": 2746,
+"from": 2755,
 "lines": 148
 },
 {
 "file": "app/src/app/js/44-cuisine.js",
 "line": 1,
-"from": 2894,
+"from": 2903,
 "lines": 93
 },
 {
 "file": "app/src/app/js/45-salle-et-releve.js",
 "line": 1,
-"from": 2987,
+"from": 2996,
 "lines": 78
 },
 {
 "file": "app/src/app/js/46-cuisine-marche.js",
 "line": 1,
-"from": 3065,
+"from": 3074,
 "lines": 69
 },
 {
 "file": "app/src/app/js/47-impression.js",
 "line": 1,
-"from": 3134,
+"from": 3143,
 "lines": 82
 },
 {
 "file": "app/src/app/js/48-lounge.js",
 "line": 1,
-"from": 3216,
+"from": 3225,
 "lines": 91
 },
 {
 "file": "app/src/app/js/49-ardoise-production-tickets.js",
 "line": 1,
-"from": 3307,
+"from": 3316,
 "lines": 188
 },
 {
 "file": "app/src/app/js/50-serveuse.js",
 "line": 1,
-"from": 3495,
+"from": 3504,
 "lines": 22
 },
 {
 "file": "app/src/app/js/51-rubriques.js",
 "line": 1,
-"from": 3517,
+"from": 3526,
 "lines": 83
 },
 {
 "file": "app/src/app/js/52-avis.js",
 "line": 1,
-"from": 3600,
+"from": 3609,
 "lines": 35
 },
 {
 "file": "app/src/app/js/53-aide.js",
 "line": 1,
-"from": 3635,
+"from": 3644,
 "lines": 56
 },
 {
 "file": "app/src/app/js/54-verrou-et-dates.js",
 "line": 1,
-"from": 3691,
+"from": 3700,
 "lines": 42
 },
 {
 "file": "app/src/app/js/55-entete-menu.js",
 "line": 1,
-"from": 3733,
+"from": 3742,
 "lines": 98
 },
 {
 "file": "app/src/app/js/56-caisse.js",
 "line": 1,
-"from": 3831,
+"from": 3840,
 "lines": 15
 },
 {
 "file": "app/src/app/js/57-directeur.js",
 "line": 1,
-"from": 3846,
+"from": 3855,
 "lines": 31
 },
 {
 "file": "app/src/app/js/58-presences.js",
 "line": 1,
-"from": 3877,
+"from": 3886,
 "lines": 30
 },
 {
 "file": "app/src/app/js/59-planning.js",
 "line": 1,
-"from": 3907,
+"from": 3916,
 "lines": 186
 },
 {
 "file": "app/src/app/js/60-mon-espace.js",
 "line": 1,
-"from": 4093,
+"from": 4102,
 "lines": 20
 },
 {
 "file": "app/src/app/js/61-pdg.js",
 "line": 1,
-"from": 4113,
+"from": 4122,
 "lines": 58
 },
 {
 "file": "app/src/app/js/62-vues-gestion.js",
 "line": 1,
-"from": 4171,
+"from": 4180,
 "lines": 157
 },
 {
 "file": "app/src/app/js/63-paiement-qr.js",
 "line": 1,
-"from": 4328,
+"from": 4337,
 "lines": 94
 },
 {
 "file": "app/src/app/js/64-abonnement-reglages.js",
 "line": 1,
-"from": 4422,
+"from": 4431,
 "lines": 213
 },
 {
 "file": "app/src/app/js/65-actions-gestion.js",
 "line": 1,
-"from": 4635,
+"from": 4644,
 "lines": 107
 },
 {
 "file": "app/src/app/js/66-comptabilite.js",
 "line": 1,
-"from": 4742,
+"from": 4751,
 "lines": 75
 },
 {
 "file": "app/src/app/js/67-fenetres.js",
 "line": 1,
-"from": 4817,
+"from": 4826,
 "lines": 99
 },
 {
 "file": "app/src/app/js/68-bilan.js",
 "line": 1,
-"from": 4916,
+"from": 4925,
 "lines": 3
 },
 {
 "file": "supabase/functions/gesco-rapport/bilan.js",
 "line": 1,
-"from": 4919,
+"from": 4928,
 "lines": 69
 },
 {
 "file": "app/src/app/js/68-bilan.js",
 "line": 5,
-"from": 4988,
+"from": 4997,
 "lines": 58
 },
 {
 "file": "app/src/app/js/69-bons.js",
 "line": 1,
-"from": 5046,
+"from": 5055,
 "lines": 4
 },
 {
 "file": "supabase/functions/gesco-bons/lecture.js",
 "line": 1,
-"from": 5050,
+"from": 5059,
 "lines": 73
 },
 {
 "file": "app/src/app/js/69-bons.js",
 "line": 6,
-"from": 5123,
+"from": 5132,
 "lines": 98
 },
 {
 "file": "app/src/app/js/70-controle.js",
 "line": 1,
-"from": 5221,
+"from": 5230,
 "lines": 3
 },
 {
 "file": "app/src/regles/vigilance.js",
 "line": 1,
-"from": 5224,
+"from": 5233,
 "lines": 57
 },
 {
 "file": "app/src/app/js/70-controle.js",
 "line": 5,
-"from": 5281,
+"from": 5290,
 "lines": 35
 },
 {
 "file": "app/src/app/js/71-groupe.js",
 "line": 1,
-"from": 5316,
+"from": 5325,
 "lines": 102
+},
+{
+"file": "app/src/app/js/72-whatsapp.js",
+"line": 1,
+"from": 5427,
+"lines": 29
 },
 {
 "file": "app/src/app/js/90-rendu-et-demarrage.js",
 "line": 1,
-"from": 5418,
+"from": 5456,
 "lines": 51
 },
 {
 "file": "app/src/app/index.html",
-"line": 69,
-"from": 5469,
+"line": 70,
+"from": 5507,
 "lines": 1
 }
 ],

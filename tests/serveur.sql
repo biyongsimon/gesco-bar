@@ -335,6 +335,36 @@ begin
   e := pg_temp.err('select public.gb_group_overview()');
   perform pg_temp.ok(e like '%Réservé au PDG%', 'une serveuse ne voit pas la vue d''ensemble');
 
+  -- WhatsApp (044) : liaison par code envoyé depuis le téléphone, doublons ignorés, réponse manuelle = agent en pause
+  update public.platform_config set wa_on = false where id = 1;
+  perform pg_temp.as_user(u_pdg);
+  e := pg_temp.err('select public.gb_wa_link_start()');
+  perform pg_temp.ok(e like '%pas encore en service%' and public.gb_wa_status()->>'actif' = 'false', 'agent éteint : pas de code de liaison, carte cachée');
+  update public.platform_config set wa_on = true, whatsapp = coalesce(nullif(whatsapp, ''), '237673383951') where id = 1;
+  perform pg_temp.as_user(u_srv);
+  e := pg_temp.err('select public.gb_wa_link_start()');
+  perform pg_temp.ok(e <> 'OK', 'une serveuse ne relie pas de WhatsApp');
+  perform pg_temp.as_user(u_pdg);
+  r := public.gb_wa_link_start();
+  st := r->>'texte';
+  perform pg_temp.ok(st ~ '^GESCO [0-9]{6}$' and public.gb_wa_status()->>'actif' = 'true', 'agent allumé : code de liaison « GESCO 123456 »');
+  r := public.gb_admin_wa_inbound('+237 699 00 00 01', 'Patron', 'wamid.test1', 'text', 'gesco 000000');
+  perform pg_temp.ok(r->>'liaison' = 'invalide' or st = 'GESCO 000000', 'un mauvais code ne relie rien');
+  r := public.gb_admin_wa_inbound('+237 699 00 00 01', 'Patron', 'wamid.test2', 'text', st);
+  perform pg_temp.ok(r->>'liaison' = 'ok' and r->'qui'->>'role' = 'pdg' and (r->'qui'->>'bar_id')::uuid = bar, 'le bon code relie ce WhatsApp au PDG du bar');
+  r := public.gb_admin_wa_inbound('+237 699 00 00 01', 'Patron', 'wamid.test2', 'text', st);
+  perform pg_temp.ok((r->>'doublon')::boolean, 'un message reçu deux fois (renvoi de Meta) n''est traité qu''une fois');
+  perform pg_temp.ok(public.gb_wa_status()->>'lie' = 'true' and not exists (select 1 from public.wa_link_codes where code = right(st, 6)), 'PDG relié, code effacé');
+  r := public.gb_admin_wa_snapshot((select id from public.staff where user_id = u_pdg));
+  perform pg_temp.ok(r is not null and r::text like '%Bar des tests%', 'l''agent lit les chiffres du bar du PDG relié');
+  perform public.gb_admin_wa_echo('237699000001', 'wamid.test3', 'Je vous réponds moi-même');
+  r := public.gb_admin_wa_inbound('237699000001', 'Patron', 'wamid.test4', 'text', 'ventes ?');
+  perform pg_temp.ok((r->'contact'->>'pause')::boolean, 'BISMO répond depuis son téléphone : l''agent se met en pause');
+  r := public.gb_admin_wa_inbound('237677000002', 'Inconnu', 'wamid.test5', 'text', 'Bonjour, c''est combien ?');
+  perform pg_temp.ok(r->'qui' = 'null'::jsonb or r->'qui' is null, 'un numéro inconnu n''a accès à aucun bar');
+  perform public.gb_wa_settings(p_unlink => true);
+  perform pg_temp.ok(public.gb_wa_status()->>'lie' = 'false', 'le PDG délie son WhatsApp');
+
   -- Suspension : tout est bloqué, sauf la demande de réactivation du PDG
   update public.bars set suspended = true, suspend_reason = 'Test de suspension' where id = bar;
   perform pg_temp.as_user(u_srv);
