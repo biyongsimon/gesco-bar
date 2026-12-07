@@ -1,6 +1,6 @@
 {
   "name": "gesco-bar",
-  "version": "4.36.0",
+  "version": "4.37.0",
   "private": true,
   "description": "GesCo Bar : logiciel de gestion pour bars, snacks, restaurants et lounges (PWA + Supabase).",
   "scripts": {

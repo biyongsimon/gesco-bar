@@ -115,14 +115,14 @@ async function tousLesOnglets(page) {
     ok((await rpc(page, "gb_kitchen_step", { p_id: bon, p_status: "servi" })).ok, "la serveuse ne peut pas confirmer le retrait");
   });
 
-  await test("Caissière : rubrique Plats (sans écran cuisine) et courses payées avec le tiroir", async page => {
+  await test("Caissière : rubrique Plats, argent du marché remis au cuisinier puis monnaie rendue ; le tiroir tombe juste", async page => {
     await login(page, "Brigitte");
     const id = await page.evaluate(() => crypto.randomUUID());
     const plat = await page.evaluate(() => S.products.find(p => p.name === "Ndolé"));
     await rpc(page, "gb_ticket_create", { p_id: id, p_client: "Table plats" }); await rpc(page, "gb_ticket_set_qty", { p_ticket: id, p_product: plat.id, p_qty: 2 });
     ok((await rpc(page, "gb_ticket_send", { p_ticket: id })).ok, "envoi des plats");
     await login(page, "Paul");
-    const rc = await rpc(page, "gb_market_add", { p_items: [{ a: "Tomates", m: 1500 }], p_method: "tiroir" }); ok(!rc.ok && /Seule la caisse/.test(rc.e), "le cuisinier a pu payer avec le tiroir");
+    const rc = await rpc(page, "gb_market_add", { p_items: [{ a: "Tomates", m: 1500 }], p_method: "avance" }); ok(!rc.ok && /pas d.argent du marché/.test(rc.e), "le cuisinier a dépensé un argent de la caisse qu'il n'a pas reçu");
     await login(page, "Mireille");
     const nav = await page.evaluate(() => navFor()); ok(nav.includes("plats") && !nav.includes("kitchen"), "menu de la caissière : " + nav.join(","));
     ok(await page.evaluate(() => !KDS_OK()), "la caissière peut encore ouvrir l'écran mural");
@@ -135,15 +135,25 @@ async function tousLesOnglets(page) {
     ok((await rpc(page, "gb_ticket_cash", { p_ticket: id, p_method: "cash", p_received: tot })).ok, "encaissement");
     await login(page, "Mireille");
     const st2 = await page.evaluate(() => platStats().tot); ok(st2.cashed + st2.paid >= 2 && st2.sent === st.sent - 2, "plats payés mal comptés : " + JSON.stringify(st2));
-    // Courses payées avec le tiroir : retirées des espèces attendues
+    // Argent du marché : la caissière remet 5 000 (retirés des espèces attendues), le cuisinier achète 1 500, rend 3 500
+    ok(!(await rpc(page, "gb_market_add", { p_items: [{ a: "Tomates", m: 1500 }] })).ok, "la caissière peut saisir les courses à la place du cuisinier");
     await page.evaluate(() => A.go({ v: "day" })); await page.waitForFunction(() => V.mk && V.mk.items, null, { timeout: 4000 });
     const lit = () => page.evaluate(() => { const r = [...document.querySelectorAll(".between")].find(e => /Espèces attendues en caisse/.test(e.textContent)); return +r.querySelector(".num").textContent.replace(/\D/g, ""); });
     const avant = await lit();
-    ok(await page.$('.segs [data-v="tiroir"].on'), "le tiroir n'est pas proposé par défaut à la caissière");
+    ok(!(await page.$("#mk_a0")), "la caissière voit encore le formulaire des courses");
+    await page.fill("#mka_m", "5000"); await page.click('[data-a="mkAdv"]');
+    await page.waitForFunction(() => V.mk && V.mk.tiroir_jour === 5000, null, { timeout: 4000 });
+    ok(await lit() === avant - 5000, `espèces attendues non diminuées de l'argent remis (${avant} → ${await lit()})`);
+    await login(page, "Paul"); await page.evaluate(() => A.go({ v: "kitchen" })); await page.waitForSelector('.segs [data-v="avance"].on', { timeout: 4000 });
+    ok(/Argent reçu de la caisse/.test(await page.textContent("#app")), "le cuisinier ne voit pas l'argent reçu");
     await page.fill("#mk_a0", "Tomates"); await page.fill("#mk_m0", "1500"); await page.click('[data-a="mkSave"]');
-    await page.waitForFunction(() => V.mk && V.mk.tiroir_jour === 1500, null, { timeout: 4000 });
-    ok(await lit() === avant - 1500, `espèces attendues non diminuées (${avant} → ${await lit()})`);
-    ok(/Courses payées avec le tiroir/.test(await page.textContent("#app")), "ligne des courses absente du comptage");
+    await page.waitForFunction(() => V.mk && V.mk.items.some(x => x.advance_id), null, { timeout: 4000 });
+    const trop = await rpc(page, "gb_market_add", { p_items: [{ a: "Poulet", m: 4000 }], p_method: "avance" }); ok(!trop.ok && /dépassent/.test(trop.e), "achats au-delà de l'argent reçu acceptés");
+    await login(page, "Mireille"); await page.evaluate(() => A.go({ v: "day" })); await page.waitForSelector('[data-a="mkClose"]', { timeout: 4000 });
+    ok(/Monnaie attendue/.test(await page.textContent("#app")) && /3\s?500/.test(await page.getAttribute("#mkr_" + await page.evaluate(() => V.mk.avances[0].id), "placeholder")), "monnaie attendue incorrecte");
+    await page.click('[data-a="mkClose"]'); await page.waitForFunction(() => V.mk && V.mk.tiroir_jour === 1500, null, { timeout: 4000 });
+    ok(await lit() === avant - 1500, `espèces attendues après la monnaie rendue (${avant} → ${await lit()})`);
+    ok(/Juste/.test(await page.textContent("#app")), "argent du marché soldé sans écart non affiché");
     const r = await rpc(page, "gb_day_close", { p_counted: avant - 1500, p_force: true }); ok(r.ok, "clôture : " + r.e);
     ok(r.v.ecart === 0 && r.v.depenses_caisse === 1500 && r.v.plats.qte >= 2 && r.v.boissons === r.v.ventes - r.v.plats.montant, "rapport de clôture : " + JSON.stringify({ e: r.v.ecart, d: r.v.depenses_caisse, p: r.v.plats }));
     await page.evaluate(s => { V.modal = { type: "summary", s }; render(); }, r.v); await page.waitForTimeout(100);
@@ -374,8 +384,16 @@ async function tousLesOnglets(page) {
     const ab = await page.textContent("#app");
     ok(/Snack-Bar/.test(ab) && /Snack-Restaurant/.test(ab) && /35\s?000/.test(ab), "les 3 formules et leurs prix ne s'affichent pas");
     ok(await page.evaluate(() => V.tab === "abo" && document.querySelector('.plan.on') && document.querySelector('.plan.on').classList.contains("pl-lounge")), "« Voir la formule » ne présélectionne pas la bonne formule");
+    // Snack-Bar : anti-vol, établissements, WhatsApp et bon en photo verrouillés (écran et moteur)
+    for (const [v, mot] of [["ctrl", "Contrôle anti-vol"], ["groupe", "Plusieurs établissements"]]) {
+      await page.evaluate(v => A.go({ v }), v); await page.waitForTimeout(100);
+      ok(!!(await page.$(".lockc")) && (await page.textContent("#app")).includes(mot), `Snack-Bar : ${mot} n'est pas verrouillé`); }
+    for (const [fn, a] of [["gb_vigilance", { p_days: 7 }], ["gb_group_overview", {}], ["gb_wa_link_start", {}]]) {
+      const x = await rpc(page, fn, a); ok(!x.ok && /Snack-Restaurant/.test(x.e), `Snack-Bar : ${fn} accepté`); }
+    ok(await page.evaluate(() => !blCan()), "Snack-Bar : le bon de livraison en photo est proposé");
     await setPlan("resto");
     ok(await page.evaluate(() => tier() === 2 && opt("f_recettes") === !!S.bar.opts.f_recettes && !opt("f_vip")), "Snack-Restaurant : options mal filtrées");
+    ok((await rpc(page, "gb_vigilance", { p_days: 7 })).ok && await page.evaluate(() => blCan()), "Snack-Restaurant : anti-vol ou bon en photo refusés");
     const r4 = await rpc(page, "gb_kitchen_toggle", { p_on: true }); ok(r4.ok, "Snack-Restaurant : la cuisine est refusée");
     await setPlan("beta");
   });
@@ -623,6 +641,21 @@ async function tousLesOnglets(page) {
     await page.click('[data-a="grpRename"]'); await page.fill("#grp_nom", "Groupe Marcel"); await page.dispatchEvent("#grp_nom", "input"); await page.click('[data-a="grpRenameGo"]');
     await page.waitForFunction(() => V.grp && V.grp.data && V.grp.data.groupe && V.grp.data.groupe.nom === "Groupe Marcel", null, { timeout: 4000 });
     ok(/Groupe Marcel/.test(await page.textContent("#app")), "nom du groupe non affiché");
+  });
+
+  await test("Rôles : le PDG sans cuisine ni courses, le directeur gère le stock sans payer l'abonnement", async page => {
+    await login(page, "Marcel");
+    ok(await page.evaluate(() => !navFor().includes("kitchen") && navFor().includes("abo")), "menu du PDG : " + await page.evaluate(() => navFor().join(",")));
+    ok(!(await rpc(page, "gb_market_add", { p_items: [{ a: "Riz", m: 1000 }] })).ok, "le PDG saisit encore les courses du marché");
+    await login(page, "Hervé");
+    const nav = await page.evaluate(() => navFor()); ok(nav.includes("stock") && nav.includes("kitchen") && !nav.includes("abo"), "menu du directeur : " + nav.join(","));
+    await page.evaluate(() => A.go({ v: "kitchen" })); await page.waitForTimeout(150);
+    ok(!(await page.$("#mk_a0")) && !(await page.$("#mka_m")), "le directeur voit un formulaire d'argent du marché");
+    const p = await page.evaluate(() => S.products.find(x => !x.parent_id && x.category !== "Cuisine"));
+    ok((await rpc(page, "gb_product_set_alert", { p_product: p.id, p_low: 6 })).ok, "le directeur ne peut pas régler le stock");
+    await page.evaluate(() => A.go({ v: "stock" })); await page.waitForTimeout(150);
+    ok(/Inventaire/.test(await page.textContent("#app")), "rubrique Stock absente pour le directeur");
+    const sr = await rpc(page, "gb_sub_request", { p_plan: "resto", p_months: 1, p_method: "orange", p_reference: "TEST1234" }); ok(!sr.ok && /PDG/.test(sr.e), "le directeur peut payer l'abonnement");
   });
 
   await test("WhatsApp : relier le PDG par code, couper les alertes, délier ; directeur dans Mon espace ; caissière exclue", async page => {

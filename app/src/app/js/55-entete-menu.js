@@ -6,7 +6,7 @@ function badges() {
   b.direct = ROLE() === "caisse" ? alerts : 0; b.stock = V.rea && V.rea.urgent || 0;
   b.kitchen = (S.kitchen || []).filter(o => o.status === "attente").length; b.service = (S.kitchen || []).filter(o => o.status === "pret" && o.waitress_id === S.me.id).length; b.pres = isMgr() ? pend : 0;
   b.sup = lateOrders().length + pend; b.home = pend;
-  if (isMgr() && typeof planState === "function") { const ps = planState(); b.abo = ps.expired || (ps.days != null && ps.days <= 7) ? 1 : 0; }
+  if (isPdg() && typeof planState === "function") { const ps = planState(); b.abo = ps.expired || (ps.days != null && ps.days <= 7) ? 1 : 0; }
   const sh = shiftOf(S.me.id, today()), a = attOf(S.me.id, today());
   b.moi = sh && sh.kind === "travail" && !(a && (a.arrived_at || ["absent", "permission", "repos"].includes(a.status))) ? 1 : 0;
   return b;
@@ -66,13 +66,13 @@ function searchRes(q0) {
 }
 
 function vApp() {
-  const blk = barBlock(); if (blk && !(blk === "expire" && isMgr())) return lockView(blk);
+  const blk = barBlock(); if (blk && !(blk === "expire" && isPdg())) return lockView(blk);
   const nav = navFor(); if (!nav.includes(V.tab)) V.tab = nav[0];
   const b = badges(), [l, , d] = SEC[V.tab];
   const VIEW = {
     service: () => wService(), direct: () => (ROLE() === "caisse" ? shiftBanner() : "") + hovBanner() + headLine() + cOps(), sup: () => headLine() + dSup(), home: pHome,
     stock: () => cStock(), vouch: () => keepCard() + cVouch(S.vouchers.filter(v => v.status === "active")), sales: () => cSales(dayT()),
-    rev: cRev, bilan: pBilan, ctrl: pCtrl, groupe: pGroupe, acc: () => tier() >= 2 ? cAcc() : lockCard(2, "Compta du mois", "Recettes, dépenses, achats de stock et salaires réunis automatiquement chaque mois, avec le bénéfice net."), paie: () => tier() >= 2 ? pPaie() : lockCard(2, "Paie", "Salaires, primes, avances, retenues et fiches de paie de toute l’équipe."), qr: vQr, abo: vAbo, pres: mPres, planning: vPlanning, team: cTeam, day: () => cDay(dayT()), log: cLog, settings: cSettings, moi: vMoi, kitchen: () => vKitchen() + (S.bar.kitchen_on && !V.kds ? marketCard() : ""), plats: vPlats, ardoise: vArdoise, resa: vResa, porte: vPorte };
+    rev: cRev, bilan: pBilan, ctrl: () => tier() >= 2 ? pCtrl() : lockCard(2, "Contrôle anti-vol", "Chaque jour, GesCo repère ce qui doit attirer votre attention : versements incomplets, commandes jamais envoyées à la caisse, suppressions, écarts d’inventaire. Chaque serveuse reçoit un score de vigilance."), groupe: () => tier() >= 2 ? pGroupe() : lockCard(2, "Plusieurs établissements", "Tous vos bars sur un seul écran : ventes du jour, alertes, et passer de l’un à l’autre sans vous reconnecter. Chaque établissement garde son propre abonnement."), acc: () => tier() >= 2 ? cAcc() : lockCard(2, "Compta du mois", "Recettes, dépenses, achats de stock et salaires réunis automatiquement chaque mois, avec le bénéfice net."), paie: () => tier() >= 2 ? pPaie() : lockCard(2, "Paie", "Salaires, primes, avances, retenues et fiches de paie de toute l’équipe."), qr: vQr, abo: vAbo, pres: mPres, planning: vPlanning, team: cTeam, day: () => cDay(dayT()), log: cLog, settings: cSettings, moi: vMoi, kitchen: () => vKitchen() + (S.bar.kitchen_on && !V.kds ? marketCard() : ""), plats: vPlats, ardoise: vArdoise, resa: vResa, porte: vPorte };
   const ask = "Notification" in window && Notification.permission === "default" && !LS.get("gesco-ntf-ask", 0) ? `<div class="note info between" style="flex-wrap:wrap;margin-bottom:12px"><span>${ico("alert")} Activez les notifications pour être prévenu(e) même quand le téléphone est en veille.</span><span class="row"><button class="btn sm" data-a="notifOn">Activer</button><button class="btn ghost sm" data-a="notifLater">Plus tard</button></span></div>` : "";
   return header(b) + `<main class="sec" style="--el:${elapsed(V.secT)}ms"><div class="ptitle"><h1>${l}</h1><p class="mu">${d}</p></div>${ask}${VIEW[V.tab]()}</main>`
     + bnav(nav, b) + (V.menu ? drawer(nav, b) : "");

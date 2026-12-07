@@ -23,7 +23,7 @@ Postgres hébergé par Supabase, projet `tkiuepleshsvptranoik` (région Paris). 
 | Stock | `products`, `stock_moves`, `holdings` (bouteilles chez les serveuses), `purchase_orders`, `packagings` et `packaging_moves` (emballages consignés) |
 | Cuisine | `kitchen_orders` (bons), `recipes` (ingrédients par plat) |
 | Équipe | `shifts` (planning), `attendance` (présences), `leave_requests` (permissions), `staff_salaries`, `payroll` |
-| Argent | `expenses` (dépenses, courses du marché), `credit_clients` et `credit_moves` (ardoise) |
+| Argent | `expenses` (dépenses, courses du marché ; `advance_id` relie un achat à l'argent du marché), `market_advances` (argent du marché remis par la caissière au cuisinier, monnaie rendue, écart), `credit_clients` et `credit_moves` (ardoise) |
 | Lounge | `reservations`, `door_entries` (entrées), `kept_bottles` (bouteilles gardées) |
 | Abonnement | `subscriptions`, `invoices` (reçus et factures, gardés 10 ans) |
 | Approvisionnement | `delivery_scans` (bons de livraison photographiés : `result` = lecture, `items` = ce qui a été ajouté au stock ; photo dans le compartiment privé `bons`) |

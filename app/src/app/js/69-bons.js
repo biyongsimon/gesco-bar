@@ -3,7 +3,7 @@
 // rien n'entre dans le stock avant « Ajouter au stock » (gb_bl_apply, migration 041). Les règles de conversion
 // (casiers → bouteilles, prix par bouteille, doutes signalés) sont partagées avec le serveur.
 const BON = (() => { /*BON_JS*/ ; return { lignesBon, article, nombre }; })(); // supabase/functions/gesco-bons/lecture.js
-const blCan = () => isCaisse() || isPdg();
+const blCan = () => ["caisse", "directeur", "pdg"].includes(ROLE()) && tier() >= 2; // bon de livraison en photo : Snack-Restaurant et plus
 const blPath = id => `${S.bar.id}/${id}.jpg`;
 
 // Réduction : 1600 px au plus, JPEG, pour un envoi rapide même en 3G (une photo de téléphone pèse souvent 4 Mo)

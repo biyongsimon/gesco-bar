@@ -61,8 +61,9 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `043_multi_etablissements.sql` | 043 · Plusieurs établissements pour un même patron. |
 | `044_whatsapp.sql` | 044 · Agent WhatsApp de GesCo, sur le numéro de BISMO Agency (coexistence avec l'application WhatsApp Business). |
 | `044b_whatsapp_interrupteur.sql` | 044b · Interrupteur de l'agent WhatsApp : « Relier mon WhatsApp » n'apparaît dans GesCo qu'une fois le numéro branché |
+| `045_roles_formules_marche.sql` | 045 · Chaque outil chez la bonne personne, chaque fonction dans la bonne formule (v4.37) |
 
-## Tables (55)
+## Tables (56)
 
 | Table | Créée dans | Dernière modification de la définition |
 |---|---|---|
@@ -92,6 +93,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.kept_bottles` | 034_lounge | 034_lounge |
 | `public.kitchen_orders` | 018_module_cuisine | 018_module_cuisine |
 | `public.leave_requests` | 006_roles_planning_presence_paie | 006_roles_planning_presence_paie |
+| `public.market_advances` | 045_roles_formules_marche | 045_roles_formules_marche |
 | `public.momo_requests` | 007_paiements_qr_abonnement | 007_paiements_qr_abonnement |
 | `public.packaging_moves` | 033_emballages | 033_emballages |
 | `public.packagings` | 033_emballages | 033_emballages |
@@ -122,9 +124,9 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.wa_outbox` | 044_whatsapp | 044_whatsapp |
 | `public.weekly_reports` | 040_bilan_semaine | 040_bilan_semaine |
 
-## Fonctions (234)
+## Fonctions (238)
 
-### API de l'application (appelées par B.rpc, contrôle du rôle à l'intérieur) (93)
+### API de l'application (appelées par B.rpc, contrôle du rôle à l'intérieur) (95)
 
 | Fonction | Créée dans | Dernière version dans |
 |---|---|---|
@@ -164,9 +166,11 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_leave_decide` | 006_roles_planning_presence_paie | 007_paiements_qr_abonnement |
 | `public.gb_leave_request` | 006_roles_planning_presence_paie | 006_roles_planning_presence_paie |
 | `public.gb_log_error` | 026_remontee_erreurs | 027_alertes_editeur |
-| `public.gb_market_add` | 020_cheffe_releve_cuisine_marche | 028_caisse_plats_tiroir |
-| `public.gb_market_delete` | 020_cheffe_releve_cuisine_marche | 028_caisse_plats_tiroir |
-| `public.gb_market_list` | 020_cheffe_releve_cuisine_marche | 028_caisse_plats_tiroir |
+| `public.gb_market_add` | 020_cheffe_releve_cuisine_marche | 045_roles_formules_marche |
+| `public.gb_market_advance` | 045_roles_formules_marche | 045_roles_formules_marche |
+| `public.gb_market_advance_close` | 045_roles_formules_marche | 045_roles_formules_marche |
+| `public.gb_market_delete` | 020_cheffe_releve_cuisine_marche | 045_roles_formules_marche |
+| `public.gb_market_list` | 020_cheffe_releve_cuisine_marche | 045_roles_formules_marche |
 | `public.gb_momo_confirm` | 001_gesco_bar | 001_gesco_bar |
 | `public.gb_open_bottle` | 002_carte_comptoir | 002_carte_comptoir |
 | `public.gb_pack_move` | 033_emballages | 033_emballages |
@@ -220,7 +224,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_voucher_use` | 001_gesco_bar | 001_gesco_bar |
 | `public.gb_wa_link_start` | 044_whatsapp | 044b_whatsapp_interrupteur |
 | `public.gb_wa_settings` | 044_whatsapp | 044_whatsapp |
-| `public.gb_wa_status` | 044_whatsapp | 044b_whatsapp_interrupteur |
+| `public.gb_wa_status` | 044_whatsapp | 045_roles_formules_marche |
 
 ### Console éditeur BISMO (need_admin) (26)
 
@@ -266,7 +270,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_admin_check_pin` | 001_gesco_bar | 001_gesco_bar |
 | `public.gb_admin_claim_setup` | 009_espace_editeur | 009_espace_editeur |
 | `public.gb_admin_create_bar` | 001_gesco_bar | 011_essai_gratuit |
-| `public.gb_admin_group_link` | 043_multi_etablissements | 043_multi_etablissements |
+| `public.gb_admin_group_link` | 043_multi_etablissements | 045_roles_formules_marche |
 | `public.gb_admin_group_new_bar` | 043_multi_etablissements | 043_multi_etablissements |
 | `public.gb_admin_group_target` | 043_multi_etablissements | 043_multi_etablissements |
 | `public.gb_admin_invoice_claim` | 036_factures | 036_factures |
@@ -298,10 +302,11 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_admin_wa_sent` | 044_whatsapp | 044_whatsapp |
 | `public.gb_admin_wa_snapshot` | 044_whatsapp | 044_whatsapp |
 
-### Fonctions internes (gb_private) : contrôles, déclencheurs, tâches planifiées (75)
+### Fonctions internes (gb_private) : contrôles, déclencheurs, tâches planifiées (77)
 
 | Fonction | Créée dans | Dernière version dans |
 |---|---|---|
+| `gb_private.advance_spent` | 045_roles_formules_marche | 045_roles_formules_marche |
 | `gb_private.bar` | 001_gesco_bar | 001_gesco_bar |
 | `gb_private.bar_block` | 009_espace_editeur | 011b_essai_message_blocage |
 | `gb_private.bar_summary` | 043_multi_etablissements | 043_multi_etablissements |
@@ -335,11 +340,12 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `gb_private.me` | 001_gesco_bar | 001_gesco_bar |
 | `gb_private.my_role` | 018_module_cuisine | 018_module_cuisine |
 | `gb_private.need_admin` | 009_espace_editeur | 009_espace_editeur |
-| `gb_private.need_caisse` | 001_gesco_bar | 006_roles_planning_presence_paie |
+| `gb_private.need_caisse` | 001_gesco_bar | 045_roles_formules_marche * |
 | `gb_private.need_manager` | 006_roles_planning_presence_paie | 006_roles_planning_presence_paie |
 | `gb_private.need_opt` | 032_ardoise | 035_formules_par_etablissement |
 | `gb_private.need_pack` | 033_emballages | 033_emballages |
 | `gb_private.need_pdg` | 006_roles_planning_presence_paie | 006_roles_planning_presence_paie |
+| `gb_private.need_stock` | 045_roles_formules_marche | 045_roles_formules_marche |
 | `gb_private.need_tier` | 035_formules_par_etablissement | 035_formules_par_etablissement |
 | `gb_private.opt_tier` | 035_formules_par_etablissement | 035_formules_par_etablissement |
 | `gb_private.pack_theo` | 033_emballages | 033_emballages |
@@ -366,14 +372,14 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `gb_private.seed_products` | 001_gesco_bar | 002_carte_comptoir |
 | `gb_private.staff_of` | 022_notifications_push | 022_notifications_push |
 | `gb_private.tier_of` | 035_formules_par_etablissement | 035_formules_par_etablissement |
-| `gb_private.tiroir_out` | 028_caisse_plats_tiroir | 028_caisse_plats_tiroir |
+| `gb_private.tiroir_out` | 028_caisse_plats_tiroir | 045_roles_formules_marche |
 | `gb_private.vigilance` | 042_vigilance | 042_vigilance |
 | `gb_private.wa_cleanup` | 044_whatsapp | 044_whatsapp |
 | `gb_private.wa_enqueue` | 044_whatsapp | 044_whatsapp |
 | `gb_private.wa_kick` | 044_whatsapp | 044_whatsapp |
-| `gb_private.wa_morning` | 044_whatsapp | 044_whatsapp |
+| `gb_private.wa_morning` | 044_whatsapp | 045_roles_formules_marche |
 | `gb_private.wa_param` | 044_whatsapp | 044_whatsapp |
 | `gb_private.wa_phone` | 044_whatsapp | 044_whatsapp |
 | `gb_private.wa_subscription` | 044_whatsapp | 044_whatsapp |
-| `gb_private.wa_who` | 044_whatsapp | 044_whatsapp |
+| `gb_private.wa_who` | 044_whatsapp | 045_roles_formules_marche |
 | `gb_private.week_stats` | 040_bilan_semaine | 040b_bilan_correctif |

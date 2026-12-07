@@ -4,6 +4,10 @@ function salesBars(DT) {
   const mx = Math.max(1, ...ws.map(x => x[1]));
   return `<div class="bars" style="margin-top:10px">${ws.map(([x, v], i) => `<div class="bar"><span>${esc(x.name)}</span><div class="tr"><div class="fl gx" style="width:${v / mx * 100}%;--i:${i}"></div></div><b class="num">${F(v)}</b></div>`).join("") || '<span class="mu">Aucune serveuse dans l’équipe.</span>'}</div>`;
 }
+// Le directeur ne paie pas l'abonnement : il est seulement prévenu de la fin pour alerter le PDG
+function dirAboNote() { if (typeof planState !== "function") return ""; const ps = planState(); if (ps.beta || ps.provisional) return "";
+  if (ps.expired) return `<div class="note bad"><b>${ps.essai ? "L’essai gratuit est terminé." : "L’abonnement est expiré."}</b> Prévenez le PDG : lui seul renouvelle depuis la rubrique Abonnement.</div>`;
+  return ps.days != null && ps.days <= 7 ? `<div class="note warn"><b>${ps.essai ? "L’essai gratuit" : "L’abonnement"} se termine dans ${ps.days} jour(s).</b> Prévenez le PDG : lui seul renouvelle depuis la rubrique Abonnement.</div>` : ""; }
 function dSup() {
   const td = today(), DT = dayT(), crew = crewOf();
   const sent = S.tickets.filter(t => t.status === "sent" && !isCounter(t)).sort((a, b) => (a.sent_at || a.created_at) < (b.sent_at || b.created_at) ? -1 : 1);
@@ -13,7 +17,7 @@ function dSup() {
     return `<div class="li rise" style="--i:${i}"><div class="grow"><b>${esc(t.client_label)}</b> <span class="mu">· N°${t.number || "—"} · ${esc(staffName(t.waitress_id))}</span>
       <div class="mu">${t.items.map(x => `${x.qty} ${esc(prodName(x.product_id))}`).join(", ") || "—"} · ${F(t.total)}</div></div>
       <div class="row"><span class="pill ${cls}">${t.served_at ? `Servie ✓ ${hm(t.served_at)}` : `Pas encore servie · ${ago(t.sent_at || t.created_at)}`}</span>${t.cancel_requested ? '<span class="pill bad">Annulation demandée</span>' : ""}</div></div>`; };
-  return `<div class="stack">${shiftBanner()}
+  return `<div class="stack">${shiftBanner()}${dirAboNote()}
     <div class="kpis" style="margin:0">${kpi("Équipe présente", `${here.length} / ${planned.length}`, here.length < planned.length ? "hl" : "", "présents / planifiés aujourd’hui")}
       ${kpi("Commandes en cours", sent.length, "", `${sent.filter(t => t.served_at).length} déjà servie(s)`)}
       ${kpi("Service en retard", late.length, late.length ? "alert" : "", "Plus de 10 min sans être servie")}

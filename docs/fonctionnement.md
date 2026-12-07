@@ -8,21 +8,21 @@ GesCo Bar est un logiciel par abonnement pour les bars, snacks, restaurants et l
 
 | Formule | Prix mensuel | Pour qui | Contenu |
 |---|---|---|---|
-| Snack-Bar | 10 000 FCFA | boissons | 1 caisse, 5 serveuses, addition et bons imprimés par la caisse |
-| Snack-Restaurant | 20 000 FCFA | boissons + cuisine | module Cuisine, 2 caisses, 10 serveuses, 2 cuisiniers, 1 directeur, paie, compta, paiement par numéro et QR automatique, recettes au gramme |
+| Snack-Bar | 10 000 FCFA | boissons, sans cuisine | 1 caisse, 5 serveuses, pas de directeur ; tickets, caisse, impression, stock, clôture, ventes et versements par serveuse, ardoise, emballages, planning, présences |
+| Snack-Restaurant | 20 000 FCFA | boissons + cuisine | tout Snack-Bar + module Cuisine et argent du marché, 2 caisses, 10 serveuses, 2 cuisiniers, 1 directeur, contrôle anti-vol, bilan du lundi, agent WhatsApp, bon de livraison en photo, plusieurs établissements, paie, compta, paiement par numéro et QR automatique, recettes au gramme |
 | Lounge | 35 000 FCFA | lounge, boîte de nuit | équipe illimitée, prix de nuit, réservations VIP, entrées à la porte, bouteilles gardées, écran mural du cuisinier |
 
-12 mois payés d'un coup = 10 mois facturés. Bêta et essai gratuit : tout est ouvert jusqu'à la date de fin. Les limites sont appliquées par le serveur.
+Chaque formule contient celle du dessous ; une formule ne donne jamais les fonctions de la formule supérieure (cadenas « inclus à partir de… » à l'écran, refus côté serveur). 12 mois payés d'un coup = 10 mois facturés. Bêta et essai gratuit : tout est ouvert jusqu'à la date de fin. Les limites sont appliquées par le serveur.
 
 ## Rôles
 
 | Rôle | Ce qu'il fait |
 |---|---|
-| **PDG** (créateur du bar) | Accueil d'ensemble, paie (salaires, primes, retenues, fiches de paie), compta, revenus, réglages et identité légale ; contrôle toute l'équipe, nomme le directeur |
-| **Directeur** | Supervision des commandes (prises et servies, retards de service), présences, retards, absences, permissions, planning (téléchargeable en image et partageable sur WhatsApp), ajout des caissières et serveuses. Ne valide aucun paiement |
-| **Caisse** | Commandes en direct, versements, Mobile Money, reliquats, bons, stock, inventaire, approvisionnement, vente au comptoir, clôture de journée |
+| **PDG** (créateur du bar) | Accueil d'ensemble, établissements, bilan, contrôle, paie (salaires, primes, retenues, fiches de paie), compta, revenus, réglages et identité légale, abonnement (lui seul paie) ; nomme le directeur. Pas d'écran Cuisine ni de saisie des courses. En Snack-Bar (sans directeur), il gère aussi équipe, planning et présences |
+| **Directeur** (gérant, Snack-Restaurant et plus) | Supervision des commandes (prises et servies, retards de service), suivi de la cuisine, contrôle, stock (inventaire, commandes aux fournisseurs, bon de livraison en photo), présences, retards, absences, permissions, planning (téléchargeable en image et partageable sur WhatsApp), ajout des caissières, serveuses et cuisiniers. Ne valide aucun paiement, ne paie pas l'abonnement |
+| **Caisse** | Commandes en direct, versements, Mobile Money, reliquats, bons, stock, inventaire, approvisionnement, vente au comptoir, argent du marché remis au cuisinier puis monnaie reçue, clôture de journée |
 | **Serveuse** | Ses tickets, « commande servie », son planning, pointage, demandes de permission, ses fiches de paie |
-| **Cuisine** (module Cuisine, Snack-Restaurant et plus) | Écran des bons de cuisine : à préparer, en préparation, prêts ; son planning, pointage |
+| **Cuisine** (module Cuisine, Snack-Restaurant et plus) | Écran des bons de cuisine : à préparer, en préparation, prêts ; plats annulés ; courses du marché sur l'argent reçu de la caisse ; son planning, pointage |
 
 Chaque espace a une barre de navigation en bas, un menu complet et une recherche (clients, tickets, boissons, employés, bons). Le planning est visible par tout le monde.
 

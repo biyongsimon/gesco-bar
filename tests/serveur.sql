@@ -85,12 +85,36 @@ begin
   perform public.gb_ticket_cash(t2, 'cash', 3000);
   perform pg_temp.as_user(u_cai);
   perform public.gb_remit(s_srv, 3000);
+  -- Argent du marché (045) : la caissière remet 5 000, le cuisinier achète 1 500 sur cet argent, rend 3 500
   perform pg_temp.as_user(u_cui);
-  e := pg_temp.err('select public.gb_market_add(''[{"a":"Tomates","m":1500}]''::jsonb, ''tiroir'')');
-  perform pg_temp.ok(e like 'Seule la caisse%', 'le cuisinier ne peut pas prendre l''argent du tiroir');
+  e := pg_temp.err('select public.gb_market_add(''[{"a":"Tomates","m":1500}]''::jsonb, ''avance'')');
+  perform pg_temp.ok(e like '%pas d''argent du marché%', 'le cuisinier ne dépense pas un argent de la caisse qu''il n''a pas reçu');
+  e := pg_temp.err(format('select public.gb_market_advance(%L, 5000)', s_cui));
+  perform pg_temp.ok(e like 'Seule la caissière%', 'le cuisinier ne se remet pas l''argent du tiroir');
+  perform pg_temp.as_user(u_pdg);
+  e := pg_temp.err('select public.gb_market_add(''[{"a":"Tomates","m":1500}]''::jsonb)');
+  perform pg_temp.ok(e like '%saisies par le cuisinier%', 'le PDG ne saisit plus les courses du marché');
   perform pg_temp.as_user(u_cai);
-  perform public.gb_market_add('[{"a":"Tomates","q":"1 seau","m":1500}]'::jsonb, 'tiroir');
-  perform pg_temp.ok((public.gb_market_list()->>'tiroir_jour')::int = 1500, 'les courses payées avec le tiroir sont comptées (1 500 FCFA)');
+  e := pg_temp.err('select public.gb_market_add(''[{"a":"Tomates","m":1500}]''::jsonb)');
+  perform pg_temp.ok(e like '%saisies par le cuisinier%', 'la caissière ne saisit pas les courses à la place du cuisinier');
+  ko := public.gb_market_advance(s_cui, 5000);
+  perform pg_temp.ok((public.gb_market_list()->>'tiroir_jour')::int = 5000, 'l''argent remis au cuisinier sort du tiroir (5 000 FCFA)');
+  e := pg_temp.err(format('select public.gb_market_advance(%L, 2000)', s_cui));
+  perform pg_temp.ok(e like '%à solder%', 'pas de deuxième argent du marché tant que le premier n''est pas soldé');
+  perform pg_temp.as_user(u_cui);
+  perform public.gb_market_add('[{"a":"Tomates","q":"1 seau","m":1500}]'::jsonb);
+  e := pg_temp.err('select public.gb_market_add(''[{"a":"Poulet","m":4000}]''::jsonb, ''avance'')');
+  perform pg_temp.ok(e like '%dépassent%', 'les achats ne dépassent pas l''argent reçu');
+  r := public.gb_market_list();
+  perform pg_temp.ok(jsonb_array_length(r->'avances') = 1 and (r->'avances'->0->>'achats')::int = 1500 and (select method = 'avance' and advance_id = ko from public.expenses where bar_id = bar and label like 'Tomates%'),
+    'achat rattaché à l''argent du marché (le cuisinier voit son reste)');
+  perform pg_temp.as_user(u_cai);
+  r := public.gb_market_advance_close(ko, 3500);
+  perform pg_temp.ok((r->>'ecart')::int = 0 and (public.gb_market_list()->>'tiroir_jour')::int = 1500, 'monnaie rendue (3 500) : seules les courses (1 500) restent sorties du tiroir');
+  perform pg_temp.as_user(u_cui);
+  e := pg_temp.err(format('select public.gb_market_delete(%L)', (select id from public.expenses where advance_id = ko limit 1)));
+  perform pg_temp.ok(e like '%déjà soldé%', 'un achat soldé avec la caissière ne peut plus être retiré');
+  perform pg_temp.as_user(u_cai);
   r := public.gb_day_close(2700, false);
   perform pg_temp.ok((r->>'attendu')::int = 2700 and (r->>'ecart')::int = 0, 'espèces attendues = versements 4 200 − courses 1 500 = 2 700 FCFA');
   perform pg_temp.ok((r->'plats'->>'montant')::int = 3000 and (r->'plats'->>'qte')::int = 1 and (r->>'boissons')::int = 1200 and (r->>'depenses_caisse')::int = 1500,
@@ -248,6 +272,15 @@ begin
   perform pg_temp.as_user(u_pdg);
   e := pg_temp.err('select public.gb_report_request()');
   perform pg_temp.ok(e like '%Snack-Restaurant%', 'en Snack-Bar, le bilan intelligent est refusé');
+  -- Formules (045) : anti-vol, plusieurs établissements, bon en photo, WhatsApp à partir de Snack-Restaurant
+  perform pg_temp.ok(pg_temp.err('select public.gb_vigilance(7)') like '%anti-vol%Snack-Restaurant%'
+    and pg_temp.err('select public.gb_group_overview()') like '%plusieurs établissements%Snack-Restaurant%'
+    and pg_temp.err(format('select public.gb_admin_group_target(%L, %L)', u_pdg, bar)) like '%Snack-Restaurant%',
+    'en Snack-Bar : contrôle anti-vol et vue plusieurs établissements refusés');
+  perform pg_temp.as_user(u_cai);
+  perform pg_temp.ok(pg_temp.err('select public.gb_bl_start()') like '%photo%Snack-Restaurant%', 'en Snack-Bar : bon de livraison en photo refusé');
+  perform pg_temp.as_user(u_srv);
+  perform pg_temp.ok(pg_temp.err('select public.gb_sub_request(''resto'', 1, ''orange'', ''TEST1234'')') <> 'OK', 'une serveuse ne paie pas l''abonnement');
   update public.bars set plan = 'resto' where id = bar;
 
   -- Bon de livraison en photo (041) : la lecture prépare, seule la validation de la caisse touche au stock, une seule fois

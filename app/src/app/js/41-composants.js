@@ -189,7 +189,7 @@ function reaRows() {
     if (x.min > 0 && x.dispo < x.min) lvl = Math.max(lvl, x.dispo <= x.min / 2 ? 3 : 2);
     return { ...x, pack: pk, sug, lvl }; }).sort((a, b) => b.lvl - a.lvl || (a.jours ?? 1e9) - (b.jours ?? 1e9) || a.p.name.localeCompare(b.p.name));
 }
-A.reaLoad = async quiet => { if (!S || !["caisse", "pdg"].includes(ROLE())) return; V.rea = V.rea || { days: 7 };
+A.reaLoad = async quiet => { if (!S || !["caisse", "directeur", "pdg"].includes(ROLE())) return; V.rea = V.rea || { days: 7 };
   try { const [r, pos] = await Promise.all([B.rpc("gb_reappro", { p_days: V.rea.days }), B.listPO()]); V.rea.data = r; V.rea.err = ""; V.pos = pos || [];
     V.rea.urgent = reaRows().filter(x => x.lvl === 3).length; V.rea.at = Date.now(); }
   catch (e) { V.rea.err = e.message; }

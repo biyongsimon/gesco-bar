@@ -2,6 +2,13 @@
 
 Les changements les plus récents en haut. Chaque entrée dit ce qui change pour l'utilisateur, puis les migrations et fonctions concernées.
 
+## v4.37 — Chaque outil chez la bonne personne, chaque fonction dans la bonne formule (7 décembre 2026)
+- **Argent du marché** : la caissière remet l'argent au cuisinier (Journée → « Argent du marché ») ; il sort du tiroir. Le cuisinier saisit ses achats sur cet argent (« Argent de la caisse », « Mon argent » ou Mobile Money) et voit ce qu'il doit rendre ; ses achats ne peuvent pas dépasser l'argent reçu. À son retour, la caissière saisit la monnaie reçue : « Juste » ou le manque, tracé au journal. Les espèces attendues tombent justes.
+- **Rôles** : le PDG n'a plus l'écran Cuisine ni le formulaire des courses ; le directeur suit la cuisine sans saisir de courses et gère désormais le **Stock** (inventaire, commandes aux fournisseurs, bon de livraison en photo, carte et prix) ; la caissière ne saisit plus la liste du marché.
+- **Abonnement : le PDG seul** paie et change la formule. Le directeur voit la fin approcher dans Supervision et prévient le PDG ; à l'expiration, il voit l'écran de blocage comme le reste de l'équipe.
+- **Formules** : contrôle anti-vol, vue plusieurs établissements, bon de livraison en photo et agent WhatsApp passent dans Snack-Restaurant (cadenas « inclus à partir de Snack-Restaurant » en Snack-Bar, refus côté serveur). Snack-Bar reste sans cuisine ni directeur. Textes des formules, conditions, base de connaissances de l'assistant mis à jour.
+- Migration 045 (`market_advances`, `expenses.advance_id`, `gb_market_advance`, `gb_market_advance_close`, `need_stock`, vérifications de formule). Tests : nouveaux scénarios d'interface (37 au total) et tests serveur (argent du marché, formules, rôles).
+
 ## v4.36 — Agent WhatsApp de GesCo (6 décembre 2026)
 - **Relier mon WhatsApp** (PDG dans Réglages, directeur dans Mon espace) : GesCo donne un code, la personne envoie « GESCO 123456 » depuis son WhatsApp au numéro de GesCo, et c'est relié. Délier ou couper les alertes à tout moment.
 - Le PDG et le directeur reliés **posent leurs questions sur WhatsApp** (« ventes d'aujourd'hui ? », « quoi commander ? », « quelle serveuse vérifier ? ») ; les réponses viennent uniquement des chiffres de GesCo, jamais inventés.

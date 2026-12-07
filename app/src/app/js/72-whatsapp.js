@@ -9,6 +9,7 @@ function waCard() {
   if (!isMgr()) return "";
   if (!V.wa) { setTimeout(A.waLoad, 0); return ""; }
   const w = V.wa; if (!w.actif) return "";
+  if (w.formule === false) return lockCard(2, "WhatsApp de GesCo", "Recevez le bilan du lundi et les alertes importantes sur WhatsApp, et posez vos questions sur le bar à tout moment : ventes, stock à commander, serveuses à vérifier.");
   if (w.lie) return `<div class="card stack"><div class="between"><h3 style="margin:0">WhatsApp</h3><span class="pill ok">Relié</span></div>
     <p class="mu" style="margin:0">Votre WhatsApp ${esc(w.numero)} reçoit le bilan du lundi et les alertes importantes. Écrivez au WhatsApp de GesCo pour poser vos questions : « ventes d’aujourd’hui ? », « quoi commander ? ».</p>
     <label class="li" style="cursor:pointer"><input type="checkbox" data-a="waNotify" ${w.alertes ? "checked" : ""}> <span class="grow">Recevoir le bilan et les alertes sur WhatsApp</span></label>

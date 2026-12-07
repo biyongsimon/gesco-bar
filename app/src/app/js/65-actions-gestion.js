@@ -84,7 +84,7 @@ function cDay(DT) {
       ${cnt != null ? `<div class="note ${cnt - exp === 0 ? "ok" : "bad"} between"><span>Écart de caisse</span><b class="num">${F(cnt - exp)}</b></div>` : ""}
       <button class="btn amber" data-a="close1">Clôturer la journée</button>`}`
       : `<p class="mu" style="margin:0">La journée s’ouvre automatiquement au premier ticket.</p>`}</div>
-    ${d && S.bar.kitchen_on && ROLE() === "caisse" ? marketCard() : ""}${d ? relCard(exp) : ""}<div class="card"><h3>Journées clôturées</h3><div class="list">${S.days.map(x => { const e = (x.counted_cash || 0) - (x.expected_cash || 0);
+    ${d ? mkCaisseCard() : ""}${d ? relCard(exp) : ""}<div class="card"><h3>Journées clôturées</h3><div class="list">${S.days.map(x => { const e = (x.counted_cash || 0) - (x.expected_cash || 0);
       return `<div class="li"><div class="grow"><b>${dfr(x.business_date, { weekday: "long", day: "numeric", month: "long" })}</b><div class="mu">Clôturée par ${esc(staffName(x.closed_by))} · ventes ${F(x.summary && x.summary.ventes)} · écart <span class="${e < 0 ? "bad-t" : e > 0 ? "ok-t" : ""}">${F(e)}</span></div></div><button class="btn soft sm" data-a="showDay" data-id="${x.id}">Rapport</button></div>`; }).join("") || '<div class="empty">Aucune journée clôturée pour le moment.</div>'}</div></div></div>`;
 }
 const ACT = { ticket_supprime: "Ticket supprimé", ticket_modifie: "Ticket modifié après envoi", annulation_demandee: "Annulation demandée", annulation_refusee: "Annulation refusée", ticket_rouvert: "Ticket rouvert",

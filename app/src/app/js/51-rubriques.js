@@ -41,7 +41,7 @@ const SEC = {
   sup: ["Supervision", "eye", "Commandes prises et servies, équipe du jour"],
   home: ["Accueil", "home", "Vue d’ensemble de votre bar"],
   bilan: ["Bilan", "bilan", "Bilan intelligent de la semaine : ventes, ruptures, écarts, quoi faire"],
-  ctrl: ["Contrôle", "ctrl", "Anomalies du bar et score de vigilance de chaque serveuse"],
+  ctrl: ["Contrôle", "ctrl", "Anti-vol : anomalies du bar et score de vigilance de chaque serveuse"],
   groupe: ["Établissements", "groupe", "Tous vos bars sur un écran, et passer de l’un à l’autre"],
   stock: ["Stock", "stock", "Inventaire, approvisionnement, carte des produits"],
   vouch: ["Bons", "bon", "Vérifier et suivre les bons de reliquat"],
@@ -68,15 +68,15 @@ const NAV = {
   serveuse: ["service", "qr", "planning", "moi"],
   cuisine: ["kitchen", "planning", "moi"],
   caisse: ["direct", "stock", "vouch", "sales", "day", "planning", "moi"],
-  directeur: ["sup", "ctrl", "pres", "planning", "team", "sales", "bilan", "day", "log", "abo", "moi"],
+  directeur: ["sup", "ctrl", "stock", "pres", "planning", "team", "sales", "bilan", "day", "log", "moi"],
   pdg: ["home", "groupe", "bilan", "ctrl", "paie", "acc", "team", "sales", "rev", "pres", "planning", "day", "log", "abo", "settings"]
 };
 function barBlock() { if (!S || !S.bar) return null; const b = S.bar; if (b.suspended) return "suspendu";
   if (b.plan && b.plan !== "beta" && b.plan_until) { const lim = new Date(b.plan_until + "T23:59:59"); lim.setDate(lim.getDate() + 3);
     if (lim < Date.now() && !(b.plan_trial_until && new Date(b.plan_trial_until) > Date.now())) return "expire"; } return null; }
-const navFor = () => { if (barBlock() === "expire" && isMgr()) return ["abo"]; const n = NAV[ROLE()] || NAV.serveuse;
+const navFor = () => { if (barBlock() === "expire" && isPdg()) return ["abo"]; const n = NAV[ROLE()] || NAV.serveuse;
   let r = [...n]; const ins = (after, k) => { const i = r.indexOf(after); r.splice(i < 0 ? r.length : i + 1, 0, k); };
-  if (S && S.bar && S.bar.kitchen_on) { if (ROLE() === "caisse") r.splice(1, 0, "plats"); else if (["directeur", "pdg"].includes(ROLE())) r.splice(1, 0, "kitchen"); }
+  if (S && S.bar && S.bar.kitchen_on) { if (ROLE() === "caisse") r.splice(1, 0, "plats"); else if (ROLE() === "directeur") r.splice(1, 0, "kitchen"); }
   if (opt("f_ardoise") && ["caisse", "directeur", "pdg"].includes(ROLE())) ins(ROLE() === "caisse" ? "vouch" : "sales", "ardoise");
   if (opt("f_porte") && ROLE() === "caisse") ins("direct", "porte");
   if (opt("f_vip")) ins({ serveuse: "service", caisse: "direct", directeur: "sup", pdg: "home" }[ROLE()] || "", "resa");

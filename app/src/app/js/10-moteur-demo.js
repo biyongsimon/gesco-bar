@@ -11,6 +11,7 @@ function DemoBackend() {
   const ctx = () => { const s = db.staff.find(x => x.id === sess && x.active); if (!s) E("Session invalide. Reconnectez-vous."); return s; };
   const caisse = c => { if (!["caisse", "pdg"].includes(c.role)) E("Action réservée à la caisse."); };
   const pdg = c => { if (c.role !== "pdg") E("Action réservée au PDG."); };
+  const stockR = c => { if (!["caisse", "directeur", "pdg"].includes(c.role)) E("Action réservée à la caisse et à la direction."); };
   const crRole = c => { if (!["caisse", "pdg", "directeur"].includes(c.role)) E("Action réservée à la caisse et à la direction."); };
   const mgr = c => { if (!["directeur", "pdg"].includes(c.role)) E("Action réservée au directeur ou au PDG."); };
   const canManage = (c, s) => { if (c.role === "pdg" && s.role !== "pdg") return; if (c.role === "directeur" && ["caisse", "serveuse"].includes(s.role)) return;
@@ -30,7 +31,10 @@ function DemoBackend() {
   // Cuisine (démo) : mêmes règles que le serveur
   // Espèces sorties du tiroir (courses payées par la caisse) depuis l'ouverture de la journée
   const tiroirOut = since => { const od = since || (db.days.find(x => x.status === "open") || {}).opened_at; if (!od) return 0;
-    return (db.expenses || []).filter(e => e.method === "tiroir" && e.created_at >= od).reduce((x, e) => x + e.amount, 0); };
+    const A = db.advances || [];
+    return (db.expenses || []).filter(e => e.method === "tiroir" && e.created_at >= od).reduce((x, e) => x + e.amount, 0)
+      + A.filter(a => a.created_at >= od).reduce((x, a) => x + a.amount, 0) - A.filter(a => a.status === "soldee" && a.closed_at >= od).reduce((x, a) => x + a.returned, 0); };
+  const advSpent = id => (db.expenses || []).filter(e => e.advance_id === id).reduce((x, e) => x + e.amount, 0);
   // Bilan de la semaine (démo) : mêmes champs que gb_private.week_stats, à partir de l'historique simulé et des tickets du jour
   const DOW = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
   const plusJ = (d, n) => new Date(new Date(d + "T12:00:00").getTime() + n * 864e5).toLocaleDateString("sv-SE");
@@ -185,7 +189,7 @@ function DemoBackend() {
       return n;
     },
     gb_appro({ p_product, p_qty, p_unit_cost }) {
-      const c = ctx(); caisse(c); p_qty = Math.trunc(+p_qty || 0); if (p_qty <= 0) E("La quantité doit être positive.");
+      const c = ctx(); stockR(c); p_qty = Math.trunc(+p_qty || 0); if (p_qty <= 0) E("La quantité doit être positive.");
       const p = prod(p_product); if (p_unit_cost != null) p.cost = +p_unit_cost; p.stock += p_qty; move(c, p.id, null, p_qty, "appro"); db.moves[0].unit_cost = p.cost || 0;
       log(c, "approvisionnement", { produit: p.name, quantite: p_qty, montant: p_qty * (p.cost || 0) });
     },
@@ -201,12 +205,12 @@ function DemoBackend() {
         return { id: p.id, stock: p.stock, en_main, vendu: Math.round(vendu * 10) / 10, par_jour: Math.round(pj * 100) / 100, dispo: Math.round(dispo * 10) / 10, min: mini,
           jours: vendu > 0 ? Math.round(dispo / pj * 10) / 10 : null, conseil: Math.max(0, Math.ceil(pj * days + mini - dispo)), cout: p.cost || 0 }; });
       return { items, fenetre: win, jours_couverts: days }; },
-    gb_po_create({ p_supplier, p_phone, p_items }) { const c = ctx(); caisse(c); db.pos = db.pos || [];
+    gb_po_create({ p_supplier, p_phone, p_items }) { const c = ctx(); stockR(c); db.pos = db.pos || [];
       const items = (p_items || []).filter(i => +i.q > 0).map(i => { const p = prod(i.p); return { p: p.id, n: p.name, q: Math.round(+i.q), c: Math.max(0, +(i.c ?? p.cost) || 0) }; });
       if (!items.length) E("Ajoutez au moins une quantité.");
       const po = { id: uuid(), number: db.pos.length + 1, supplier: (p_supplier || "").trim() || null, supplier_phone: String(p_phone || "").replace(/[^0-9+]/g, "") || null, status: "envoye", items, total: items.reduce((a, i) => a + i.q * i.c, 0), created_by: c.id, created_at: now() };
       db.pos.push(po); log(c, "bon_commande", { numero: po.number, fournisseur: po.supplier, montant: po.total }); return { id: po.id, number: po.number }; },
-    gb_po_receive({ p_id, p_items }) { const c = ctx(); caisse(c); const po = (db.pos || []).find(x => x.id === p_id) || E("Bon de commande introuvable.");
+    gb_po_receive({ p_id, p_items }) { const c = ctx(); stockR(c); const po = (db.pos || []).find(x => x.id === p_id) || E("Bon de commande introuvable.");
       if (po.status !== "envoye") E("Ce bon de commande est déjà traité."); const got = [];
       (p_items || po.items).forEach(i => { const q = Math.round(+i.q || 0); if (q <= 0) return; const p = prod(i.p), uc = +i.c > 0 ? +i.c : (p.cost || 0);
         p.stock += q; if (+i.c > 0) p.cost = +i.c; move(c, p.id, null, q, "appro"); db.moves[0].unit_cost = uc; got.push({ p: p.id, n: p.name, q, c: uc }); });
@@ -214,7 +218,7 @@ function DemoBackend() {
       (po.empties || []).forEach(x => { if ((db.packagings || []).some(k => k.id === x.k)) db.pack_moves.push({ id: uuid(), packaging_id: x.k, kind: "retour", qty: x.q, theo: packTheo(x.k), po: po.number, note: "Rendus avec le bon N°" + po.number, by: c.name, at: now() }); });
       log(c, "livraison_recue", { numero: po.number, fournisseur: po.supplier, montant: po.total }); },
     // Contrôle : mêmes faits que gb_private.vigilance (migration 042) ; l'historique de démo y ajoute quelques faits d'exemple
-    gb_vigilance({ p_days }) { const c = ctx(); if (!["pdg", "directeur"].includes(c.role)) E("Action réservée au directeur ou au PDG.");
+    gb_vigilance({ p_days }) { const c = ctx(); if (!["pdg", "directeur"].includes(c.role)) E("Action réservée au directeur ou au PDG."); demoTier(db.bar, 2, "Le contrôle anti-vol");
       const days = Math.min(60, Math.max(1, +p_days || 14)), td = bizDate(), from = plusJ(td, 1 - days), inP = d => d >= from && d <= td;
       const dayOf = id => (db.days.find(d => d.id === id) || {}).business_date || td, nm = id => (db.staff.find(s => s.id === id) || {}).name || "?";
       const hist = db.history.filter(h => inP(h.date)), share = days / 14;
@@ -244,7 +248,7 @@ function DemoBackend() {
       an.sort((a, b) => (b.niveau === "rouge") - (a.niveau === "rouge") || (a.date < b.date ? 1 : -1));
       return { periode: { du: from, au: td, jours: days }, serveuses: srv, anomalies: an }; },
     // Plusieurs établissements : le bar de démo, plus un second établissement d'exemple (il ne s'ouvre pas)
-    gb_group_overview() { const c = ctx(); if (c.role !== "pdg") E("Réservé au PDG."); const td = bizDate(), m0 = td.slice(0, 8) + "01";
+    gb_group_overview() { const c = ctx(); if (c.role !== "pdg") E("Réservé au PDG."); demoTier(db.bar, 2, "La vue plusieurs établissements"); const td = bizDate(), m0 = td.slice(0, 8) + "01";
       const dayOf = id => (db.days.find(d => d.id === id) || {}).business_date || td, sold = t => ["cashed", "paid"].includes(t.status);
       const ici = db.tickets.filter(t => dayOf(t.day_id) === td), hm = db.history.filter(h => h.date >= m0 && h.date <= td);
       const mp0 = plusJ(m0, -30).slice(0, 8) + "01", mp1 = plusJ(td, -30), hp = db.history.filter(h => h.date >= mp0 && h.date <= mp1);
@@ -262,16 +266,16 @@ function DemoBackend() {
       return { groupe: { id: "demo-groupe", nom: db.group }, ici: moi.id, bars: [moi, ex] }; },
     // WhatsApp : la démo simule la liaison (aucun message n'est envoyé)
     gb_wa_status() { const c = ctx(); if (!["pdg", "directeur"].includes(c.role)) E("Action réservée au directeur ou au PDG."); const l = (db.wa || {})[c.id];
-      return { actif: true, lie: !!l, numero: l ? "+237 ••• " + l.phone.slice(-4) : null, alertes: l ? l.notify : true, depuis: l ? l.at : null, numero_gesco: "237673383951" }; },
-    gb_wa_link_start() { const c = ctx(); if (!["pdg", "directeur"].includes(c.role)) E("Action réservée au directeur ou au PDG.");
+      return { actif: true, formule: tier(db.bar) >= 2, lie: !!l, numero: l ? "+237 ••• " + l.phone.slice(-4) : null, alertes: l ? l.notify : true, depuis: l ? l.at : null, numero_gesco: "237673383951" }; },
+    gb_wa_link_start() { const c = ctx(); if (!["pdg", "directeur"].includes(c.role)) E("Action réservée au directeur ou au PDG."); demoTier(db.bar, 2, "L’agent WhatsApp");
       const k = String(Math.floor(100000 + Math.random() * 899999)); db.waCode = { code: k, staff: c.id }; db.wa = db.wa || {};
       db.wa[c.id] = { phone: "237690000" + String(Math.floor(100 + Math.random() * 899)), notify: true, at: now() };   // démo : comme si le message était parti
       return { code: k, texte: "GESCO " + k, numero: "237673383951", expire: new Date(Date.now() + 18e5).toISOString() }; },
     gb_wa_settings({ p_notify, p_unlink }) { const c = ctx(); if (!["pdg", "directeur"].includes(c.role)) E("Action réservée au directeur ou au PDG."); db.wa = db.wa || {};
       if (p_unlink) { delete db.wa[c.id]; log(c, "whatsapp_delie", {}); } else if (p_notify != null && db.wa[c.id]) db.wa[c.id].notify = !!p_notify; },
-    gb_group_rename({ p_name }) { const c = ctx(); if (c.role !== "pdg") E("Réservé au PDG."); if (!db.group) E("Vous n’avez pas encore de groupe.");
+    gb_group_rename({ p_name }) { const c = ctx(); if (c.role !== "pdg") E("Réservé au PDG."); demoTier(db.bar, 2, "La vue plusieurs établissements"); if (!db.group) E("Vous n’avez pas encore de groupe.");
       const n = String(p_name || "").trim(); if (n.length < 1 || n.length > 60) E("Nom du groupe : 1 à 60 caractères."); db.group = n; },
-    gb_bl_apply({ p_scan, p_supplier, p_items }) { const c = ctx(); caisse(c); const sc = (db.scans || []).find(x => x.id === p_scan) || E("Bon de livraison introuvable.");
+    gb_bl_apply({ p_scan, p_supplier, p_items }) { const c = ctx(); stockR(c); const sc = (db.scans || []).find(x => x.id === p_scan) || E("Bon de livraison introuvable.");
       if (sc.status === "applique") E("Ce bon de livraison est déjà ajouté au stock."); if (sc.status !== "lu") E("Ce bon n’a pas pu être lu. Saisissez la livraison à la main.");
       if (!Array.isArray(p_items) || !p_items.length) E("Choisissez au moins un produit à ajouter."); const got = [];
       p_items.forEach(i => { const q = Math.round(+i.q || 0); if (q <= 0) return; if (q > 100000) E("Quantité trop élevée."); const p = prod(i.p); if (p.parent_id) E("Produit introuvable.");
@@ -279,9 +283,9 @@ function DemoBackend() {
       if (!got.length) E("Indiquez au moins une quantité."); const tot = got.reduce((a, i) => a + i.q * i.c, 0);
       Object.assign(sc, { status: "applique", items: got, total: tot, applied_at: now(), supplier: (p_supplier || "").trim() || sc.supplier });
       log(c, "livraison_photo", { fournisseur: sc.supplier, numero: sc.doc_ref, produits: got.length, montant: tot, scan: sc.id }); return { produits: got.length, montant: tot }; },
-    gb_bl_link_po({ p_scan, p_po }) { const c = ctx(); caisse(c); const sc = (db.scans || []).find(x => x.id === p_scan && x.status === "lu"), po = (db.pos || []).find(x => x.id === p_po && x.status === "recu");
+    gb_bl_link_po({ p_scan, p_po }) { const c = ctx(); stockR(c); const sc = (db.scans || []).find(x => x.id === p_scan && x.status === "lu"), po = (db.pos || []).find(x => x.id === p_po && x.status === "recu");
       if (!sc || !po) return; Object.assign(sc, { status: "applique", po_id: po.id, items: po.items, total: po.total, applied_at: now() }); log(c, "bon_photo_joint", { numero: po.number, scan: sc.id }); },
-    gb_product_rule({ p_id, p_min, p_pack }) { const c = ctx(); caisse(c); const p = prod(p_id);
+    gb_product_rule({ p_id, p_min, p_pack }) { const c = ctx(); stockR(c); const p = prod(p_id);
       if (p_min != null && (p_min < 0 || p_min > 100000)) E("Stock minimum invalide."); if (p_pack != null && (p_pack < 1 || p_pack > 500)) E("Taille du casier invalide.");
       p.reorder_min = p_min || null; p.pack = p_pack || null; log(c, "regle_reappro", { produit: p.name, minimum: p_min, casier: p_pack }); },
     gb_kitchen_step({ p_id, p_status }) { const c = ctx(), o = (db.kitchen || []).find(x => x.id === p_id) || E("Bon cuisine introuvable.");
@@ -324,19 +328,43 @@ function DemoBackend() {
       db.handovers.push(h); log(c, "releve_caisse", { ventes: sm.ventes, compte: p_counted, ecart_service: sm.ecart_service }); return { ...sm, id: h.id }; },
     gb_handover_confirm({ p_id }) { const c = ctx(); caisse(c); const h = (db.handovers || []).find(x => x.id === p_id && !x.confirmed_at) || E("Relève introuvable ou déjà confirmée.");
       if (h.from_staff === c.id && c.role === "caisse") E("C’est la caissière qui prend le service qui confirme la relève."); h.to_staff = c.id; h.confirmed_at = now(); log(c, "releve_confirmee", { fond_de_caisse: h.counted }); },
-    gb_market_add({ p_items, p_method }) { const c = ctx(); if (!["cuisine", "caisse", "pdg", "directeur"].includes(c.role)) E("Action réservée à la cuisine, la caisse et la direction.");
-      const meth = ["cash", "momo", "tiroir"].includes(p_method) ? p_method : "cash";
-      if (meth === "tiroir" && !["caisse", "pdg", "directeur"].includes(c.role)) E("Seule la caisse peut payer avec l’argent du tiroir.");
-      if (meth === "tiroir" && !db.days.find(x => x.status === "open")) E("Aucune journée de service ouverte : le tiroir n’a pas encore d’espèces.");
+    // Argent du marché : la caissière remet l'argent (tiroir), le cuisinier saisit ses achats, la caissière reçoit la monnaie
+    gb_market_advance({ p_cook, p_amount }) { const c = ctx(); if (c.role !== "caisse") E("Seule la caissière remet l’argent du marché."); demoTier(db.bar, 2, "Le module Cuisine");
+      if (!db.days.find(x => x.status === "open")) E("Aucune journée de service ouverte : le tiroir n’a pas encore d’espèces.");
+      const ck = db.staff.find(x => x.id === p_cook && x.role === "cuisine" && x.active) || E("Choisissez le cuisinier qui part au marché."); const m = Math.round(+p_amount);
+      if (!(m >= 100 && m <= 5e6)) E("Indiquez le montant remis (au moins 100 FCFA).");
+      db.advances = db.advances || []; const o = db.advances.find(a => a.cook_id === ck.id && a.status === "ouverte");
+      if (o) E(`${ck.name} a déjà ${F(o.amount)} d’argent du marché à solder : recevez d’abord sa monnaie.`);
+      const id = uuid(); db.advances.unshift({ id, cook_id: ck.id, amount: m, returned: null, status: "ouverte", created_by: c.id, created_at: now(), closed_at: null });
+      log(c, "argent_marche_remis", { cuisinier: ck.name, montant: m }); return id; },
+    gb_market_advance_close({ p_id, p_returned }) { const c = ctx(); if (c.role !== "caisse") E("Seule la caissière reçoit la monnaie du marché.");
+      const o = (db.advances || []).find(a => a.id === p_id) || E("Argent du marché introuvable."); if (o.status !== "ouverte") E("Déjà soldé.");
+      if (!db.days.find(x => x.status === "open")) E("Ouvrez la journée pour remettre la monnaie dans le tiroir.");
+      const r = Math.round(+p_returned); if (!(r >= 0 && r <= o.amount) || p_returned === "" || p_returned == null) E(`Monnaie rendue : entre 0 et ${F(o.amount)}.`);
+      const sp = advSpent(o.id), ex = o.amount - sp; Object.assign(o, { status: "soldee", returned: r, closed_at: now(), closed_by: c.id });
+      log(c, "argent_marche_solde", { cuisinier: (db.staff.find(x => x.id === o.cook_id) || {}).name, remis: o.amount, achats: sp, attendu: ex, rendu: r, ecart: r - ex });
+      return { remis: o.amount, achats: sp, attendu: ex, rendu: r, ecart: r - ex }; },
+    gb_market_add({ p_items, p_method }) { const c = ctx(); if (c.role !== "cuisine") E("Les courses du marché sont saisies par le cuisinier."); demoTier(db.bar, 2, "Le module Cuisine");
+      const o = (db.advances || []).find(a => a.cook_id === c.id && a.status === "ouverte");
+      const meth = ["avance", "cash", "momo"].includes(p_method) ? p_method : o ? "avance" : "cash";
+      if (meth === "avance" && !o) E("Vous n’avez pas d’argent du marché reçu de la caisse : choisissez « Mon argent » ou Mobile Money.");
       if (!(p_items || []).length) E("Ajoutez au moins un article."); let tot = 0;
-      p_items.forEach(it => { const a = String(it.a || "").trim().slice(0, 60), m = Math.round(+it.m); if (!a) E("Indiquez l’article acheté."); if (!(m > 0)) E(`Indiquez le montant de « ${a} ».`);
-        db.expenses.push({ id: uuid(), day: bizDate(), category: "Courses du marché", label: a + (String(it.q || "").trim() ? " · " + String(it.q).trim().slice(0, 40) : ""), amount: m, method: meth, created_by: c.id, created_at: now() }); tot += m; });
-      log(c, "courses_marche", { articles: p_items.length, total: tot }); return p_items.length; },
+      p_items.forEach(it => { const a = String(it.a || "").trim().slice(0, 60), m = Math.round(+it.m); if (!a) E("Indiquez l’article acheté."); if (!(m > 0)) E(`Indiquez le montant de « ${a} ».`); tot += m; });
+      if (meth === "avance") { const sp = advSpent(o.id); if (sp + tot > o.amount) E(`Ces achats (${F(tot)}) dépassent l’argent reçu de la caisse : il reste ${F(o.amount - sp)}. Mettez le surplus en « Mon argent ».`); }
+      p_items.forEach(it => db.expenses.push({ id: uuid(), day: bizDate(), category: "Courses du marché", label: String(it.a).trim().slice(0, 60) + (String(it.q || "").trim() ? " · " + String(it.q).trim().slice(0, 40) : ""),
+        amount: Math.round(+it.m), method: meth, created_by: c.id, created_at: now(), advance_id: meth === "avance" ? o.id : null }));
+      log(c, "courses_marche", { articles: p_items.length, total: tot, argent_caisse: meth === "avance" }); return p_items.length; },
     gb_market_list({ p_day } = {}) { const c = ctx(); if (!["cuisine", "caisse", "pdg", "directeur"].includes(c.role)) E("Action réservée à la cuisine, la caisse et la direction.");
       const dd = p_day || bizDate(), M = db.expenses.filter(e => e.category === "Courses du marché"), wk = new Date(new Date(dd + "T12:00:00") - 7 * 864e5).toLocaleDateString("sv-SE");
-      return { day: dd, items: M.filter(e => e.day === dd).map(e => ({ id: e.id, label: e.label, amount: e.amount, method: e.method, by: (db.staff.find(x => x.id === e.created_by) || {}).name, at: e.created_at })), week: M.filter(e => e.day > wk && e.day <= dd).reduce((x, e) => x + e.amount, 0), tiroir_jour: tiroirOut() }; },
+      const od = (db.days.find(x => x.status === "open") || {}).opened_at || new Date(Date.now() - 18 * 3600e3).toISOString();
+      return { day: dd, items: M.filter(e => e.day === dd).map(e => ({ id: e.id, label: e.label, amount: e.amount, method: e.method, by: (db.staff.find(x => x.id === e.created_by) || {}).name, at: e.created_at, advance_id: e.advance_id || null })),
+        week: M.filter(e => e.day > wk && e.day <= dd).reduce((x, e) => x + e.amount, 0), tiroir_jour: tiroirOut(),
+        avances: (db.advances || []).filter(a => (c.role !== "cuisine" || a.cook_id === c.id) && (a.status === "ouverte" || a.closed_at >= od)).map(a => { const sp = advSpent(a.id);
+          return { id: a.id, cook_id: a.cook_id, cuisinier: (db.staff.find(x => x.id === a.cook_id) || {}).name, montant: a.amount, achats: sp, rendu: a.returned, statut: a.status, le: a.created_at, solde_le: a.closed_at,
+            ecart: a.status === "soldee" ? a.returned - (a.amount - sp) : null }; }) }; },
     gb_market_delete({ p_id }) { const c = ctx(), e = db.expenses.find(x => x.id === p_id && x.category === "Courses du marché") || E("Achat introuvable.");
-      if (!(["caisse", "pdg"].includes(c.role) || e.created_by === c.id)) E("Seule la personne qui l’a saisi ou la caisse peut le retirer.");
+      if (!(c.role === "pdg" || e.created_by === c.id)) E("Seul le cuisinier qui l’a saisi peut le retirer.");
+      if (e.advance_id && (db.advances || []).some(a => a.id === e.advance_id && a.status === "soldee")) E("Cet argent du marché est déjà soldé avec la caissière : l’achat ne peut plus être retiré.");
       if (e.method === "tiroir") { const od = db.days.find(x => x.status === "open"); if (!od || e.created_at < od.opened_at) E("Cet achat payé avec le tiroir appartient à une journée clôturée : il ne peut plus être retiré."); }
       db.expenses = db.expenses.filter(x => x !== e); log(c, "courses_retirees", { article: e.label, montant: e.amount }); },
     gb_bar_opts({ p_patch }) { const c = ctx(); if (c.role !== "pdg") E("Seul le PDG modifie ces réglages."); const o = { ...(db.bar.opts || {}) };
@@ -397,7 +425,7 @@ function DemoBackend() {
       return { theo: th, ecart: p_kind === "comptage" ? q - th : null, valeur: p_kind === "comptage" ? (q - th) * k.deposit : null }; },
     gb_po_empties({ p_po, p_list }) { const c = ctx(); crRole(c); const po = (db.pos || []).find(x => x.id === p_po && x.status === "envoye") || E("Bon de commande introuvable ou déjà traité.");
       po.empties = (p_list || []).filter(x => +x.q > 0).map(x => { const k = db.packagings.find(y => y.id === x.k) || E("Emballage introuvable."); return { k: k.id, n: k.name, q: Math.round(+x.q), d: k.deposit, pc: k.per_crate }; }); return po.empties; },
-    gb_product_night({ p_id, p_price }) { const c = ctx(); caisse(c); const p = prod(p_id); if (p_price != null && +p_price < 0) E("Prix invalide."); p.night_price = p_price == null ? null : Math.round(+p_price); log(c, "produit_modifie", { produit: p.name, prix_nuit: p_price }); },
+    gb_product_night({ p_id, p_price }) { const c = ctx(); stockR(c); const p = prod(p_id); if (p_price != null && +p_price < 0) E("Prix invalide."); p.night_price = p_price == null ? null : Math.round(+p_price); log(c, "produit_modifie", { produit: p.name, prix_nuit: p_price }); },
     gb_resa_save({ p_id, p_day, p_hour, p_name, p_phone, p_people, p_table, p_min, p_note }) { const c = ctx(); if (!["caisse", "pdg", "directeur"].includes(c.role)) E("Les réservations sont gérées par la caisse et la direction.");
       if (!(db.bar.opts || {}).f_vip) E("Les réservations n’est pas activé (Réglages → Options du bar)."); if (!p_day || p_day < bizDate()) E("Choisissez une date à venir."); if (String(p_name || "").trim().length < 2) E("Indiquez le nom du client.");
       db.resas = db.resas || []; let r = p_id ? db.resas.find(x => x.id === p_id) || E("Réservation introuvable.") : null; if (!r) { r = { id: uuid(), status: "prevue", ticket_id: null, created_at: now() }; db.resas.push(r); }
@@ -417,13 +445,13 @@ function DemoBackend() {
     gb_keep_close({ p_id, p_status }) { const c = ctx(); caisse(c); const k = (db.kept || []).find(x => x.id === p_id && x.status === "gardee") || E("Bouteille introuvable ou déjà rendue."); Object.assign(k, { status: p_status, closed_at: now(), closed_by: c.id }); log(c, "bouteille_" + p_status, { client: k.client }); },
     gb_bar_logo({ p_path }) { const c = ctx(); if (c.role !== "pdg") E("Seul le PDG change le logo."); if (p_path && !/^data:image\/png;base64,/.test(p_path)) E("Fichier non valide."); db.bar.logo_path = p_path || null; log(c, "reglages_modifies", { logo: !!p_path }); },
     gb_kitchen_toggle({ p_on }) { const c = ctx(); if (c.role !== "pdg") E("Seul le PDG active le module Cuisine."); if (p_on) demoTier(db.bar, 2, "Le module Cuisine"); db.bar.kitchen_on = !!p_on; log(c, "module_cuisine", { actif: !!p_on }); },
-    gb_recipe_set({ p_dish, p_items }) { const c = ctx(); caisse(c); const d = prod(p_dish); db.recipes = (db.recipes || []).filter(r => r.dish_id !== p_dish);
+    gb_recipe_set({ p_dish, p_items }) { const c = ctx(); stockR(c); const d = prod(p_dish); db.recipes = (db.recipes || []).filter(r => r.dish_id !== p_dish);
       (p_items || []).forEach(i => { const q = +i.q; if (!(q > 0)) return; if (i.i === p_dish) E("Un plat ne peut pas être son propre ingrédient."); prod(i.i); db.recipes.push({ dish_id: p_dish, ingredient_id: i.i, qty: q }); });
       const tot = Math.round(db.recipes.filter(r => r.dish_id === p_dish).reduce((x, r) => x + r.qty * (prod(r.ingredient_id).cost || 0), 0)); if (tot > 0) d.cost = tot;
       log(c, "recette_modifiee", { plat: d.name, ingredients: (p_items || []).length, cout: tot }); },
-    gb_po_cancel({ p_id }) { const c = ctx(); caisse(c); const po = (db.pos || []).find(x => x.id === p_id && x.status === "envoye") || E("Bon de commande introuvable ou déjà traité."); po.status = "annule"; log(c, "bon_commande_annule", { numero: po.number }); },
+    gb_po_cancel({ p_id }) { const c = ctx(); stockR(c); const po = (db.pos || []).find(x => x.id === p_id && x.status === "envoye") || E("Bon de commande introuvable ou déjà traité."); po.status = "annule"; log(c, "bon_commande_annule", { numero: po.number }); },
     gb_product_save({ p_id, p_name, p_category, p_price, p_stock, p_active, p_unit, p_parent, p_doses }) {
-      const c = ctx(); caisse(c); p_name = (p_name || "").trim(); if (!p_name) E("Donnez un nom au produit.");
+      const c = ctx(); stockR(c); p_name = (p_name || "").trim(); if (!p_name) E("Donnez un nom au produit.");
       if (p_price === "" || p_price == null || +p_price < 0) E("Indiquez un prix valide.");
       if (db.products.some(p => p.name.toLowerCase() === p_name.toLowerCase() && p.id !== p_id)) E("Un produit porte déjà ce nom.");
       p_unit = (p_unit || "").trim() || "bouteille";
@@ -440,7 +468,7 @@ function DemoBackend() {
       if (p_stock != null && p_stock !== "" && +p_stock !== p.stock) { move(c, p.id, null, +p_stock - p.stock, "ajustement"); p.stock = +p_stock; }
       log(c, "produit_modifie", { produit: p_name, prix_avant: before.price, prix: +p_price, stock_avant: before.stock, stock: p.stock }); return p.id;
     },
-    gb_product_set_cost({ p_product, p_cost }) { const c = ctx(); caisse(c); if (p_cost == null || p_cost < 0) E("Indiquez un prix d’achat valide."); prod(p_product).cost = +p_cost; },
+    gb_product_set_cost({ p_product, p_cost }) { const c = ctx(); stockR(c); if (p_cost == null || p_cost < 0) E("Indiquez un prix d’achat valide."); prod(p_product).cost = +p_cost; },
     gb_expense_add({ p_day, p_category, p_label, p_amount, p_method }) {
       const c = ctx(); pdg(c); demoTier(db.bar, 2, "La comptabilité"); if (!(+p_amount > 0)) E("Indiquez un montant."); if (!(p_category || "").trim()) E("Choisissez une catégorie de dépense.");
       const e = { id: uuid(), day: p_day || bizDate(), category: p_category.trim(), label: (p_label || "").trim() || null, amount: +p_amount, method: p_method || "cash" };
@@ -472,7 +500,7 @@ function DemoBackend() {
         depenses: exs.sort((a, b) => a.day < b.day ? -1 : 1), bons_emis: sum(db.vouchers.filter(v => inM(v.issued_at)), v => v.amount), bons_en_cours: sum(db.vouchers.filter(v => v.status === "active"), v => v.amount), ca_annee: caYear };
     },
     gb_inventory({ p_counts }) {
-      const c = ctx(); caisse(c); const details = []; let loss = 0;
+      const c = ctx(); stockR(c); const details = []; let loss = 0;
       (p_counts || []).forEach(({ id, count }) => { const p = db.products.find(x => x.id === id); if (!p || count == null || count < 0 || count === p.stock) return;
         details.push({ produit: p.name, attendu: p.stock, compte: count, ecart: count - p.stock }); if (count < p.stock) loss += (p.stock - count) * p.price;
         move(c, p.id, null, count - p.stock, "inventaire"); p.stock = count; });
@@ -485,9 +513,9 @@ function DemoBackend() {
       Object.assign(db.bar, { legal_name: ln, niu: n || null, id_doc_path: p_doc_path || db.bar.id_doc_path || null, kyc_status: ln && n ? "a_verifier" : (db.bar.kyc_status || "non_renseigne") });
       log(c, "identite_bar", { raison_sociale: ln, niu: n, piece: !!p_doc_path });
     },
-    gb_product_set_alert({ p_product, p_low }) { const c = ctx(); caisse(c); if (p_low != null && p_low < 0) E("Le seuil doit être positif."); prod(p_product).low_at = p_low; },
+    gb_product_set_alert({ p_product, p_low }) { const c = ctx(); stockR(c); if (p_low != null && p_low < 0) E("Le seuil doit être positif."); prod(p_product).low_at = p_low; },
     gb_open_bottle({ p_glass, p_count }) {
-      const c = ctx(); caisse(c); const n0 = Math.trunc(+p_count || 1); if (n0 < 1 || n0 > 50) E("Nombre de bouteilles invalide.");
+      const c = ctx(); stockR(c); const n0 = Math.trunc(+p_count || 1); if (n0 < 1 || n0 > 50) E("Nombre de bouteilles invalide.");
       const g = prod(p_glass); if (!g.parent_id) E("Ce produit n’est pas vendu au verre."); const par = prod(g.parent_id);
       if (par.stock < n0) E(`Stock insuffisant : il reste ${par.stock} bouteille(s) de ${par.name}.`);
       const n = n0 * g.doses; par.stock -= n0; g.stock += n; move(c, par.id, null, -n0, "ouverture"); move(c, g.id, null, n, "ouverture");
@@ -670,7 +698,7 @@ function DemoBackend() {
       setTimeout(() => { if (db.react && db.react.messages.length === 1) { db.react.messages.push({ sender: "bismo", body: "Bien reçu, nous vérifions vos preuves. (Démo : BISMO Agency répond ici depuis sa console.)", files: null, at: now() }); save(); } }, 4000);
       return db.react.id; },
     gb_sub_request({ p_plan, p_months, p_method, p_reference, p_proof }) {
-      const c = ctx(); mgr(c); const price = { bar: 10000, resto: 20000, lounge: 35000 }[p_plan]; if (!price) E("Formule inconnue.");
+      const c = ctx(); if (c.role !== "pdg") E("Seul le PDG paie l’abonnement du bar."); const price = { bar: 10000, resto: 20000, lounge: 35000 }[p_plan]; if (!price) E("Formule inconnue.");
       if (![1, 3, 6, 12].includes(+p_months)) E("Durée invalide."); if (!["orange", "mtn"].includes(p_method)) E("Mode de paiement inconnu.");
       if ((p_reference || "").trim().length < 4 && !p_proof) E("Collez la référence du SMS ou ajoutez la capture du SMS.");
       if (db.subs.some(x => x.status === "en_attente")) E("Un paiement est déjà en cours de vérification.");
@@ -824,7 +852,7 @@ function DemoBackend() {
       const id = uuid(); db.momo.push({ id, ticket_id: t.id, status: "en_cours", at: Date.now() }); save(); return { ok: true, id, message: "Demande envoyée au téléphone du client (démo)." };
     },
     async subPush(plan, months, operator, phone) { // démo : le PDG « valide » sur son téléphone au bout de 6 secondes
-      const c = ctx(); mgr(c); const price = { bar: 10000, resto: 20000, lounge: 35000 }[plan]; if (!price) E("Formule inconnue.");
+      const c = ctx(); if (c.role !== "pdg") E("Seul le PDG paie l’abonnement du bar."); const price = { bar: 10000, resto: 20000, lounge: 35000 }[plan]; if (!price) E("Formule inconnue.");
       let ph = String(phone || "").replace(/\D/g, ""); if (ph.length === 12 && ph.startsWith("237")) ph = ph.slice(3); if (!/^6\d{8}$/.test(ph)) E("Numéro camerounais invalide (9 chiffres commençant par 6).");
       if (db.subs.some(x => x.status === "en_attente")) E("Un paiement est déjà en cours.");
       const id = uuid(), amount = price * (+months === 12 ? 10 : +months);
@@ -867,7 +895,7 @@ function DemoBackend() {
     async uploadProductPhoto(blob) { const c = ctx(); caisse(c); return await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(new Error("Photo illisible.")); r.readAsDataURL(blob); }); },
     async listPO() { db = LS.get(KEY) || db; return JSON.parse(JSON.stringify((db.pos || []).slice().reverse())); },
     // Démo : pas d'IA, un bon d'exemple « lu » avec les vraies règles de conversion (lecture.js)
-    async blRead() { db = LS.get(KEY) || db; const c = ctx(); caisse(c);
+    async blRead() { db = LS.get(KEY) || db; const c = ctx(); stockR(c); demoTier(db.bar, 2, "Le bon de livraison en photo");
       const P = db.products.filter(p => !p.parent_id && !isDish(p) && p.category !== "Cuisine" && p.unit !== "plat"), ref = re => { const i = P.findIndex(p => re.test(p.name)); return i < 0 ? null : "P" + (i + 1); };
       db.scans = db.scans || []; if (db.scans.filter(s => Date.now() - new Date(s.created_at) < 864e5).length >= 20) E("Limite atteinte : 20 photos de bons par jour. Saisissez cette livraison à la main.");
       const rep = { lisible: true, fournisseur: "Dépôt de boissons Mvog-Mbi", numero: "BL-" + (4100 + db.scans.length), date: today(), total: 117600, lignes: [
@@ -881,7 +909,7 @@ function DemoBackend() {
       return { id, ...res, demo: true }; },
     async blPhoto() { return null; },
     // Démo : « relier » ajoute le second établissement d'exemple ; créer et ouvrir un autre bar ne se font qu'en ligne
-    async groupe(action, body) { db = LS.get(KEY) || db; const c = ctx(); if (c.role !== "pdg") E("Réservé au PDG.");
+    async groupe(action, body) { db = LS.get(KEY) || db; const c = ctx(); if (c.role !== "pdg") E("Réservé au PDG."); demoTier(db.bar, 2, "La vue plusieurs établissements");
       if (action === "link") { if (!/^[0-9]{4,6}$/.test(body.pin || "")) E("Le PIN doit contenir 4 à 6 chiffres."); if (db.group) E("Cet établissement fait déjà partie de votre groupe.");
         db.group = "Établissements de " + c.name; log(c, "etablissement_relie", { etablissement: "Le Manguier Bastos" }); save(); return { ok: true, nom: "Le Manguier Bastos" }; }
       E("Dans la démo, on ne crée pas de vrai établissement. Sur l’application en ligne, il est prêt en quelques secondes avec son propre code."); },

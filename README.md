@@ -4,7 +4,7 @@ Logiciel de gestion par abonnement pour les bars, snacks, restaurants et lounges
 
 - Application : https://gescobar-cm.pages.dev · Console éditeur : https://gescobar-cm.pages.dev/console
 - Démo hors ligne : `dist/demo.html` (code `DEMO`, PIN caisse `0000`, PDG `9999`)
-- Version : 4.36 (bêta) · historique dans [CHANGELOG.md](CHANGELOG.md)
+- Version : 4.37 (bêta) · historique dans [CHANGELOG.md](CHANGELOG.md)
 
 ## Démarrer
 

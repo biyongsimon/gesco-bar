@@ -38,7 +38,7 @@ function gateS(x) { if (x && x.bar) { const b = x.bar, t = tier(b);
 { const _ld = B.load.bind(B); B.load = async (...a) => gateS(await _ld(...a)); }
 const lockCard = (min, what, why) => `<div class="card stack lockc"><div class="between"><h3>${what}</h3><span class="pill warn">${TIER_NAME[min]}</span></div>
   <p class="mu" style="margin:0">${why}</p><p style="margin:0">Cette fonction est incluse à partir de la formule <b>${TIER_NAME[min]}</b>.</p>
-  ${isMgr() ? `<button class="btn" data-a="aboPick" data-v="${min === 2 ? "resto" : "lounge"}">Voir la formule ${TIER_NAME[min]}</button>` : `<p class="mu" style="margin:0">Parlez-en au PDG ou au directeur.</p>`}</div>`;
+  ${isPdg() ? `<button class="btn" data-a="aboPick" data-v="${min === 2 ? "resto" : "lounge"}">Voir la formule ${TIER_NAME[min]}</button>` : `<p class="mu" style="margin:0">Parlez-en au PDG : il change de formule depuis la rubrique Abonnement.</p>`}</div>`;
 const OBX = "gesco-outbox", SNAP = "gesco-snapshot";
 let S = null;
 const V = { screen: "boot", ltab: "staff", code: LS.get("gesco-code", CFG.mode === "demo" ? "DEMO" : ""), list: null, pick: null, pin: "",

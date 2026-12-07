@@ -23,3 +23,10 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
 .kcard.haskept{border-color:var(--warn);box-shadow:0 0 0 2px color-mix(in srgb,var(--warn) 30%,transparent)}
 .kwall{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
 .ktabs b{margin-left:4px}
+
+/* Argent du marché (cuisinier et caisse) */
+.mk-adv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mk-adv > div { background: var(--sunk); border-radius: 12px; padding: 10px 12px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mk-adv .mu { font-size: 12px; line-height: 1.25; }
+.mk-adv b { font-size: 15px; line-height: 1.2; overflow-wrap: anywhere; }
+.mk-adv > div { padding: 9px 10px; }

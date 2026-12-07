@@ -252,7 +252,8 @@ create table public.expenses (
   amount integer not null,
   method text default 'cash'::text not null,
   created_by uuid,
-  created_at timestamp with time zone default now() not null
+  created_at timestamp with time zone default now() not null,
+  advance_id uuid
 );
 
 create table public.feedback (
@@ -350,6 +351,20 @@ create table public.leave_requests (
   decided_at timestamp with time zone,
   created_at timestamp with time zone default now() not null
 );
+
+create table public.market_advances (
+  id uuid default gen_random_uuid() not null,
+  bar_id uuid not null,
+  cook_id uuid not null,
+  amount integer not null,
+  returned integer,
+  status text default 'ouverte'::text not null,
+  created_by uuid,
+  created_at timestamp with time zone default now() not null,
+  closed_by uuid,
+  closed_at timestamp with time zone
+);
+comment on table public.market_advances is 'Argent du marché remis par la caissière au cuisinier (sort du tiroir), puis soldé avec la monnaie rendue.';
 
 create table public.momo_requests (
   id uuid default gen_random_uuid() not null,
@@ -796,7 +811,7 @@ alter table public.door_entries add constraint door_entries_pkey PRIMARY KEY (id
 alter table public.door_entries add constraint door_entries_qty_check CHECK (((qty >= 1) AND (qty <= 500)));
 alter table public.door_entries add constraint door_entries_unit_price_check CHECK (((unit_price >= 0) AND (unit_price <= 1000000)));
 alter table public.expenses add constraint expenses_amount_check CHECK ((amount > 0));
-alter table public.expenses add constraint expenses_method_check CHECK ((method = ANY (ARRAY['cash'::text, 'momo'::text, 'banque'::text, 'tiroir'::text])));
+alter table public.expenses add constraint expenses_method_check CHECK ((method = ANY (ARRAY['cash'::text, 'momo'::text, 'banque'::text, 'tiroir'::text, 'avance'::text])));
 alter table public.expenses add constraint expenses_pkey PRIMARY KEY (id);
 alter table public.feedback add constraint feedback_message_check CHECK (((message IS NULL) OR (length(message) <= 2000)));
 alter table public.feedback add constraint feedback_pkey PRIMARY KEY (id);
@@ -819,6 +834,10 @@ alter table public.kitchen_orders add constraint kitchen_orders_status_check CHE
 alter table public.leave_requests add constraint leave_requests_check CHECK ((day_to >= day_from));
 alter table public.leave_requests add constraint leave_requests_pkey PRIMARY KEY (id);
 alter table public.leave_requests add constraint leave_requests_status_check CHECK ((status = ANY (ARRAY['en_attente'::text, 'acceptee'::text, 'refusee'::text])));
+alter table public.market_advances add constraint market_advances_amount_check CHECK (((amount > 0) AND (amount <= 5000000)));
+alter table public.market_advances add constraint market_advances_pkey PRIMARY KEY (id);
+alter table public.market_advances add constraint market_advances_returned_check CHECK ((returned >= 0));
+alter table public.market_advances add constraint market_advances_status_check CHECK ((status = ANY (ARRAY['ouverte'::text, 'soldee'::text])));
 alter table public.momo_requests add constraint momo_requests_operator_check CHECK ((operator = ANY (ARRAY['orange'::text, 'mtn'::text, 'lien'::text])));
 alter table public.momo_requests add constraint momo_requests_pkey PRIMARY KEY (id);
 alter table public.momo_requests add constraint momo_requests_status_check CHECK ((status = ANY (ARRAY['en_cours'::text, 'reussi'::text, 'echoue'::text])));
@@ -952,6 +971,7 @@ alter table public.door_entries add constraint door_entries_bar_id_fkey FOREIGN 
 alter table public.door_entries add constraint door_entries_created_by_fkey FOREIGN KEY (created_by) REFERENCES staff(id);
 alter table public.door_entries add constraint door_entries_day_id_fkey FOREIGN KEY (day_id) REFERENCES service_days(id);
 alter table public.door_entries add constraint door_entries_remittance_id_fkey FOREIGN KEY (remittance_id) REFERENCES remittances(id) ON DELETE SET NULL;
+alter table public.expenses add constraint expenses_advance_id_fkey FOREIGN KEY (advance_id) REFERENCES market_advances(id);
 alter table public.expenses add constraint expenses_bar_id_fkey FOREIGN KEY (bar_id) REFERENCES bars(id) ON DELETE CASCADE;
 alter table public.expenses add constraint expenses_created_by_fkey FOREIGN KEY (created_by) REFERENCES staff(id);
 alter table public.feedback add constraint feedback_bar_id_fkey FOREIGN KEY (bar_id) REFERENCES bars(id) ON DELETE CASCADE;
@@ -973,6 +993,10 @@ alter table public.kitchen_orders add constraint kitchen_orders_waitress_id_fkey
 alter table public.leave_requests add constraint leave_requests_bar_id_fkey FOREIGN KEY (bar_id) REFERENCES bars(id) ON DELETE CASCADE;
 alter table public.leave_requests add constraint leave_requests_decided_by_fkey FOREIGN KEY (decided_by) REFERENCES staff(id);
 alter table public.leave_requests add constraint leave_requests_staff_id_fkey FOREIGN KEY (staff_id) REFERENCES staff(id) ON DELETE CASCADE;
+alter table public.market_advances add constraint market_advances_bar_id_fkey FOREIGN KEY (bar_id) REFERENCES bars(id) ON DELETE CASCADE;
+alter table public.market_advances add constraint market_advances_closed_by_fkey FOREIGN KEY (closed_by) REFERENCES staff(id);
+alter table public.market_advances add constraint market_advances_cook_id_fkey FOREIGN KEY (cook_id) REFERENCES staff(id);
+alter table public.market_advances add constraint market_advances_created_by_fkey FOREIGN KEY (created_by) REFERENCES staff(id);
 alter table public.momo_requests add constraint momo_requests_bar_id_fkey FOREIGN KEY (bar_id) REFERENCES bars(id) ON DELETE CASCADE;
 alter table public.momo_requests add constraint momo_requests_staff_id_fkey FOREIGN KEY (staff_id) REFERENCES staff(id);
 alter table public.momo_requests add constraint momo_requests_ticket_id_fkey FOREIGN KEY (ticket_id) REFERENCES tickets(id) ON DELETE CASCADE;
@@ -1067,6 +1091,7 @@ CREATE INDEX door_entries_created_by_idx ON public.door_entries USING btree (cre
 CREATE INDEX door_entries_day ON public.door_entries USING btree (bar_id, day_id);
 CREATE INDEX door_entries_day_id_idx ON public.door_entries USING btree (day_id);
 CREATE INDEX door_entries_remittance_id_idx ON public.door_entries USING btree (remittance_id);
+CREATE INDEX expenses_advance_idx ON public.expenses USING btree (advance_id) WHERE (advance_id IS NOT NULL);
 CREATE INDEX expenses_bar_day ON public.expenses USING btree (bar_id, day);
 CREATE INDEX expenses_creator ON public.expenses USING btree (created_by);
 CREATE INDEX feedback_bar ON public.feedback USING btree (bar_id, created_at DESC);
@@ -1086,6 +1111,8 @@ CREATE INDEX kitchen_orders_waitress_id_idx ON public.kitchen_orders USING btree
 CREATE INDEX leave_bar_status ON public.leave_requests USING btree (bar_id, status);
 CREATE INDEX leave_decided_by ON public.leave_requests USING btree (decided_by);
 CREATE INDEX leave_staff ON public.leave_requests USING btree (staff_id);
+CREATE INDEX market_advances_bar_idx ON public.market_advances USING btree (bar_id, status, created_at DESC);
+CREATE UNIQUE INDEX market_advances_one_open ON public.market_advances USING btree (cook_id) WHERE (status = 'ouverte'::text);
 CREATE INDEX momo_requests_bar ON public.momo_requests USING btree (bar_id);
 CREATE INDEX momo_requests_staff ON public.momo_requests USING btree (staff_id);
 CREATE INDEX momo_requests_ticket ON public.momo_requests USING btree (ticket_id);
@@ -1162,6 +1189,7 @@ alter table public.invoices enable row level security;
 alter table public.kept_bottles enable row level security;
 alter table public.kitchen_orders enable row level security;
 alter table public.leave_requests enable row level security;
+alter table public.market_advances enable row level security;
 alter table public.momo_requests enable row level security;
 alter table public.packaging_moves enable row level security;
 alter table public.packagings enable row level security;
@@ -1297,6 +1325,16 @@ create policy produits_insert on storage.objects as permissive for insert to aut
   with check (((bucket_id = 'produits'::text) AND ((storage.foldername(name))[1] = (( SELECT gb_private.bar() AS bar))::text) AND ( SELECT gb_private.is_caisse() AS is_caisse)));
 
 -- ── Fonctions ──
+
+-- gb_private.advance_spent(p_id uuid) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION gb_private.advance_spent(p_id uuid)
+ RETURNS integer
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select coalesce(sum(amount), 0)::int from public.expenses where advance_id = p_id $function$
+;
 
 -- gb_private.bar() · exécutable par : authenticated
 CREATE OR REPLACE FUNCTION gb_private.bar()
@@ -1909,6 +1947,17 @@ begin
 end $function$
 ;
 
+-- gb_private.need_stock(r text) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION gb_private.need_stock(r text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+begin
+  if r is null or r not in ('caisse', 'directeur', 'pdg') then raise exception 'Action réservée à la caisse et à la direction.' using errcode = '42501'; end if;
+end $function$
+;
+
 -- gb_private.need_tier(p_bar uuid, p_min integer, p_label text) · exécutable par : service role uniquement
 CREATE OR REPLACE FUNCTION gb_private.need_tier(p_bar uuid, p_min integer, p_label text)
  RETURNS void
@@ -2401,7 +2450,9 @@ CREATE OR REPLACE FUNCTION gb_private.tiroir_out(p_bar uuid, p_since timestamp w
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select coalesce(sum(amount), 0)::int from public.expenses where bar_id = p_bar and method = 'tiroir' and created_at >= p_since $function$
+  select (coalesce((select sum(amount) from public.expenses where bar_id = p_bar and method = 'tiroir' and created_at >= p_since), 0)
+        + coalesce((select sum(amount) from public.market_advances where bar_id = p_bar and created_at >= p_since), 0)
+        - coalesce((select sum(returned) from public.market_advances where bar_id = p_bar and status = 'soldee' and closed_at >= p_since), 0))::int $function$
 ;
 
 -- gb_private.vigilance(p_bar uuid, p_from date, p_to date) · exécutable par : service role uniquement
@@ -2542,7 +2593,8 @@ CREATE OR REPLACE FUNCTION gb_private.wa_morning()
 AS $function$
 declare b record; y date := gb_private.biz_date() - 1; v jsonb; items text[]; w jsonb; a jsonb;
 begin
-  for b in select distinct br.id, br.name from public.bars br join public.wa_links l on l.bar_id = br.id and l.notify where not br.suspended loop
+  for b in select distinct br.id, br.name from public.bars br join public.wa_links l on l.bar_id = br.id and l.notify
+           where not br.suspended and coalesce(gb_private.plan_tier(br.id), 9) >= 2 loop
     v := gb_private.vigilance(b.id, y, y); items := array[]::text[];
     for a in select e.value from jsonb_array_elements(v->'anomalies') e loop items := items || (a->>'texte'); end loop;
     for w in select e.value from jsonb_array_elements(v->'serveuses') e loop
@@ -2607,7 +2659,7 @@ CREATE OR REPLACE FUNCTION gb_private.wa_who(p_phone text)
 AS $function$
   select jsonb_build_object('staff_id', s.id, 'nom', s.name, 'role', s.role, 'bar_id', b.id, 'bar', b.name, 'group_id', b.group_id, 'notify', l.notify)
   from public.wa_links l join public.staff s on s.id = l.staff_id and s.active join public.bars b on b.id = s.bar_id
-  where l.phone = p_phone and s.role in ('pdg', 'directeur')
+  where l.phone = p_phone and s.role in ('pdg', 'directeur') and coalesce(gb_private.plan_tier(b.id), 9) >= 2
 $function$
 ;
 
@@ -2977,10 +3029,16 @@ end $function$
 -- public.gb_admin_group_link(p_user uuid, p_bar uuid) · exécutable par : service role uniquement
 CREATE OR REPLACE FUNCTION public.gb_admin_group_link(p_user uuid, p_bar uuid)
  RETURNS jsonb
- LANGUAGE sql
+ LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$ select gb_private.group_attach(p_user, p_bar) $function$
+AS $function$
+declare me record;
+begin
+  select * into me from gb_private.group_caller(p_user) as (sid uuid, sname text, bid uuid, bname text, gid uuid);
+  perform gb_private.need_tier(me.bid, 2, 'La vue plusieurs établissements');
+  return gb_private.group_attach(p_user, p_bar);
+end $function$
 ;
 
 -- public.gb_admin_group_new_bar(p_user uuid, p_new_user uuid, p_name text, p_city text, p_pin text) · exécutable par : service role uniquement
@@ -2992,7 +3050,7 @@ CREATE OR REPLACE FUNCTION public.gb_admin_group_new_bar(p_user uuid, p_new_user
 AS $function$
 declare me record; r jsonb; mail text;
 begin
-  select * into me from gb_private.group_caller(p_user) as (sid uuid, sname text, bid uuid, bname text, gid uuid);
+  select * into me from gb_private.group_caller(p_user) as (sid uuid, sname text, bid uuid, bname text, gid uuid); perform gb_private.need_tier(me.bid, 2, 'La vue plusieurs établissements');
   if me.gid is not null and (select count(*) from public.bars where group_id = me.gid) >= 10 then
     raise exception 'Un groupe compte au plus 10 établissements. Contactez BISMO Agency.';
   end if;
@@ -3015,7 +3073,7 @@ CREATE OR REPLACE FUNCTION public.gb_admin_group_target(p_user uuid, p_bar uuid)
 AS $function$
 declare me record; t public.bars; u uuid; tsid uuid;
 begin
-  select * into me from gb_private.group_caller(p_user) as (sid uuid, sname text, bid uuid, bname text, gid uuid);
+  select * into me from gb_private.group_caller(p_user) as (sid uuid, sname text, bid uuid, bname text, gid uuid); perform gb_private.need_tier(me.bid, 2, 'La vue plusieurs établissements');
   select * into t from public.bars where id = p_bar;
   if not found or me.gid is null or t.group_id is distinct from me.gid then raise exception 'Cet établissement ne fait pas partie de votre groupe.'; end if;
   if t.id = me.bid then raise exception 'Vous êtes déjà dans cet établissement.'; end if;
@@ -3348,7 +3406,7 @@ AS $function$
 declare s public.staff; b public.bars; price int; total int; ph text; v_id uuid; tst boolean;
 begin
   select * into s from public.staff where user_id = p_user and active;
-  if not found or s.role not in ('pdg', 'directeur') then raise exception 'Réservé au PDG et au directeur.'; end if;
+  if not found or s.role <> 'pdg' then raise exception 'Seul le PDG paie l''abonnement du bar.'; end if;
   select * into b from public.bars where id = s.bar_id;
   if b.suspended then raise exception 'Ce bar est suspendu par BISMO Agency. Contactez BISMO Agency.'; end if;
   price := case when p_plan in ('bar', 'resto', 'lounge') then gb_private.plan_price(p_plan) end;
@@ -3563,7 +3621,7 @@ CREATE OR REPLACE FUNCTION public.gb_appro(p_product uuid, p_qty integer, p_unit
 AS $function$
 declare c record; p public.products; uc int;
 begin
-  select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
+  select * into c from gb_private.ctx(); perform gb_private.need_stock(c.srole);
   if coalesce(p_qty, 0) <= 0 then raise exception 'La quantité doit être positive.'; end if;
   if p_unit_cost is not null and p_unit_cost < 0 then raise exception 'Prix d''achat invalide.'; end if;
   update public.products set stock = stock + p_qty, cost = coalesce(p_unit_cost, cost) where id = p_product and bar_id = c.bid returning * into p;
@@ -3704,7 +3762,7 @@ CREATE OR REPLACE FUNCTION public.gb_bl_apply(p_scan uuid, p_supplier text, p_it
 AS $function$
 declare c record; sc public.delivery_scans; it jsonb; p public.products; q int; uc int; got jsonb := '[]'::jsonb; tot int := 0;
 begin
-  select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
+  select * into c from gb_private.ctx(); perform gb_private.need_stock(c.srole);
   select * into sc from public.delivery_scans where id = p_scan and bar_id = c.bid for update;
   if not found then raise exception 'Bon de livraison introuvable.'; end if;
   if sc.status = 'applique' then raise exception 'Ce bon de livraison est déjà ajouté au stock.'; end if;
@@ -3739,7 +3797,7 @@ CREATE OR REPLACE FUNCTION public.gb_bl_link_po(p_scan uuid, p_po uuid)
 AS $function$
 declare c record;
 begin
-  select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
+  select * into c from gb_private.ctx(); perform gb_private.need_stock(c.srole);
   update public.delivery_scans d set status = 'applique', po_id = po.id, items = po.items, total = po.total, applied_at = now(), applied_by = c.sid,
     supplier = coalesce(po.supplier, d.supplier)
   from public.purchase_orders po
@@ -3759,7 +3817,7 @@ CREATE OR REPLACE FUNCTION public.gb_bl_start()
 AS $function$
 declare c record; n int; sid uuid; b public.bars;
 begin
-  select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
+  select * into c from gb_private.ctx(); perform gb_private.need_stock(c.srole); perform gb_private.need_tier(c.bid, 2, 'Le bon de livraison en photo');
   select count(*) into n from public.delivery_scans where bar_id = c.bid and created_at > now() - interval '24 hours';
   if n >= 20 then raise exception 'Limite atteinte : 20 photos de bons par jour. Saisissez cette livraison à la main.'; end if;
   insert into public.delivery_scans(bar_id, created_by) values (c.bid, c.sid) returning id into sid;
@@ -4181,7 +4239,7 @@ AS $function$
 declare c record; g public.bar_groups;
 begin
   select * into c from gb_private.ctx();
-  if c.srole <> 'pdg' then raise exception 'Réservé au PDG.'; end if;
+  if c.srole <> 'pdg' then raise exception 'Réservé au PDG.'; end if; perform gb_private.need_tier(c.bid, 2, 'La vue plusieurs établissements');
   select bg.* into g from public.bar_groups bg join public.bars b on b.group_id = bg.id where b.id = c.bid;
   return jsonb_build_object('groupe', case when g.id is null then null else jsonb_build_object('id', g.id, 'nom', g.name) end, 'ici', c.bid,
     'bars', coalesce((select jsonb_agg(gb_private.bar_summary(b.id) order by b.id <> c.bid, b.name)
@@ -4199,7 +4257,7 @@ AS $function$
 declare c record; g uuid;
 begin
   select * into c from gb_private.ctx();
-  if c.srole <> 'pdg' then raise exception 'Réservé au PDG.'; end if;
+  if c.srole <> 'pdg' then raise exception 'Réservé au PDG.'; end if; perform gb_private.need_tier(c.bid, 2, 'La vue plusieurs établissements');
   select group_id into g from public.bars where id = c.bid;
   if g is null then raise exception 'Vous n''avez pas encore de groupe.'; end if;
   if length(trim(coalesce(p_name, ''))) not between 1 and 60 then raise exception 'Nom du groupe : 1 à 60 caractères.'; end if;
@@ -4271,7 +4329,7 @@ CREATE OR REPLACE FUNCTION public.gb_inventory(p_counts jsonb)
 AS $function$
 declare c record; r record; p public.products; n int := 0; gaps jsonb := '[]'::jsonb; loss int := 0;
 begin
-  select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
+  select * into c from gb_private.ctx(); perform gb_private.need_stock(c.srole);
   for r in select (e->>'id')::uuid as id, (e->>'count')::int as cnt from jsonb_array_elements(coalesce(p_counts, '[]'::jsonb)) e loop
     if r.cnt is null or r.cnt < 0 then continue; end if;
     select * into p from public.products where id = r.id and bar_id = c.bid for update;
@@ -4536,31 +4594,91 @@ end $function$
 ;
 
 -- public.gb_market_add(p_items jsonb, p_method text) · exécutable par : authenticated
-CREATE OR REPLACE FUNCTION public.gb_market_add(p_items jsonb, p_method text DEFAULT 'cash'::text)
+CREATE OR REPLACE FUNCTION public.gb_market_add(p_items jsonb, p_method text DEFAULT NULL::text)
  RETURNS integer
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-declare c record; it jsonb; n int := 0; tot int := 0; a text; m int; meth text;
+declare c record; it jsonb; n int := 0; tot int := 0; a text; m int; meth text; o public.market_advances; sp int;
 begin
   select * into c from gb_private.ctx();
-  if c.srole not in ('cuisine', 'caisse', 'pdg', 'directeur') then raise exception 'Action réservée à la cuisine, la caisse et la direction.'; end if;
-  meth := case when p_method in ('cash', 'momo', 'tiroir') then p_method else 'cash' end;
-  if meth = 'tiroir' and c.srole not in ('caisse', 'pdg', 'directeur') then raise exception 'Seule la caisse peut payer avec l''argent du tiroir.'; end if;
-  if meth = 'tiroir' and not exists (select 1 from public.service_days where bar_id = c.bid and status = 'open') then
-    raise exception 'Aucune journée de service ouverte : le tiroir n''a pas encore d''espèces.'; end if;
+  if c.srole <> 'cuisine' then raise exception 'Les courses du marché sont saisies par le cuisinier.'; end if;
+  perform gb_private.need_tier(c.bid, 2, 'Le module Cuisine');
+  select * into o from public.market_advances where cook_id = c.sid and status = 'ouverte';
+  meth := case when p_method in ('avance', 'cash', 'momo') then p_method when o.id is not null then 'avance' else 'cash' end;
+  if meth = 'avance' and o.id is null then raise exception 'Vous n''avez pas d''argent du marché reçu de la caisse : choisissez « Mon argent » ou Mobile Money.'; end if;
   if jsonb_typeof(coalesce(p_items, '[]'::jsonb)) <> 'array' or jsonb_array_length(p_items) = 0 or jsonb_array_length(p_items) > 60 then raise exception 'Ajoutez au moins un article.'; end if;
   for it in select * from jsonb_array_elements(p_items) loop
     a := left(trim(coalesce(it->>'a', '')), 60); m := (it->>'m')::int;
     if a = '' then raise exception 'Indiquez l''article acheté.'; end if;
     if m is null or m <= 0 then raise exception 'Indiquez le montant de « % ».', a; end if;
-    insert into public.expenses(bar_id, day, category, label, amount, method, created_by)
-    values (c.bid, gb_private.biz_date(), 'Courses du marché', a || coalesce(' · ' || nullif(left(trim(coalesce(it->>'q', '')), 40), ''), ''), m, meth, c.sid);
-    n := n + 1; tot := tot + m;
+    tot := tot + m;
   end loop;
-  perform gb_private.log(c.bid, c.sid, 'courses_marche', jsonb_build_object('articles', n, 'total', tot, 'tiroir', meth = 'tiroir'));
+  if meth = 'avance' then
+    sp := gb_private.advance_spent(o.id);
+    if sp + tot > o.amount then raise exception 'Ces achats (%) dépassent l''argent reçu de la caisse : il reste %. Mettez le surplus en « Mon argent ».',
+      gb_private.fcfa(tot), gb_private.fcfa(o.amount - sp); end if;
+  end if;
+  for it in select * from jsonb_array_elements(p_items) loop
+    a := left(trim(coalesce(it->>'a', '')), 60); m := (it->>'m')::int;
+    insert into public.expenses(bar_id, day, category, label, amount, method, created_by, advance_id)
+    values (c.bid, gb_private.biz_date(), 'Courses du marché', a || coalesce(' · ' || nullif(left(trim(coalesce(it->>'q', '')), 40), ''), ''), m, meth, c.sid,
+            case when meth = 'avance' then o.id end);
+    n := n + 1;
+  end loop;
+  perform gb_private.log(c.bid, c.sid, 'courses_marche', jsonb_build_object('articles', n, 'total', tot, 'argent_caisse', meth = 'avance'));
   return n;
+end $function$
+;
+
+-- public.gb_market_advance_close(p_id uuid, p_returned integer) · exécutable par : authenticated
+CREATE OR REPLACE FUNCTION public.gb_market_advance_close(p_id uuid, p_returned integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare c record; o public.market_advances; sp int; ex int; ec int; nm text;
+begin
+  select * into c from gb_private.ctx();
+  if c.srole <> 'caisse' then raise exception 'Seule la caissière reçoit la monnaie du marché.'; end if;
+  select * into o from public.market_advances where id = p_id and bar_id = c.bid for update;
+  if not found then raise exception 'Argent du marché introuvable.'; end if;
+  if o.status <> 'ouverte' then raise exception 'Déjà soldé.'; end if;
+  if not exists (select 1 from public.service_days where bar_id = c.bid and status = 'open') then
+    raise exception 'Ouvrez la journée pour remettre la monnaie dans le tiroir.'; end if;
+  if p_returned is null or p_returned < 0 or p_returned > o.amount then raise exception 'Monnaie rendue : entre 0 et %.', gb_private.fcfa(o.amount); end if;
+  sp := gb_private.advance_spent(o.id); ex := o.amount - sp; ec := p_returned - ex;
+  update public.market_advances set status = 'soldee', returned = p_returned, closed_by = c.sid, closed_at = now() where id = o.id;
+  select name into nm from public.staff where id = o.cook_id;
+  perform gb_private.log(c.bid, c.sid, 'argent_marche_solde', jsonb_build_object('cuisinier', nm, 'remis', o.amount, 'achats', sp, 'attendu', ex, 'rendu', p_returned, 'ecart', ec));
+  return jsonb_build_object('remis', o.amount, 'achats', sp, 'attendu', ex, 'rendu', p_returned, 'ecart', ec);
+end $function$
+;
+
+-- public.gb_market_advance(p_cook uuid, p_amount integer) · exécutable par : authenticated
+CREATE OR REPLACE FUNCTION public.gb_market_advance(p_cook uuid, p_amount integer)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare c record; ck public.staff; o public.market_advances; nid uuid;
+begin
+  select * into c from gb_private.ctx();
+  if c.srole <> 'caisse' then raise exception 'Seule la caissière remet l''argent du marché.'; end if;
+  perform gb_private.need_tier(c.bid, 2, 'Le module Cuisine');
+  if not exists (select 1 from public.service_days where bar_id = c.bid and status = 'open') then
+    raise exception 'Aucune journée de service ouverte : le tiroir n''a pas encore d''espèces.'; end if;
+  select * into ck from public.staff where id = p_cook and bar_id = c.bid and role = 'cuisine' and active;
+  if not found then raise exception 'Choisissez le cuisinier qui part au marché.'; end if;
+  if p_amount is null or p_amount < 100 or p_amount > 5000000 then raise exception 'Indiquez le montant remis (au moins 100 FCFA).'; end if;
+  select * into o from public.market_advances where cook_id = ck.id and status = 'ouverte';
+  if found then raise exception '% a déjà % d''argent du marché à solder : recevez d''abord sa monnaie.', ck.name, gb_private.fcfa(o.amount); end if;
+  insert into public.market_advances(bar_id, cook_id, amount, created_by) values (c.bid, ck.id, p_amount, c.sid) returning id into nid;
+  perform gb_private.log(c.bid, c.sid, 'argent_marche_remis', jsonb_build_object('cuisinier', ck.name, 'montant', p_amount));
+  return nid;
 end $function$
 ;
 
@@ -4576,8 +4694,10 @@ begin
   select * into c from gb_private.ctx();
   select * into e from public.expenses where id = p_id and bar_id = c.bid and category = 'Courses du marché';
   if not found then raise exception 'Achat introuvable.'; end if;
-  if not (c.srole in ('caisse', 'pdg') or e.created_by = c.sid) then raise exception 'Seule la personne qui l''a saisi ou la caisse peut le retirer.'; end if;
+  if not (c.srole = 'pdg' or e.created_by = c.sid) then raise exception 'Seul le cuisinier qui l''a saisi peut le retirer.'; end if;
   if e.day < gb_private.biz_date() and c.srole <> 'pdg' then raise exception 'Seul le PDG corrige les achats des jours passés.'; end if;
+  if e.advance_id is not null and exists (select 1 from public.market_advances where id = e.advance_id and status = 'soldee') then
+    raise exception 'Cet argent du marché est déjà soldé avec la caissière : l''achat ne peut plus être retiré.'; end if;
   if e.method = 'tiroir' then
     select * into d from public.service_days where bar_id = c.bid and status = 'open';
     if d.id is null or e.created_at < d.opened_at then raise exception 'Cet achat payé avec le tiroir appartient à une journée clôturée : il ne peut plus être retiré.'; end if;
@@ -4600,10 +4720,16 @@ begin
   if c.srole not in ('cuisine', 'caisse', 'pdg', 'directeur') then raise exception 'Action réservée à la cuisine, la caisse et la direction.'; end if;
   select * into d from public.service_days where bar_id = c.bid and status = 'open';
   return jsonb_build_object('day', dd, 'items', coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'label', e.label, 'amount', e.amount, 'method', e.method,
-      'by', (select name from public.staff where id = e.created_by), 'at', e.created_at) order by e.created_at)
+      'by', (select name from public.staff where id = e.created_by), 'at', e.created_at, 'advance_id', e.advance_id) order by e.created_at)
     from public.expenses e where e.bar_id = c.bid and e.category = 'Courses du marché' and e.day = dd), '[]'::jsonb),
     'week', (select coalesce(sum(amount), 0) from public.expenses where bar_id = c.bid and category = 'Courses du marché' and day > dd - 7 and day <= dd),
-    'tiroir_jour', case when d.id is null then 0 else gb_private.tiroir_out(c.bid, d.opened_at) end);
+    'tiroir_jour', case when d.id is null then 0 else gb_private.tiroir_out(c.bid, d.opened_at) end,
+    'avances', coalesce((select jsonb_agg(jsonb_build_object('id', a.id, 'cook_id', a.cook_id, 'cuisinier', s.name, 'montant', a.amount,
+        'achats', gb_private.advance_spent(a.id), 'rendu', a.returned, 'statut', a.status, 'le', a.created_at, 'solde_le', a.closed_at,
+        'ecart', case when a.status = 'soldee' then a.returned - (a.amount - gb_private.advance_spent(a.id)) end) order by a.created_at desc)
+      from public.market_advances a join public.staff s on s.id = a.cook_id
+      where a.bar_id = c.bid and (c.srole <> 'cuisine' or a.cook_id = c.sid)
+        and (a.status = 'ouverte' or a.closed_at >= coalesce(d.opened_at, now() - interval '18 hours'))), '[]'::jsonb));
 end $function$
 ;
 
@@ -4633,7 +4759,7 @@ CREATE OR REPLACE FUNCTION public.gb_open_bottle(p_glass uuid, p_count integer)
 AS $function$
 declare c record; g public.products; par public.products; n int;
 begin
-  select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
+  select * into c from gb_private.ctx(); perform gb_private.need_stock(c.srole);
   p_count := coalesce(p_count, 1);
   if p_count < 1 or p_count > 50 then raise exception 'Nombre de bouteilles invalide.'; end if;
   select * into g from public.products where id = p_glass and bar_id = c.bid for update;
@@ -5229,7 +5355,7 @@ CREATE OR REPLACE FUNCTION public.gb_po_cancel(p_id uuid)
 AS $function$
 declare c record; po public.purchase_orders;
 begin
-  select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
+  select * into c from gb_private.ctx(); perform gb_private.need_stock(c.srole);
   update public.purchase_orders set status = 'annule' where id = p_id and bar_id = c.bid and status = 'envoye' returning * into po;
   if po.id is null then raise exception 'Bon de commande introuvable ou déjà traité.'; end if;
   perform gb_private.log(c.bid, c.sid, 'bon_commande_annule', jsonb_build_object('numero', po.number));
@@ -5245,7 +5371,7 @@ CREATE OR REPLACE FUNCTION public.gb_po_create(p_supplier text, p_phone text, p_
 AS $function$
 declare c record; it jsonb; p public.products; items jsonb := '[]'::jsonb; tot int := 0; q int; uc int; n int; nid uuid;
 begin
-  select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
+  select * into c from gb_private.ctx(); perform gb_private.need_stock(c.srole);
   if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then raise exception 'Ajoutez au moins un produit au bon de commande.'; end if;
   for it in select * from jsonb_array_elements(p_items) loop
     q := coalesce((it->>'q')::int, 0); if q <= 0 then continue; end if; if q > 100000 then raise exception 'Quantité trop élevée.'; end if;
@@ -5295,7 +5421,7 @@ CREATE OR REPLACE FUNCTION public.gb_po_receive(p_id uuid, p_items jsonb)
 AS $function$
 declare c record; po public.purchase_orders; it jsonb; p public.products; q int; uc int; got jsonb := '[]'::jsonb; tot int := 0;
 begin
-  select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
+  select * into c from gb_private.ctx(); perform gb_private.need_stock(c.srole);
   select * into po from public.purchase_orders where id = p_id and bar_id = c.bid for update;
   if not found then raise exception 'Bon de commande introuvable.'; end if;
   if po.status <> 'envoye' then raise exception 'Ce bon de commande est déjà %.', case po.status when 'recu' then 'reçu' else 'annulé' end; end if;
@@ -5322,7 +5448,7 @@ CREATE OR REPLACE FUNCTION public.gb_product_image(p_id uuid, p_image text)
 AS $function$
 declare c record; p public.products;
 begin
-  select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
+  select * into c from gb_private.ctx(); perform gb_private.need_stock(c.srole);
   p_image := nullif(trim(coalesce(p_image, '')), '');
   if p_image is not null and not (p_image ~ '^c:[a-z0-9-]{1,40}$'
       or (p_image ~ '^[0-9a-f-]{36}/[A-Za-z0-9._-]{1,80}\.(webp|jpe?g|png)$' and split_part(p_image, '/', 1) = c.bid::text)) then
@@ -5343,7 +5469,7 @@ CREATE OR REPLACE FUNCTION public.gb_product_night(p_id uuid, p_price integer)
 AS $function$
 declare c record; p public.products;
 begin
-  select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
+  select * into c from gb_private.ctx(); perform gb_private.need_stock(c.srole);
   if p_price is not null and p_price < 0 then raise exception 'Prix invalide.'; end if;
   update public.products set night_price = p_price where id = p_id and bar_id = c.bid returning * into p;
   if p.id is null then raise exception 'Produit introuvable.'; end if;
@@ -5360,7 +5486,7 @@ CREATE OR REPLACE FUNCTION public.gb_product_rule(p_id uuid, p_min integer, p_pa
 AS $function$
 declare c record; p public.products;
 begin
-  select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
+  select * into c from gb_private.ctx(); perform gb_private.need_stock(c.srole);
   if p_min is not null and (p_min < 0 or p_min > 100000) then raise exception 'Stock minimum invalide.'; end if;
   if p_pack is not null and (p_pack < 1 or p_pack > 500) then raise exception 'Taille du casier invalide.'; end if;
   update public.products set reorder_min = nullif(p_min, 0), pack = p_pack where id = p_id and bar_id = c.bid returning * into p;
@@ -5378,7 +5504,7 @@ CREATE OR REPLACE FUNCTION public.gb_product_save(p_id uuid, p_name text, p_cate
 AS $function$
 declare c record; p public.products; par public.products; nid uuid;
 begin
-  select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
+  select * into c from gb_private.ctx(); perform gb_private.need_stock(c.srole);
   p_name := nullif(trim(p_name), '');
   if p_name is null then raise exception 'Donnez un nom au produit.'; end if;
   if coalesce(p_price, -1) < 0 then raise exception 'Indiquez un prix valide.'; end if;
@@ -5429,7 +5555,7 @@ CREATE OR REPLACE FUNCTION public.gb_product_set_alert(p_product uuid, p_low int
 AS $function$
 declare c record;
 begin
-  select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
+  select * into c from gb_private.ctx(); perform gb_private.need_stock(c.srole);
   if p_low is not null and p_low < 0 then raise exception 'Le seuil doit être positif.'; end if;
   update public.products set low_at = p_low where id = p_product and bar_id = c.bid;
 end $function$
@@ -5444,7 +5570,7 @@ CREATE OR REPLACE FUNCTION public.gb_product_set_cost(p_product uuid, p_cost int
 AS $function$
 declare c record;
 begin
-  select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
+  select * into c from gb_private.ctx(); perform gb_private.need_stock(c.srole);
   if coalesce(p_cost, -1) < 0 then raise exception 'Indiquez un prix d''achat valide.'; end if;
   update public.products set cost = p_cost where id = p_product and bar_id = c.bid;
 end $function$
@@ -5551,7 +5677,7 @@ CREATE OR REPLACE FUNCTION public.gb_recipe_set(p_dish uuid, p_items jsonb)
 AS $function$
 declare c record; d public.products; it jsonb; q numeric; n int := 0; tot numeric;
 begin
-  select * into c from gb_private.ctx(); perform gb_private.need_caisse(c.srole);
+  select * into c from gb_private.ctx(); perform gb_private.need_stock(c.srole);
   select * into d from public.products where id = p_dish and bar_id = c.bid;
   if not found then raise exception 'Plat introuvable.'; end if;
   delete from public.recipes where dish_id = p_dish;
@@ -5923,7 +6049,7 @@ AS $function$
 declare c record; price int; total int; v_id uuid; b public.bars; trial timestamptz;
 begin
   perform set_config('gb.allow_blocked', '1', true);
-  select * into c from gb_private.ctx(); perform gb_private.need_manager(c.srole);
+  select * into c from gb_private.ctx(); perform gb_private.need_pdg(c.srole);
   perform set_config('gb.allow_blocked', '', true);
   select * into b from public.bars where id = c.bid;
   if b.suspended then raise exception 'Ce bar est suspendu par BISMO Agency. Contactez BISMO Agency.'; end if;
@@ -6229,7 +6355,7 @@ CREATE OR REPLACE FUNCTION public.gb_vigilance(p_days integer DEFAULT 14)
 AS $function$
 declare c record; td date := gb_private.biz_date();
 begin
-  select * into c from gb_private.ctx(); perform gb_private.need_manager(c.srole);
+  select * into c from gb_private.ctx(); perform gb_private.need_manager(c.srole); perform gb_private.need_tier(c.bid, 2, 'Le contrôle anti-vol');
   p_days := least(greatest(coalesce(p_days, 14), 1), 60);
   return gb_private.vigilance(c.bid, td - p_days + 1, td);
 end $function$
@@ -6306,7 +6432,7 @@ CREATE OR REPLACE FUNCTION public.gb_wa_link_start()
 AS $function$
 declare c record; k text; num text;
 begin
-  select * into c from gb_private.ctx(); perform gb_private.need_manager(c.srole);
+  select * into c from gb_private.ctx(); perform gb_private.need_manager(c.srole); perform gb_private.need_tier(c.bid, 2, 'L''agent WhatsApp');
   select gb_private.wa_phone(whatsapp) into num from public.platform_config where id = 1 and wa_on;
   if num is null then raise exception 'Le WhatsApp de GesCo n''est pas encore en service.'; end if;
   delete from public.wa_link_codes where staff_id = c.sid or expires_at < now();
@@ -6351,6 +6477,7 @@ begin
   select * into l from public.wa_links where staff_id = c.sid;
   select * into pc from public.platform_config where id = 1;
   return jsonb_build_object('actif', coalesce(pc.wa_on, false) and gb_private.wa_phone(pc.whatsapp) is not null,
+    'formule', coalesce(gb_private.plan_tier(c.bid), 9) >= 2,
     'lie', l.phone is not null, 'numero', case when l.phone is not null then '+' || left(l.phone, 3) || ' ••• ' || right(l.phone, 4) end,
     'alertes', coalesce(l.notify, true), 'depuis', l.linked_at, 'numero_gesco', gb_private.wa_phone(pc.whatsapp));
 end $function$

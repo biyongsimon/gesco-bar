@@ -592,6 +592,13 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
 .kcard.haskept{border-color:var(--warn);box-shadow:0 0 0 2px color-mix(in srgb,var(--warn) 30%,transparent)}
 .kwall{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
 .ktabs b{margin-left:4px}
+
+/* Argent du marché (cuisinier et caisse) */
+.mk-adv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mk-adv > div { background: var(--sunk); border-radius: 12px; padding: 10px 12px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mk-adv .mu { font-size: 12px; line-height: 1.25; }
+.mk-adv b { font-size: 15px; line-height: 1.2; overflow-wrap: anywhere; }
+.mk-adv > div { padding: 9px 10px; }
 /* ═══════════════ Bilan de la semaine (js/68-bilan.js) ═══════════════ */
 .bil-resume .bil-p{font-size:16px;line-height:1.55;margin:6px 0 12px}
 .bil-ul{margin:4px 0 0;padding-left:20px;display:grid;gap:6px;line-height:1.45}
@@ -659,7 +666,7 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
     var C = window.GESCO_CONFIG; if (!C || C.mode !== "live" || !window.fetch) return;
     var tok = C.key; try { var a = JSON.parse(localStorage.getItem("gesco-auth") || "null"); if (a && a.access_token && a.expires_at * 1000 > Date.now()) tok = a.access_token; } catch (x) {}
     var body = JSON.stringify({ p_message: "DÉMARRAGE : GesCo ne s'est pas affiché" + (errs[0] ? " — " + errs[0].split("\n")[0] : " (délai dépassé)"), p_stack: errs.join("\n---\n") || null,
-      p_source: "app", p_url: location.pathname, p_tab: "démarrage", p_version: "27d2f9d0", p_ua: navigator.userAgent.slice(0, 200) });
+      p_source: "app", p_url: location.pathname, p_tab: "démarrage", p_version: "f4ad2080", p_ua: navigator.userAgent.slice(0, 200) });
     var go = function (t) { return fetch(C.url + "/rest/v1/rpc/gb_log_error", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", apikey: C.key, Authorization: "Bearer " + t }, body: body }); };
     go(tok).then(function (r) { if (!r.ok && tok !== C.key) go(C.key); }).catch(function () {
       try { var q = JSON.parse(localStorage.getItem("gesco-errq") || "[]"); q.push(JSON.parse(body)); localStorage.setItem("gesco-errq", JSON.stringify(q.slice(-20))); } catch (x) {} });
@@ -695,7 +702,7 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
 "use strict";
 /* ═══════════════ Outils ═══════════════ */
 const CFG = window.GESCO_CONFIG;
-const APP_BUILD = "27d2f9d0";
+const APP_BUILD = "f4ad2080";
 /* Remontée des erreurs inattendues vers la console éditeur (jamais les messages métier, réseau ou de session) */
 const ERR_SEEN = {};
 function reportErr(e, kind) {
@@ -811,6 +818,7 @@ function DemoBackend() {
   const ctx = () => { const s = db.staff.find(x => x.id === sess && x.active); if (!s) E("Session invalide. Reconnectez-vous."); return s; };
   const caisse = c => { if (!["caisse", "pdg"].includes(c.role)) E("Action réservée à la caisse."); };
   const pdg = c => { if (c.role !== "pdg") E("Action réservée au PDG."); };
+  const stockR = c => { if (!["caisse", "directeur", "pdg"].includes(c.role)) E("Action réservée à la caisse et à la direction."); };
   const crRole = c => { if (!["caisse", "pdg", "directeur"].includes(c.role)) E("Action réservée à la caisse et à la direction."); };
   const mgr = c => { if (!["directeur", "pdg"].includes(c.role)) E("Action réservée au directeur ou au PDG."); };
   const canManage = (c, s) => { if (c.role === "pdg" && s.role !== "pdg") return; if (c.role === "directeur" && ["caisse", "serveuse"].includes(s.role)) return;
@@ -830,7 +838,10 @@ function DemoBackend() {
   // Cuisine (démo) : mêmes règles que le serveur
   // Espèces sorties du tiroir (courses payées par la caisse) depuis l'ouverture de la journée
   const tiroirOut = since => { const od = since || (db.days.find(x => x.status === "open") || {}).opened_at; if (!od) return 0;
-    return (db.expenses || []).filter(e => e.method === "tiroir" && e.created_at >= od).reduce((x, e) => x + e.amount, 0); };
+    const A = db.advances || [];
+    return (db.expenses || []).filter(e => e.method === "tiroir" && e.created_at >= od).reduce((x, e) => x + e.amount, 0)
+      + A.filter(a => a.created_at >= od).reduce((x, a) => x + a.amount, 0) - A.filter(a => a.status === "soldee" && a.closed_at >= od).reduce((x, a) => x + a.returned, 0); };
+  const advSpent = id => (db.expenses || []).filter(e => e.advance_id === id).reduce((x, e) => x + e.amount, 0);
   // Bilan de la semaine (démo) : mêmes champs que gb_private.week_stats, à partir de l'historique simulé et des tickets du jour
   const DOW = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
   const plusJ = (d, n) => new Date(new Date(d + "T12:00:00").getTime() + n * 864e5).toLocaleDateString("sv-SE");
@@ -985,7 +996,7 @@ function DemoBackend() {
       return n;
     },
     gb_appro({ p_product, p_qty, p_unit_cost }) {
-      const c = ctx(); caisse(c); p_qty = Math.trunc(+p_qty || 0); if (p_qty <= 0) E("La quantité doit être positive.");
+      const c = ctx(); stockR(c); p_qty = Math.trunc(+p_qty || 0); if (p_qty <= 0) E("La quantité doit être positive.");
       const p = prod(p_product); if (p_unit_cost != null) p.cost = +p_unit_cost; p.stock += p_qty; move(c, p.id, null, p_qty, "appro"); db.moves[0].unit_cost = p.cost || 0;
       log(c, "approvisionnement", { produit: p.name, quantite: p_qty, montant: p_qty * (p.cost || 0) });
     },
@@ -1001,12 +1012,12 @@ function DemoBackend() {
         return { id: p.id, stock: p.stock, en_main, vendu: Math.round(vendu * 10) / 10, par_jour: Math.round(pj * 100) / 100, dispo: Math.round(dispo * 10) / 10, min: mini,
           jours: vendu > 0 ? Math.round(dispo / pj * 10) / 10 : null, conseil: Math.max(0, Math.ceil(pj * days + mini - dispo)), cout: p.cost || 0 }; });
       return { items, fenetre: win, jours_couverts: days }; },
-    gb_po_create({ p_supplier, p_phone, p_items }) { const c = ctx(); caisse(c); db.pos = db.pos || [];
+    gb_po_create({ p_supplier, p_phone, p_items }) { const c = ctx(); stockR(c); db.pos = db.pos || [];
       const items = (p_items || []).filter(i => +i.q > 0).map(i => { const p = prod(i.p); return { p: p.id, n: p.name, q: Math.round(+i.q), c: Math.max(0, +(i.c ?? p.cost) || 0) }; });
       if (!items.length) E("Ajoutez au moins une quantité.");
       const po = { id: uuid(), number: db.pos.length + 1, supplier: (p_supplier || "").trim() || null, supplier_phone: String(p_phone || "").replace(/[^0-9+]/g, "") || null, status: "envoye", items, total: items.reduce((a, i) => a + i.q * i.c, 0), created_by: c.id, created_at: now() };
       db.pos.push(po); log(c, "bon_commande", { numero: po.number, fournisseur: po.supplier, montant: po.total }); return { id: po.id, number: po.number }; },
-    gb_po_receive({ p_id, p_items }) { const c = ctx(); caisse(c); const po = (db.pos || []).find(x => x.id === p_id) || E("Bon de commande introuvable.");
+    gb_po_receive({ p_id, p_items }) { const c = ctx(); stockR(c); const po = (db.pos || []).find(x => x.id === p_id) || E("Bon de commande introuvable.");
       if (po.status !== "envoye") E("Ce bon de commande est déjà traité."); const got = [];
       (p_items || po.items).forEach(i => { const q = Math.round(+i.q || 0); if (q <= 0) return; const p = prod(i.p), uc = +i.c > 0 ? +i.c : (p.cost || 0);
         p.stock += q; if (+i.c > 0) p.cost = +i.c; move(c, p.id, null, q, "appro"); db.moves[0].unit_cost = uc; got.push({ p: p.id, n: p.name, q, c: uc }); });
@@ -1014,7 +1025,7 @@ function DemoBackend() {
       (po.empties || []).forEach(x => { if ((db.packagings || []).some(k => k.id === x.k)) db.pack_moves.push({ id: uuid(), packaging_id: x.k, kind: "retour", qty: x.q, theo: packTheo(x.k), po: po.number, note: "Rendus avec le bon N°" + po.number, by: c.name, at: now() }); });
       log(c, "livraison_recue", { numero: po.number, fournisseur: po.supplier, montant: po.total }); },
     // Contrôle : mêmes faits que gb_private.vigilance (migration 042) ; l'historique de démo y ajoute quelques faits d'exemple
-    gb_vigilance({ p_days }) { const c = ctx(); if (!["pdg", "directeur"].includes(c.role)) E("Action réservée au directeur ou au PDG.");
+    gb_vigilance({ p_days }) { const c = ctx(); if (!["pdg", "directeur"].includes(c.role)) E("Action réservée au directeur ou au PDG."); demoTier(db.bar, 2, "Le contrôle anti-vol");
       const days = Math.min(60, Math.max(1, +p_days || 14)), td = bizDate(), from = plusJ(td, 1 - days), inP = d => d >= from && d <= td;
       const dayOf = id => (db.days.find(d => d.id === id) || {}).business_date || td, nm = id => (db.staff.find(s => s.id === id) || {}).name || "?";
       const hist = db.history.filter(h => inP(h.date)), share = days / 14;
@@ -1044,7 +1055,7 @@ function DemoBackend() {
       an.sort((a, b) => (b.niveau === "rouge") - (a.niveau === "rouge") || (a.date < b.date ? 1 : -1));
       return { periode: { du: from, au: td, jours: days }, serveuses: srv, anomalies: an }; },
     // Plusieurs établissements : le bar de démo, plus un second établissement d'exemple (il ne s'ouvre pas)
-    gb_group_overview() { const c = ctx(); if (c.role !== "pdg") E("Réservé au PDG."); const td = bizDate(), m0 = td.slice(0, 8) + "01";
+    gb_group_overview() { const c = ctx(); if (c.role !== "pdg") E("Réservé au PDG."); demoTier(db.bar, 2, "La vue plusieurs établissements"); const td = bizDate(), m0 = td.slice(0, 8) + "01";
       const dayOf = id => (db.days.find(d => d.id === id) || {}).business_date || td, sold = t => ["cashed", "paid"].includes(t.status);
       const ici = db.tickets.filter(t => dayOf(t.day_id) === td), hm = db.history.filter(h => h.date >= m0 && h.date <= td);
       const mp0 = plusJ(m0, -30).slice(0, 8) + "01", mp1 = plusJ(td, -30), hp = db.history.filter(h => h.date >= mp0 && h.date <= mp1);
@@ -1062,16 +1073,16 @@ function DemoBackend() {
       return { groupe: { id: "demo-groupe", nom: db.group }, ici: moi.id, bars: [moi, ex] }; },
     // WhatsApp : la démo simule la liaison (aucun message n'est envoyé)
     gb_wa_status() { const c = ctx(); if (!["pdg", "directeur"].includes(c.role)) E("Action réservée au directeur ou au PDG."); const l = (db.wa || {})[c.id];
-      return { actif: true, lie: !!l, numero: l ? "+237 ••• " + l.phone.slice(-4) : null, alertes: l ? l.notify : true, depuis: l ? l.at : null, numero_gesco: "237673383951" }; },
-    gb_wa_link_start() { const c = ctx(); if (!["pdg", "directeur"].includes(c.role)) E("Action réservée au directeur ou au PDG.");
+      return { actif: true, formule: tier(db.bar) >= 2, lie: !!l, numero: l ? "+237 ••• " + l.phone.slice(-4) : null, alertes: l ? l.notify : true, depuis: l ? l.at : null, numero_gesco: "237673383951" }; },
+    gb_wa_link_start() { const c = ctx(); if (!["pdg", "directeur"].includes(c.role)) E("Action réservée au directeur ou au PDG."); demoTier(db.bar, 2, "L’agent WhatsApp");
       const k = String(Math.floor(100000 + Math.random() * 899999)); db.waCode = { code: k, staff: c.id }; db.wa = db.wa || {};
       db.wa[c.id] = { phone: "237690000" + String(Math.floor(100 + Math.random() * 899)), notify: true, at: now() };   // démo : comme si le message était parti
       return { code: k, texte: "GESCO " + k, numero: "237673383951", expire: new Date(Date.now() + 18e5).toISOString() }; },
     gb_wa_settings({ p_notify, p_unlink }) { const c = ctx(); if (!["pdg", "directeur"].includes(c.role)) E("Action réservée au directeur ou au PDG."); db.wa = db.wa || {};
       if (p_unlink) { delete db.wa[c.id]; log(c, "whatsapp_delie", {}); } else if (p_notify != null && db.wa[c.id]) db.wa[c.id].notify = !!p_notify; },
-    gb_group_rename({ p_name }) { const c = ctx(); if (c.role !== "pdg") E("Réservé au PDG."); if (!db.group) E("Vous n’avez pas encore de groupe.");
+    gb_group_rename({ p_name }) { const c = ctx(); if (c.role !== "pdg") E("Réservé au PDG."); demoTier(db.bar, 2, "La vue plusieurs établissements"); if (!db.group) E("Vous n’avez pas encore de groupe.");
       const n = String(p_name || "").trim(); if (n.length < 1 || n.length > 60) E("Nom du groupe : 1 à 60 caractères."); db.group = n; },
-    gb_bl_apply({ p_scan, p_supplier, p_items }) { const c = ctx(); caisse(c); const sc = (db.scans || []).find(x => x.id === p_scan) || E("Bon de livraison introuvable.");
+    gb_bl_apply({ p_scan, p_supplier, p_items }) { const c = ctx(); stockR(c); const sc = (db.scans || []).find(x => x.id === p_scan) || E("Bon de livraison introuvable.");
       if (sc.status === "applique") E("Ce bon de livraison est déjà ajouté au stock."); if (sc.status !== "lu") E("Ce bon n’a pas pu être lu. Saisissez la livraison à la main.");
       if (!Array.isArray(p_items) || !p_items.length) E("Choisissez au moins un produit à ajouter."); const got = [];
       p_items.forEach(i => { const q = Math.round(+i.q || 0); if (q <= 0) return; if (q > 100000) E("Quantité trop élevée."); const p = prod(i.p); if (p.parent_id) E("Produit introuvable.");
@@ -1079,9 +1090,9 @@ function DemoBackend() {
       if (!got.length) E("Indiquez au moins une quantité."); const tot = got.reduce((a, i) => a + i.q * i.c, 0);
       Object.assign(sc, { status: "applique", items: got, total: tot, applied_at: now(), supplier: (p_supplier || "").trim() || sc.supplier });
       log(c, "livraison_photo", { fournisseur: sc.supplier, numero: sc.doc_ref, produits: got.length, montant: tot, scan: sc.id }); return { produits: got.length, montant: tot }; },
-    gb_bl_link_po({ p_scan, p_po }) { const c = ctx(); caisse(c); const sc = (db.scans || []).find(x => x.id === p_scan && x.status === "lu"), po = (db.pos || []).find(x => x.id === p_po && x.status === "recu");
+    gb_bl_link_po({ p_scan, p_po }) { const c = ctx(); stockR(c); const sc = (db.scans || []).find(x => x.id === p_scan && x.status === "lu"), po = (db.pos || []).find(x => x.id === p_po && x.status === "recu");
       if (!sc || !po) return; Object.assign(sc, { status: "applique", po_id: po.id, items: po.items, total: po.total, applied_at: now() }); log(c, "bon_photo_joint", { numero: po.number, scan: sc.id }); },
-    gb_product_rule({ p_id, p_min, p_pack }) { const c = ctx(); caisse(c); const p = prod(p_id);
+    gb_product_rule({ p_id, p_min, p_pack }) { const c = ctx(); stockR(c); const p = prod(p_id);
       if (p_min != null && (p_min < 0 || p_min > 100000)) E("Stock minimum invalide."); if (p_pack != null && (p_pack < 1 || p_pack > 500)) E("Taille du casier invalide.");
       p.reorder_min = p_min || null; p.pack = p_pack || null; log(c, "regle_reappro", { produit: p.name, minimum: p_min, casier: p_pack }); },
     gb_kitchen_step({ p_id, p_status }) { const c = ctx(), o = (db.kitchen || []).find(x => x.id === p_id) || E("Bon cuisine introuvable.");
@@ -1124,19 +1135,43 @@ function DemoBackend() {
       db.handovers.push(h); log(c, "releve_caisse", { ventes: sm.ventes, compte: p_counted, ecart_service: sm.ecart_service }); return { ...sm, id: h.id }; },
     gb_handover_confirm({ p_id }) { const c = ctx(); caisse(c); const h = (db.handovers || []).find(x => x.id === p_id && !x.confirmed_at) || E("Relève introuvable ou déjà confirmée.");
       if (h.from_staff === c.id && c.role === "caisse") E("C’est la caissière qui prend le service qui confirme la relève."); h.to_staff = c.id; h.confirmed_at = now(); log(c, "releve_confirmee", { fond_de_caisse: h.counted }); },
-    gb_market_add({ p_items, p_method }) { const c = ctx(); if (!["cuisine", "caisse", "pdg", "directeur"].includes(c.role)) E("Action réservée à la cuisine, la caisse et la direction.");
-      const meth = ["cash", "momo", "tiroir"].includes(p_method) ? p_method : "cash";
-      if (meth === "tiroir" && !["caisse", "pdg", "directeur"].includes(c.role)) E("Seule la caisse peut payer avec l’argent du tiroir.");
-      if (meth === "tiroir" && !db.days.find(x => x.status === "open")) E("Aucune journée de service ouverte : le tiroir n’a pas encore d’espèces.");
+    // Argent du marché : la caissière remet l'argent (tiroir), le cuisinier saisit ses achats, la caissière reçoit la monnaie
+    gb_market_advance({ p_cook, p_amount }) { const c = ctx(); if (c.role !== "caisse") E("Seule la caissière remet l’argent du marché."); demoTier(db.bar, 2, "Le module Cuisine");
+      if (!db.days.find(x => x.status === "open")) E("Aucune journée de service ouverte : le tiroir n’a pas encore d’espèces.");
+      const ck = db.staff.find(x => x.id === p_cook && x.role === "cuisine" && x.active) || E("Choisissez le cuisinier qui part au marché."); const m = Math.round(+p_amount);
+      if (!(m >= 100 && m <= 5e6)) E("Indiquez le montant remis (au moins 100 FCFA).");
+      db.advances = db.advances || []; const o = db.advances.find(a => a.cook_id === ck.id && a.status === "ouverte");
+      if (o) E(`${ck.name} a déjà ${F(o.amount)} d’argent du marché à solder : recevez d’abord sa monnaie.`);
+      const id = uuid(); db.advances.unshift({ id, cook_id: ck.id, amount: m, returned: null, status: "ouverte", created_by: c.id, created_at: now(), closed_at: null });
+      log(c, "argent_marche_remis", { cuisinier: ck.name, montant: m }); return id; },
+    gb_market_advance_close({ p_id, p_returned }) { const c = ctx(); if (c.role !== "caisse") E("Seule la caissière reçoit la monnaie du marché.");
+      const o = (db.advances || []).find(a => a.id === p_id) || E("Argent du marché introuvable."); if (o.status !== "ouverte") E("Déjà soldé.");
+      if (!db.days.find(x => x.status === "open")) E("Ouvrez la journée pour remettre la monnaie dans le tiroir.");
+      const r = Math.round(+p_returned); if (!(r >= 0 && r <= o.amount) || p_returned === "" || p_returned == null) E(`Monnaie rendue : entre 0 et ${F(o.amount)}.`);
+      const sp = advSpent(o.id), ex = o.amount - sp; Object.assign(o, { status: "soldee", returned: r, closed_at: now(), closed_by: c.id });
+      log(c, "argent_marche_solde", { cuisinier: (db.staff.find(x => x.id === o.cook_id) || {}).name, remis: o.amount, achats: sp, attendu: ex, rendu: r, ecart: r - ex });
+      return { remis: o.amount, achats: sp, attendu: ex, rendu: r, ecart: r - ex }; },
+    gb_market_add({ p_items, p_method }) { const c = ctx(); if (c.role !== "cuisine") E("Les courses du marché sont saisies par le cuisinier."); demoTier(db.bar, 2, "Le module Cuisine");
+      const o = (db.advances || []).find(a => a.cook_id === c.id && a.status === "ouverte");
+      const meth = ["avance", "cash", "momo"].includes(p_method) ? p_method : o ? "avance" : "cash";
+      if (meth === "avance" && !o) E("Vous n’avez pas d’argent du marché reçu de la caisse : choisissez « Mon argent » ou Mobile Money.");
       if (!(p_items || []).length) E("Ajoutez au moins un article."); let tot = 0;
-      p_items.forEach(it => { const a = String(it.a || "").trim().slice(0, 60), m = Math.round(+it.m); if (!a) E("Indiquez l’article acheté."); if (!(m > 0)) E(`Indiquez le montant de « ${a} ».`);
-        db.expenses.push({ id: uuid(), day: bizDate(), category: "Courses du marché", label: a + (String(it.q || "").trim() ? " · " + String(it.q).trim().slice(0, 40) : ""), amount: m, method: meth, created_by: c.id, created_at: now() }); tot += m; });
-      log(c, "courses_marche", { articles: p_items.length, total: tot }); return p_items.length; },
+      p_items.forEach(it => { const a = String(it.a || "").trim().slice(0, 60), m = Math.round(+it.m); if (!a) E("Indiquez l’article acheté."); if (!(m > 0)) E(`Indiquez le montant de « ${a} ».`); tot += m; });
+      if (meth === "avance") { const sp = advSpent(o.id); if (sp + tot > o.amount) E(`Ces achats (${F(tot)}) dépassent l’argent reçu de la caisse : il reste ${F(o.amount - sp)}. Mettez le surplus en « Mon argent ».`); }
+      p_items.forEach(it => db.expenses.push({ id: uuid(), day: bizDate(), category: "Courses du marché", label: String(it.a).trim().slice(0, 60) + (String(it.q || "").trim() ? " · " + String(it.q).trim().slice(0, 40) : ""),
+        amount: Math.round(+it.m), method: meth, created_by: c.id, created_at: now(), advance_id: meth === "avance" ? o.id : null }));
+      log(c, "courses_marche", { articles: p_items.length, total: tot, argent_caisse: meth === "avance" }); return p_items.length; },
     gb_market_list({ p_day } = {}) { const c = ctx(); if (!["cuisine", "caisse", "pdg", "directeur"].includes(c.role)) E("Action réservée à la cuisine, la caisse et la direction.");
       const dd = p_day || bizDate(), M = db.expenses.filter(e => e.category === "Courses du marché"), wk = new Date(new Date(dd + "T12:00:00") - 7 * 864e5).toLocaleDateString("sv-SE");
-      return { day: dd, items: M.filter(e => e.day === dd).map(e => ({ id: e.id, label: e.label, amount: e.amount, method: e.method, by: (db.staff.find(x => x.id === e.created_by) || {}).name, at: e.created_at })), week: M.filter(e => e.day > wk && e.day <= dd).reduce((x, e) => x + e.amount, 0), tiroir_jour: tiroirOut() }; },
+      const od = (db.days.find(x => x.status === "open") || {}).opened_at || new Date(Date.now() - 18 * 3600e3).toISOString();
+      return { day: dd, items: M.filter(e => e.day === dd).map(e => ({ id: e.id, label: e.label, amount: e.amount, method: e.method, by: (db.staff.find(x => x.id === e.created_by) || {}).name, at: e.created_at, advance_id: e.advance_id || null })),
+        week: M.filter(e => e.day > wk && e.day <= dd).reduce((x, e) => x + e.amount, 0), tiroir_jour: tiroirOut(),
+        avances: (db.advances || []).filter(a => (c.role !== "cuisine" || a.cook_id === c.id) && (a.status === "ouverte" || a.closed_at >= od)).map(a => { const sp = advSpent(a.id);
+          return { id: a.id, cook_id: a.cook_id, cuisinier: (db.staff.find(x => x.id === a.cook_id) || {}).name, montant: a.amount, achats: sp, rendu: a.returned, statut: a.status, le: a.created_at, solde_le: a.closed_at,
+            ecart: a.status === "soldee" ? a.returned - (a.amount - sp) : null }; }) }; },
     gb_market_delete({ p_id }) { const c = ctx(), e = db.expenses.find(x => x.id === p_id && x.category === "Courses du marché") || E("Achat introuvable.");
-      if (!(["caisse", "pdg"].includes(c.role) || e.created_by === c.id)) E("Seule la personne qui l’a saisi ou la caisse peut le retirer.");
+      if (!(c.role === "pdg" || e.created_by === c.id)) E("Seul le cuisinier qui l’a saisi peut le retirer.");
+      if (e.advance_id && (db.advances || []).some(a => a.id === e.advance_id && a.status === "soldee")) E("Cet argent du marché est déjà soldé avec la caissière : l’achat ne peut plus être retiré.");
       if (e.method === "tiroir") { const od = db.days.find(x => x.status === "open"); if (!od || e.created_at < od.opened_at) E("Cet achat payé avec le tiroir appartient à une journée clôturée : il ne peut plus être retiré."); }
       db.expenses = db.expenses.filter(x => x !== e); log(c, "courses_retirees", { article: e.label, montant: e.amount }); },
     gb_bar_opts({ p_patch }) { const c = ctx(); if (c.role !== "pdg") E("Seul le PDG modifie ces réglages."); const o = { ...(db.bar.opts || {}) };
@@ -1197,7 +1232,7 @@ function DemoBackend() {
       return { theo: th, ecart: p_kind === "comptage" ? q - th : null, valeur: p_kind === "comptage" ? (q - th) * k.deposit : null }; },
     gb_po_empties({ p_po, p_list }) { const c = ctx(); crRole(c); const po = (db.pos || []).find(x => x.id === p_po && x.status === "envoye") || E("Bon de commande introuvable ou déjà traité.");
       po.empties = (p_list || []).filter(x => +x.q > 0).map(x => { const k = db.packagings.find(y => y.id === x.k) || E("Emballage introuvable."); return { k: k.id, n: k.name, q: Math.round(+x.q), d: k.deposit, pc: k.per_crate }; }); return po.empties; },
-    gb_product_night({ p_id, p_price }) { const c = ctx(); caisse(c); const p = prod(p_id); if (p_price != null && +p_price < 0) E("Prix invalide."); p.night_price = p_price == null ? null : Math.round(+p_price); log(c, "produit_modifie", { produit: p.name, prix_nuit: p_price }); },
+    gb_product_night({ p_id, p_price }) { const c = ctx(); stockR(c); const p = prod(p_id); if (p_price != null && +p_price < 0) E("Prix invalide."); p.night_price = p_price == null ? null : Math.round(+p_price); log(c, "produit_modifie", { produit: p.name, prix_nuit: p_price }); },
     gb_resa_save({ p_id, p_day, p_hour, p_name, p_phone, p_people, p_table, p_min, p_note }) { const c = ctx(); if (!["caisse", "pdg", "directeur"].includes(c.role)) E("Les réservations sont gérées par la caisse et la direction.");
       if (!(db.bar.opts || {}).f_vip) E("Les réservations n’est pas activé (Réglages → Options du bar)."); if (!p_day || p_day < bizDate()) E("Choisissez une date à venir."); if (String(p_name || "").trim().length < 2) E("Indiquez le nom du client.");
       db.resas = db.resas || []; let r = p_id ? db.resas.find(x => x.id === p_id) || E("Réservation introuvable.") : null; if (!r) { r = { id: uuid(), status: "prevue", ticket_id: null, created_at: now() }; db.resas.push(r); }
@@ -1217,13 +1252,13 @@ function DemoBackend() {
     gb_keep_close({ p_id, p_status }) { const c = ctx(); caisse(c); const k = (db.kept || []).find(x => x.id === p_id && x.status === "gardee") || E("Bouteille introuvable ou déjà rendue."); Object.assign(k, { status: p_status, closed_at: now(), closed_by: c.id }); log(c, "bouteille_" + p_status, { client: k.client }); },
     gb_bar_logo({ p_path }) { const c = ctx(); if (c.role !== "pdg") E("Seul le PDG change le logo."); if (p_path && !/^data:image\/png;base64,/.test(p_path)) E("Fichier non valide."); db.bar.logo_path = p_path || null; log(c, "reglages_modifies", { logo: !!p_path }); },
     gb_kitchen_toggle({ p_on }) { const c = ctx(); if (c.role !== "pdg") E("Seul le PDG active le module Cuisine."); if (p_on) demoTier(db.bar, 2, "Le module Cuisine"); db.bar.kitchen_on = !!p_on; log(c, "module_cuisine", { actif: !!p_on }); },
-    gb_recipe_set({ p_dish, p_items }) { const c = ctx(); caisse(c); const d = prod(p_dish); db.recipes = (db.recipes || []).filter(r => r.dish_id !== p_dish);
+    gb_recipe_set({ p_dish, p_items }) { const c = ctx(); stockR(c); const d = prod(p_dish); db.recipes = (db.recipes || []).filter(r => r.dish_id !== p_dish);
       (p_items || []).forEach(i => { const q = +i.q; if (!(q > 0)) return; if (i.i === p_dish) E("Un plat ne peut pas être son propre ingrédient."); prod(i.i); db.recipes.push({ dish_id: p_dish, ingredient_id: i.i, qty: q }); });
       const tot = Math.round(db.recipes.filter(r => r.dish_id === p_dish).reduce((x, r) => x + r.qty * (prod(r.ingredient_id).cost || 0), 0)); if (tot > 0) d.cost = tot;
       log(c, "recette_modifiee", { plat: d.name, ingredients: (p_items || []).length, cout: tot }); },
-    gb_po_cancel({ p_id }) { const c = ctx(); caisse(c); const po = (db.pos || []).find(x => x.id === p_id && x.status === "envoye") || E("Bon de commande introuvable ou déjà traité."); po.status = "annule"; log(c, "bon_commande_annule", { numero: po.number }); },
+    gb_po_cancel({ p_id }) { const c = ctx(); stockR(c); const po = (db.pos || []).find(x => x.id === p_id && x.status === "envoye") || E("Bon de commande introuvable ou déjà traité."); po.status = "annule"; log(c, "bon_commande_annule", { numero: po.number }); },
     gb_product_save({ p_id, p_name, p_category, p_price, p_stock, p_active, p_unit, p_parent, p_doses }) {
-      const c = ctx(); caisse(c); p_name = (p_name || "").trim(); if (!p_name) E("Donnez un nom au produit.");
+      const c = ctx(); stockR(c); p_name = (p_name || "").trim(); if (!p_name) E("Donnez un nom au produit.");
       if (p_price === "" || p_price == null || +p_price < 0) E("Indiquez un prix valide.");
       if (db.products.some(p => p.name.toLowerCase() === p_name.toLowerCase() && p.id !== p_id)) E("Un produit porte déjà ce nom.");
       p_unit = (p_unit || "").trim() || "bouteille";
@@ -1240,7 +1275,7 @@ function DemoBackend() {
       if (p_stock != null && p_stock !== "" && +p_stock !== p.stock) { move(c, p.id, null, +p_stock - p.stock, "ajustement"); p.stock = +p_stock; }
       log(c, "produit_modifie", { produit: p_name, prix_avant: before.price, prix: +p_price, stock_avant: before.stock, stock: p.stock }); return p.id;
     },
-    gb_product_set_cost({ p_product, p_cost }) { const c = ctx(); caisse(c); if (p_cost == null || p_cost < 0) E("Indiquez un prix d’achat valide."); prod(p_product).cost = +p_cost; },
+    gb_product_set_cost({ p_product, p_cost }) { const c = ctx(); stockR(c); if (p_cost == null || p_cost < 0) E("Indiquez un prix d’achat valide."); prod(p_product).cost = +p_cost; },
     gb_expense_add({ p_day, p_category, p_label, p_amount, p_method }) {
       const c = ctx(); pdg(c); demoTier(db.bar, 2, "La comptabilité"); if (!(+p_amount > 0)) E("Indiquez un montant."); if (!(p_category || "").trim()) E("Choisissez une catégorie de dépense.");
       const e = { id: uuid(), day: p_day || bizDate(), category: p_category.trim(), label: (p_label || "").trim() || null, amount: +p_amount, method: p_method || "cash" };
@@ -1272,7 +1307,7 @@ function DemoBackend() {
         depenses: exs.sort((a, b) => a.day < b.day ? -1 : 1), bons_emis: sum(db.vouchers.filter(v => inM(v.issued_at)), v => v.amount), bons_en_cours: sum(db.vouchers.filter(v => v.status === "active"), v => v.amount), ca_annee: caYear };
     },
     gb_inventory({ p_counts }) {
-      const c = ctx(); caisse(c); const details = []; let loss = 0;
+      const c = ctx(); stockR(c); const details = []; let loss = 0;
       (p_counts || []).forEach(({ id, count }) => { const p = db.products.find(x => x.id === id); if (!p || count == null || count < 0 || count === p.stock) return;
         details.push({ produit: p.name, attendu: p.stock, compte: count, ecart: count - p.stock }); if (count < p.stock) loss += (p.stock - count) * p.price;
         move(c, p.id, null, count - p.stock, "inventaire"); p.stock = count; });
@@ -1285,9 +1320,9 @@ function DemoBackend() {
       Object.assign(db.bar, { legal_name: ln, niu: n || null, id_doc_path: p_doc_path || db.bar.id_doc_path || null, kyc_status: ln && n ? "a_verifier" : (db.bar.kyc_status || "non_renseigne") });
       log(c, "identite_bar", { raison_sociale: ln, niu: n, piece: !!p_doc_path });
     },
-    gb_product_set_alert({ p_product, p_low }) { const c = ctx(); caisse(c); if (p_low != null && p_low < 0) E("Le seuil doit être positif."); prod(p_product).low_at = p_low; },
+    gb_product_set_alert({ p_product, p_low }) { const c = ctx(); stockR(c); if (p_low != null && p_low < 0) E("Le seuil doit être positif."); prod(p_product).low_at = p_low; },
     gb_open_bottle({ p_glass, p_count }) {
-      const c = ctx(); caisse(c); const n0 = Math.trunc(+p_count || 1); if (n0 < 1 || n0 > 50) E("Nombre de bouteilles invalide.");
+      const c = ctx(); stockR(c); const n0 = Math.trunc(+p_count || 1); if (n0 < 1 || n0 > 50) E("Nombre de bouteilles invalide.");
       const g = prod(p_glass); if (!g.parent_id) E("Ce produit n’est pas vendu au verre."); const par = prod(g.parent_id);
       if (par.stock < n0) E(`Stock insuffisant : il reste ${par.stock} bouteille(s) de ${par.name}.`);
       const n = n0 * g.doses; par.stock -= n0; g.stock += n; move(c, par.id, null, -n0, "ouverture"); move(c, g.id, null, n, "ouverture");
@@ -1470,7 +1505,7 @@ function DemoBackend() {
       setTimeout(() => { if (db.react && db.react.messages.length === 1) { db.react.messages.push({ sender: "bismo", body: "Bien reçu, nous vérifions vos preuves. (Démo : BISMO Agency répond ici depuis sa console.)", files: null, at: now() }); save(); } }, 4000);
       return db.react.id; },
     gb_sub_request({ p_plan, p_months, p_method, p_reference, p_proof }) {
-      const c = ctx(); mgr(c); const price = { bar: 10000, resto: 20000, lounge: 35000 }[p_plan]; if (!price) E("Formule inconnue.");
+      const c = ctx(); if (c.role !== "pdg") E("Seul le PDG paie l’abonnement du bar."); const price = { bar: 10000, resto: 20000, lounge: 35000 }[p_plan]; if (!price) E("Formule inconnue.");
       if (![1, 3, 6, 12].includes(+p_months)) E("Durée invalide."); if (!["orange", "mtn"].includes(p_method)) E("Mode de paiement inconnu.");
       if ((p_reference || "").trim().length < 4 && !p_proof) E("Collez la référence du SMS ou ajoutez la capture du SMS.");
       if (db.subs.some(x => x.status === "en_attente")) E("Un paiement est déjà en cours de vérification.");
@@ -1624,7 +1659,7 @@ function DemoBackend() {
       const id = uuid(); db.momo.push({ id, ticket_id: t.id, status: "en_cours", at: Date.now() }); save(); return { ok: true, id, message: "Demande envoyée au téléphone du client (démo)." };
     },
     async subPush(plan, months, operator, phone) { // démo : le PDG « valide » sur son téléphone au bout de 6 secondes
-      const c = ctx(); mgr(c); const price = { bar: 10000, resto: 20000, lounge: 35000 }[plan]; if (!price) E("Formule inconnue.");
+      const c = ctx(); if (c.role !== "pdg") E("Seul le PDG paie l’abonnement du bar."); const price = { bar: 10000, resto: 20000, lounge: 35000 }[plan]; if (!price) E("Formule inconnue.");
       let ph = String(phone || "").replace(/\D/g, ""); if (ph.length === 12 && ph.startsWith("237")) ph = ph.slice(3); if (!/^6\d{8}$/.test(ph)) E("Numéro camerounais invalide (9 chiffres commençant par 6).");
       if (db.subs.some(x => x.status === "en_attente")) E("Un paiement est déjà en cours.");
       const id = uuid(), amount = price * (+months === 12 ? 10 : +months);
@@ -1667,7 +1702,7 @@ function DemoBackend() {
     async uploadProductPhoto(blob) { const c = ctx(); caisse(c); return await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(new Error("Photo illisible.")); r.readAsDataURL(blob); }); },
     async listPO() { db = LS.get(KEY) || db; return JSON.parse(JSON.stringify((db.pos || []).slice().reverse())); },
     // Démo : pas d'IA, un bon d'exemple « lu » avec les vraies règles de conversion (lecture.js)
-    async blRead() { db = LS.get(KEY) || db; const c = ctx(); caisse(c);
+    async blRead() { db = LS.get(KEY) || db; const c = ctx(); stockR(c); demoTier(db.bar, 2, "Le bon de livraison en photo");
       const P = db.products.filter(p => !p.parent_id && !isDish(p) && p.category !== "Cuisine" && p.unit !== "plat"), ref = re => { const i = P.findIndex(p => re.test(p.name)); return i < 0 ? null : "P" + (i + 1); };
       db.scans = db.scans || []; if (db.scans.filter(s => Date.now() - new Date(s.created_at) < 864e5).length >= 20) E("Limite atteinte : 20 photos de bons par jour. Saisissez cette livraison à la main.");
       const rep = { lisible: true, fournisseur: "Dépôt de boissons Mvog-Mbi", numero: "BL-" + (4100 + db.scans.length), date: today(), total: 117600, lignes: [
@@ -1681,7 +1716,7 @@ function DemoBackend() {
       return { id, ...res, demo: true }; },
     async blPhoto() { return null; },
     // Démo : « relier » ajoute le second établissement d'exemple ; créer et ouvrir un autre bar ne se font qu'en ligne
-    async groupe(action, body) { db = LS.get(KEY) || db; const c = ctx(); if (c.role !== "pdg") E("Réservé au PDG.");
+    async groupe(action, body) { db = LS.get(KEY) || db; const c = ctx(); if (c.role !== "pdg") E("Réservé au PDG."); demoTier(db.bar, 2, "La vue plusieurs établissements");
       if (action === "link") { if (!/^[0-9]{4,6}$/.test(body.pin || "")) E("Le PIN doit contenir 4 à 6 chiffres."); if (db.group) E("Cet établissement fait déjà partie de votre groupe.");
         db.group = "Établissements de " + c.name; log(c, "etablissement_relie", { etablissement: "Le Manguier Bastos" }); save(); return { ok: true, nom: "Le Manguier Bastos" }; }
       E("Dans la démo, on ne crée pas de vrai établissement. Sur l’application en ligne, il est prêt en quelques secondes avec son propre code."); },
@@ -2024,7 +2059,7 @@ function gateS(x) { if (x && x.bar) { const b = x.bar, t = tier(b);
 { const _ld = B.load.bind(B); B.load = async (...a) => gateS(await _ld(...a)); }
 const lockCard = (min, what, why) => `<div class="card stack lockc"><div class="between"><h3>${what}</h3><span class="pill warn">${TIER_NAME[min]}</span></div>
   <p class="mu" style="margin:0">${why}</p><p style="margin:0">Cette fonction est incluse à partir de la formule <b>${TIER_NAME[min]}</b>.</p>
-  ${isMgr() ? `<button class="btn" data-a="aboPick" data-v="${min === 2 ? "resto" : "lounge"}">Voir la formule ${TIER_NAME[min]}</button>` : `<p class="mu" style="margin:0">Parlez-en au PDG ou au directeur.</p>`}</div>`;
+  ${isPdg() ? `<button class="btn" data-a="aboPick" data-v="${min === 2 ? "resto" : "lounge"}">Voir la formule ${TIER_NAME[min]}</button>` : `<p class="mu" style="margin:0">Parlez-en au PDG : il change de formule depuis la rubrique Abonnement.</p>`}</div>`;
 const OBX = "gesco-outbox", SNAP = "gesco-snapshot";
 let S = null;
 const V = { screen: "boot", ltab: "staff", code: LS.get("gesco-code", CFG.mode === "demo" ? "DEMO" : ""), list: null, pick: null, pin: "",
@@ -2284,8 +2319,8 @@ A.okModal = () => { const m = V.modal; V.modal = null; render(); if (m && A[m.a]
 A.go = d => { if (["day", "plats", "kitchen"].includes(d.v)) V.mk = undefined; if (d.v === "stock") V.pk = undefined; if (d.v === "kitchen") V.ks = undefined; V.menu = false; V.modal = null; V.f.gq = ""; if (V.tab !== d.v) { V.tab = d.v; V.secT = Date.now(); V.top = 1; } lazyLoad(); render(); if (V.top) { V.top = 0; try { scrollTo({ top: 0 }); } catch (e) {} } };
 A.tab = A.go;
 function lazyLoad() { const k = V.tab; if (k === "stock" && (!V.rea || !V.rea.at || Date.now() - V.rea.at > 60000)) A.reaLoad(); if ((k === "rev" || k === "home") && isPdg()) A.loadRev(); if (k === "acc") A.loadAcc(); if ((k === "pres" || k === "paie") && isMgr()) A.loadStats();
-  if ((k === "ctrl" || k === "home" || k === "sup") && isMgr() && (!V.vig || Date.now() - V.vig.at > 300000)) A.vigLoad();
-  if (k === "groupe" && ROLE() === "pdg" && (!V.grp || Date.now() - V.grp.at > 60000)) A.grpLoad(); }
+  if ((k === "ctrl" || k === "home" || k === "sup") && isMgr() && tier() >= 2 && (!V.vig || Date.now() - V.vig.at > 300000)) A.vigLoad();
+  if (k === "groupe" && ROLE() === "pdg" && tier() >= 2 && (!V.grp || Date.now() - V.grp.at > 60000)) A.grpLoad(); }
 A.wf = d => { V.wf = d.v; render(); };
 A.tog = d => { V.open[d.id] = !V.open[d.id]; render(); };
 A.togSales = d => { V.salesOpen[d.id] = !V.salesOpen[d.id]; render(); };
@@ -2648,7 +2683,7 @@ function reaRows() {
     if (x.min > 0 && x.dispo < x.min) lvl = Math.max(lvl, x.dispo <= x.min / 2 ? 3 : 2);
     return { ...x, pack: pk, sug, lvl }; }).sort((a, b) => b.lvl - a.lvl || (a.jours ?? 1e9) - (b.jours ?? 1e9) || a.p.name.localeCompare(b.p.name));
 }
-A.reaLoad = async quiet => { if (!S || !["caisse", "pdg"].includes(ROLE())) return; V.rea = V.rea || { days: 7 };
+A.reaLoad = async quiet => { if (!S || !["caisse", "directeur", "pdg"].includes(ROLE())) return; V.rea = V.rea || { days: 7 };
   try { const [r, pos] = await Promise.all([B.rpc("gb_reappro", { p_days: V.rea.days }), B.listPO()]); V.rea.data = r; V.rea.err = ""; V.pos = pos || [];
     V.rea.urgent = reaRows().filter(x => x.lvl === 3).length; V.rea.at = Date.now(); }
   catch (e) { V.rea.err = e.message; }
@@ -3098,11 +3133,14 @@ const vKloss = () => `<h2>Plat perdu</h2><p class="mu" style="margin:0">Le coût
 const MK_QUICK = ["Tomate", "Oignons", "Piment", "Condiments verts", "Ail", "Gingembre", "Riz", "Spaghetti", "Huile", "Viande de bœuf", "Poulet", "Poisson", "Plantain", "Arachide", "Cubes et épices", "Gaz"];
 const mkSync = () => { V.mkl = (V.mkl || [{}]).map((l, i) => ({ a: V.f["mk_a" + i] ?? l.a, q: V.f["mk_q" + i] ?? l.q, m: V.f["mk_m" + i] ?? l.m }));
   Object.keys(V.f).filter(k => /^mk_[aqm]\d+$/.test(k)).forEach(k => delete V.f[k]); return V.mkl; };
+// Courses du marché : saisies par le cuisinier (sur l'argent reçu de la caisse, son argent ou Mobile Money)
+const mkOpen = () => ((V.mk && V.mk.avances) || []).find(a => a.statut === "ouverte" && a.cook_id === S.me.id);
 function marketCard() {
-  if (!["cuisine", "caisse", "pdg", "directeur"].includes(ROLE())) return "";
-  mkLoad(); const m = V.mk, lines = V.mkl || (V.mkl = [{}]);
+  if (ROLE() !== "cuisine") return "";
+  mkLoad(); const m = V.mk, lines = V.mkl || (V.mkl = [{}]), o = mkOpen();
   return `<div class="card stack"><div class="between" style="flex-wrap:wrap;gap:6px"><h3>Courses du marché</h3>${m ? `<span class="mu">Aujourd’hui <b class="num">${F(sum(m.items, x => x.amount))}</b> · 7 jours ${F(m.week || 0)}</span>` : ""}</div>
-    <p class="mu" style="margin:0">Achats en gros pour la cuisine : tomate, oignons, piment, condiments, riz… Ils entrent dans les dépenses de la compta. Pas besoin de peser chaque plat.${mkMeths().some(([k]) => k === "tiroir") ? " <b>Tiroir</b> : l’argent sort de la caisse, il est retiré des espèces attendues au comptage." : ""}</p>
+    ${o ? `<div class="mk-adv"><div><span class="mu">Argent reçu de la caisse</span><b class="num">${F(o.montant)}</b></div><div><span class="mu">Achats saisis</span><b class="num">${F(o.achats)}</b></div><div><span class="mu">À rendre à la caisse</span><b class="num">${F(o.montant - o.achats)}</b></div></div>`
+      : `<p class="mu" style="margin:0">Avant de partir au marché, demandez l’argent à la caissière : elle l’enregistre et vos achats se déduisent tout seuls. À votre retour, rendez-lui la monnaie.</p>`}
     <div class="chips">${MK_QUICK.map(a => `<button class="chip" data-a="mkQuick" data-v="${a}">${a}</button>`).join("")}</div>
     ${lines.map((l, i) => `<div class="row mkrow"><input class="grow" id="mk_a${i}" data-k="mk_a${i}" value="${esc(V.f["mk_a" + i] ?? l.a ?? "")}" placeholder="Article" aria-label="Article">
       <input style="flex:1 1 120px" id="mk_q${i}" data-k="mk_q${i}" value="${esc(V.f["mk_q" + i] ?? l.q ?? "")}" placeholder="Quantité (2 seaux)" aria-label="Quantité">
@@ -3111,13 +3149,16 @@ function marketCard() {
     <div class="row" style="align-items:center"><button class="btn ghost sm" data-a="mkAdd">+ Ligne</button><span class="grow"></span>
       <div class="segs" role="group" aria-label="Payé avec">${mkMeths().map(([k, l]) => `<button class="${mkPm() === k ? "on" : ""}" data-a="setF" data-k2="mk_pm" data-v="${k}" aria-pressed="${mkPm() === k}">${l}</button>`).join("")}</div>
       <button class="btn" data-a="mkSave">Enregistrer les courses</button></div>
-    ${m && m.items.length ? `<div class="list">${m.items.map(x => `<div class="li"><div class="grow">${esc(x.label)}<div class="mu">${esc(x.by || "")} · ${hm(x.at)}${x.method === "momo" ? " · Mobile Money" : x.method === "tiroir" ? " · tiroir de la caisse" : ""}</div></div><b class="num">${F(x.amount)}</b><button class="btn ghost sm" data-a="mkRm" data-id="${x.id}" aria-label="Retirer ${esc(x.label)}">×</button></div>`).join("")}</div>` : ""}</div>`;
+    ${m && m.items.length ? `<div class="list">${m.items.map(x => `<div class="li"><div class="grow">${esc(x.label)}<div class="mu">${esc(x.by || "")} · ${hm(x.at)} · ${MK_METH[x.method] || ""}</div></div><b class="num">${F(x.amount)}</b>${x.by === S.me.name ? `<button class="btn ghost sm" data-a="mkRm" data-id="${x.id}" aria-label="Retirer ${esc(x.label)}">×</button>` : ""}</div>`).join("")}</div>` : ""}</div>`;
 }
-const mkLoad = () => { if (V.mk === undefined) { V.mk = null; B.rpc("gb_market_list", {}).then(r => { V.mk = r; render(); }).catch(() => { V.mk = { items: [], week: 0, tiroir_jour: 0 }; }); } };
+const MK_METH = { avance: "argent de la caisse", cash: "son argent", momo: "Mobile Money", tiroir: "tiroir de la caisse", banque: "banque" };
+// Rechargé à l'ouverture de la rubrique, puis toutes les 45 s tant qu'elle est affichée (l'argent remis par la caisse apparaît chez le cuisinier)
+const mkLoad = () => { const stale = V.mk && Date.now() - (V.mkAt || 0) > 45000 && !V.mkBusy;
+  if (V.mk === undefined || stale) { if (!stale) V.mk = null; V.mkBusy = 1; V.mkAt = Date.now();
+    B.rpc("gb_market_list", {}).then(r => { V.mk = r; V.mkBusy = 0; render(); }).catch(() => { V.mkBusy = 0; if (!V.mk) V.mk = { items: [], week: 0, tiroir_jour: 0, avances: [] }; }); } };
 const mkTiroir = () => { mkLoad(); return (V.mk && V.mk.tiroir_jour) || 0; };
-// Mode de paiement des courses : « tiroir » = argent pris dans la caisse pendant la journée ouverte (caisse et direction seulement)
-const mkMeths = () => [...(["caisse", "pdg", "directeur"].includes(ROLE()) && S.day ? [["tiroir", "Tiroir de la caisse"]] : []), ["cash", ROLE() === "caisse" ? "Autres espèces" : "Espèces"], ["momo", "Mobile Money"]];
-const mkPm = () => { const ok = mkMeths().map(([k]) => k), v = V.f.mk_pm; return ok.includes(v) ? v : ROLE() === "caisse" && ok.includes("tiroir") ? "tiroir" : "cash"; };
+const mkMeths = () => [...(mkOpen() ? [["avance", "Argent de la caisse"]] : []), ["cash", "Mon argent"], ["momo", "Mobile Money"]];
+const mkPm = () => { const ok = mkMeths().map(([k]) => k), v = V.f.mk_pm; return ok.includes(v) ? v : ok[0]; };
 A.mkAdd = () => { mkSync().push({}); render(); };
 A.mkDel = d => { mkSync().splice(+d.i, 1); render(); };
 A.mkQuick = d => { const l = mkSync(), e = l.find(x => !(x.a || "").trim()); if (e) e.a = d.v; else l.push({ a: d.v }); render(); };
@@ -3125,6 +3166,32 @@ A.mkSave = () => run(async () => { const l = mkSync().filter(x => (x.a || "").tr
   const items = l.map(x => ({ a: (x.a || "").trim(), q: (x.q || "").trim(), m: Math.round(+String(x.m || "").replace(/\s/g, "")) || 0 }));
   const n = await B.rpc("gb_market_add", { p_items: items, p_method: mkPm() }); V.mkl = [{}]; V.mk = await B.rpc("gb_market_list", {}); toast(`${n} achat(s) enregistré(s) dans les dépenses.`); });
 A.mkRm = d => run(async () => { await B.rpc("gb_market_delete", { p_id: d.id }); V.mk = await B.rpc("gb_market_list", {}); toast("Achat retiré."); });
+
+// Argent du marché côté caisse : remettre l'argent au cuisinier (sort du tiroir), puis recevoir la monnaie
+function mkCaisseCard() {
+  if (ROLE() !== "caisse" || !S.bar.kitchen_on) return "";
+  mkLoad(); const m = V.mk || { avances: [], items: [] }, cooks = S.staff.filter(x => x.active && x.role === "cuisine"), av = m.avances || [];
+  const open = av.filter(a => a.statut === "ouverte"), done = av.filter(a => a.statut === "soldee"), free = cooks.filter(k => !open.some(a => a.cook_id === k.id));
+  const ck = V.f.mka_c && free.some(k => k.id === V.f.mka_c) ? V.f.mka_c : (free[0] || {}).id;
+  return `<div class="card stack"><h3>Argent du marché</h3>
+    <p class="mu" style="margin:0">Le cuisinier part au marché : remettez-lui l’argent, il sort du tiroir. Il saisit ses achats ; à son retour, recevez la monnaie. Votre comptage tombe juste.</p>
+    ${!cooks.length ? `<div class="note warn">Aucun cuisinier dans l’équipe.</div>` : !S.day ? `<div class="note info">Ouvrez la journée pour remettre l’argent du marché.</div>` : free.length ? `<div class="row" style="align-items:end">
+      ${free.length > 1 ? `<label class="f grow" for="mka_c">Cuisinier<select id="mka_c" data-k="mka_c">${free.map(k => `<option value="${k.id}" ${k.id === ck ? "selected" : ""}>${esc(k.name)}</option>`).join("")}</select></label>` : `<div class="grow"><span class="mu">Cuisinier</span><div><b>${esc(free[0].name)}</b></div></div>`}
+      <label class="f" style="flex:1 1 140px" for="mka_m">Montant remis<input id="mka_m" type="number" inputmode="numeric" data-k="mka_m" value="${val("mka_m")}" placeholder="Ex. 20000"></label>
+      <button class="btn" data-a="mkAdv" data-c="${ck}">Remettre l’argent</button></div>` : ""}
+    ${open.map(a => { const rest = a.montant - a.achats, lines = (m.items || []).filter(x => x.advance_id === a.id);
+      return `<div class="sub stack mk-open"><div class="between"><b>${esc(a.cuisinier)}</b><span class="pill warn">Au marché depuis ${hm(a.le)}</span></div>
+        <div class="mk-adv"><div><span class="mu">Remis</span><b class="num">${F(a.montant)}</b></div><div><span class="mu">Achats saisis</span><b class="num">${F(a.achats)}</b></div><div><span class="mu">Monnaie attendue</span><b class="num">${F(rest)}</b></div></div>
+        ${lines.length ? `<div class="list">${lines.map(x => `<div class="li"><div class="grow">${esc(x.label)}</div><span class="num">${F(x.amount)}</span></div>`).join("")}</div>` : `<span class="mu">Le cuisinier n’a encore saisi aucun achat.</span>`}
+        <div class="row" style="align-items:end"><label class="f grow" for="mkr_${a.id}">Monnaie reçue<input id="mkr_${a.id}" type="number" inputmode="numeric" data-k="mkr_${a.id}" value="${esc(V.f["mkr_" + a.id] ?? "")}" placeholder="${rest}"></label>
+          <button class="btn soft" data-a="mkClose" data-id="${a.id}" data-r="${rest}">Recevoir la monnaie</button></div></div>`; }).join("")}
+    ${done.length ? `<div class="list">${done.map(a => `<div class="li"><div class="grow"><b>${esc(a.cuisinier)}</b><div class="mu">remis ${F(a.montant)} · achats ${F(a.achats)} · rendu ${F(a.rendu)}</div></div><span class="pill ${a.ecart < 0 ? "bad" : "ok"}">${a.ecart < 0 ? "Manque " + F(-a.ecart) : a.ecart > 0 ? "+" + F(a.ecart) : "Juste"}</span></div>`).join("")}</div>` : ""}</div>`;
+}
+A.mkAdv = d => run(async () => { const m = Math.round(+String(V.f.mka_m || "").replace(/\s/g, "")); if (!(m >= 100)) throw bizErr("Indiquez le montant remis (au moins 100 FCFA).");
+  await B.rpc("gb_market_advance", { p_cook: V.f.mka_c || d.c, p_amount: m }); V.f.mka_m = ""; V.mk = await B.rpc("gb_market_list", {}); await refresh(); toast(`${F(m)} remis pour le marché : retiré des espèces attendues.`); });
+A.mkClose = d => run(async () => { const raw = V.f["mkr_" + d.id], r = raw === undefined || raw === "" ? +d.r : Math.round(+raw);
+  const x = await B.rpc("gb_market_advance_close", { p_id: d.id, p_returned: r }); delete V.f["mkr_" + d.id]; V.mk = await B.rpc("gb_market_list", {}); await refresh();
+  toast(x.ecart < 0 ? `Monnaie reçue. Il manque ${F(-x.ecart)} : voyez-le avec le cuisinier.` : "Monnaie reçue : le compte est juste.", x.ecart < 0 ? "err" : undefined); });
 
 /* Catalogue de plats */
 const DISHES = [["Plats camerounais", ["Poulet DG", "Ndolé", "Eru", "Mbongo tchobi", "Koki", "Okok", "Taro sauce jaune", "Poisson braisé", "Bar braisé", "Poisson frit", "Porc braisé", "Poulet braisé", "Soya (brochettes)", "Kondre", "Sauce arachide"]],
@@ -3566,7 +3633,7 @@ const SEC = {
   sup: ["Supervision", "eye", "Commandes prises et servies, équipe du jour"],
   home: ["Accueil", "home", "Vue d’ensemble de votre bar"],
   bilan: ["Bilan", "bilan", "Bilan intelligent de la semaine : ventes, ruptures, écarts, quoi faire"],
-  ctrl: ["Contrôle", "ctrl", "Anomalies du bar et score de vigilance de chaque serveuse"],
+  ctrl: ["Contrôle", "ctrl", "Anti-vol : anomalies du bar et score de vigilance de chaque serveuse"],
   groupe: ["Établissements", "groupe", "Tous vos bars sur un écran, et passer de l’un à l’autre"],
   stock: ["Stock", "stock", "Inventaire, approvisionnement, carte des produits"],
   vouch: ["Bons", "bon", "Vérifier et suivre les bons de reliquat"],
@@ -3593,15 +3660,15 @@ const NAV = {
   serveuse: ["service", "qr", "planning", "moi"],
   cuisine: ["kitchen", "planning", "moi"],
   caisse: ["direct", "stock", "vouch", "sales", "day", "planning", "moi"],
-  directeur: ["sup", "ctrl", "pres", "planning", "team", "sales", "bilan", "day", "log", "abo", "moi"],
+  directeur: ["sup", "ctrl", "stock", "pres", "planning", "team", "sales", "bilan", "day", "log", "moi"],
   pdg: ["home", "groupe", "bilan", "ctrl", "paie", "acc", "team", "sales", "rev", "pres", "planning", "day", "log", "abo", "settings"]
 };
 function barBlock() { if (!S || !S.bar) return null; const b = S.bar; if (b.suspended) return "suspendu";
   if (b.plan && b.plan !== "beta" && b.plan_until) { const lim = new Date(b.plan_until + "T23:59:59"); lim.setDate(lim.getDate() + 3);
     if (lim < Date.now() && !(b.plan_trial_until && new Date(b.plan_trial_until) > Date.now())) return "expire"; } return null; }
-const navFor = () => { if (barBlock() === "expire" && isMgr()) return ["abo"]; const n = NAV[ROLE()] || NAV.serveuse;
+const navFor = () => { if (barBlock() === "expire" && isPdg()) return ["abo"]; const n = NAV[ROLE()] || NAV.serveuse;
   let r = [...n]; const ins = (after, k) => { const i = r.indexOf(after); r.splice(i < 0 ? r.length : i + 1, 0, k); };
-  if (S && S.bar && S.bar.kitchen_on) { if (ROLE() === "caisse") r.splice(1, 0, "plats"); else if (["directeur", "pdg"].includes(ROLE())) r.splice(1, 0, "kitchen"); }
+  if (S && S.bar && S.bar.kitchen_on) { if (ROLE() === "caisse") r.splice(1, 0, "plats"); else if (ROLE() === "directeur") r.splice(1, 0, "kitchen"); }
   if (opt("f_ardoise") && ["caisse", "directeur", "pdg"].includes(ROLE())) ins(ROLE() === "caisse" ? "vouch" : "sales", "ardoise");
   if (opt("f_porte") && ROLE() === "caisse") ins("direct", "porte");
   if (opt("f_vip")) ins({ serveuse: "service", caisse: "direct", directeur: "sup", pdg: "home" }[ROLE()] || "", "resa");
@@ -3707,7 +3774,7 @@ function lockView(k) {
     <p class="mu">Vos données sont conservées : tout se rouvre dès que BISMO Agency rétablit l’accès.</p>
     <div class="row" style="justify-content:center"><button class="btn soft" data-a="help">${ico("help")} Aide</button>${themeBtn()}<button class="btn bad" data-a="logout">${ico("out")} Se déconnecter</button></div></div>`; }
   return `<div class="lockv"><div class="lock-ic">${ico("alert")}</div><h1>${k === "suspendu" ? "Accès suspendu" : S.bar.plan === "essai" ? "Essai gratuit terminé" : "Abonnement expiré"}</h1>
-    <p>${k === "suspendu" ? "L’accès de ce bar a été suspendu par BISMO Agency. Le PDG doit contacter BISMO Agency pour le rétablir." : (S.bar.plan === "essai" ? "La période d’essai gratuite de " + esc(S.bar.name) + " est terminée. Prévenez votre PDG ou votre directeur : il choisit une formule en un geste depuis l’application." : "L’abonnement de " + esc(S.bar.name) + " est arrivé à échéance. Prévenez votre PDG ou votre directeur : il le renouvelle en un geste depuis l’application.")}</p>
+    <p>${k === "suspendu" ? "L’accès de ce bar a été suspendu par BISMO Agency. Le PDG doit contacter BISMO Agency pour le rétablir." : (S.bar.plan === "essai" ? "La période d’essai gratuite de " + esc(S.bar.name) + " est terminée. Prévenez votre PDG : il choisit une formule en un geste depuis l’application." : "L’abonnement de " + esc(S.bar.name) + " est arrivé à échéance. Prévenez votre PDG : il le renouvelle en un geste depuis l’application.")}</p>
     <p class="mu">Vos données sont conservées et seront de nouveau accessibles dès le renouvellement.</p>
     <div class="row" style="justify-content:center"><button class="btn soft" data-a="help">${ico("help")} Aide</button>${themeBtn()}<button class="btn bad" data-a="logout">${ico("out")} Se déconnecter</button></div></div>`;
 }
@@ -3747,7 +3814,7 @@ function badges() {
   b.direct = ROLE() === "caisse" ? alerts : 0; b.stock = V.rea && V.rea.urgent || 0;
   b.kitchen = (S.kitchen || []).filter(o => o.status === "attente").length; b.service = (S.kitchen || []).filter(o => o.status === "pret" && o.waitress_id === S.me.id).length; b.pres = isMgr() ? pend : 0;
   b.sup = lateOrders().length + pend; b.home = pend;
-  if (isMgr() && typeof planState === "function") { const ps = planState(); b.abo = ps.expired || (ps.days != null && ps.days <= 7) ? 1 : 0; }
+  if (isPdg() && typeof planState === "function") { const ps = planState(); b.abo = ps.expired || (ps.days != null && ps.days <= 7) ? 1 : 0; }
   const sh = shiftOf(S.me.id, today()), a = attOf(S.me.id, today());
   b.moi = sh && sh.kind === "travail" && !(a && (a.arrived_at || ["absent", "permission", "repos"].includes(a.status))) ? 1 : 0;
   return b;
@@ -3807,13 +3874,13 @@ function searchRes(q0) {
 }
 
 function vApp() {
-  const blk = barBlock(); if (blk && !(blk === "expire" && isMgr())) return lockView(blk);
+  const blk = barBlock(); if (blk && !(blk === "expire" && isPdg())) return lockView(blk);
   const nav = navFor(); if (!nav.includes(V.tab)) V.tab = nav[0];
   const b = badges(), [l, , d] = SEC[V.tab];
   const VIEW = {
     service: () => wService(), direct: () => (ROLE() === "caisse" ? shiftBanner() : "") + hovBanner() + headLine() + cOps(), sup: () => headLine() + dSup(), home: pHome,
     stock: () => cStock(), vouch: () => keepCard() + cVouch(S.vouchers.filter(v => v.status === "active")), sales: () => cSales(dayT()),
-    rev: cRev, bilan: pBilan, ctrl: pCtrl, groupe: pGroupe, acc: () => tier() >= 2 ? cAcc() : lockCard(2, "Compta du mois", "Recettes, dépenses, achats de stock et salaires réunis automatiquement chaque mois, avec le bénéfice net."), paie: () => tier() >= 2 ? pPaie() : lockCard(2, "Paie", "Salaires, primes, avances, retenues et fiches de paie de toute l’équipe."), qr: vQr, abo: vAbo, pres: mPres, planning: vPlanning, team: cTeam, day: () => cDay(dayT()), log: cLog, settings: cSettings, moi: vMoi, kitchen: () => vKitchen() + (S.bar.kitchen_on && !V.kds ? marketCard() : ""), plats: vPlats, ardoise: vArdoise, resa: vResa, porte: vPorte };
+    rev: cRev, bilan: pBilan, ctrl: () => tier() >= 2 ? pCtrl() : lockCard(2, "Contrôle anti-vol", "Chaque jour, GesCo repère ce qui doit attirer votre attention : versements incomplets, commandes jamais envoyées à la caisse, suppressions, écarts d’inventaire. Chaque serveuse reçoit un score de vigilance."), groupe: () => tier() >= 2 ? pGroupe() : lockCard(2, "Plusieurs établissements", "Tous vos bars sur un seul écran : ventes du jour, alertes, et passer de l’un à l’autre sans vous reconnecter. Chaque établissement garde son propre abonnement."), acc: () => tier() >= 2 ? cAcc() : lockCard(2, "Compta du mois", "Recettes, dépenses, achats de stock et salaires réunis automatiquement chaque mois, avec le bénéfice net."), paie: () => tier() >= 2 ? pPaie() : lockCard(2, "Paie", "Salaires, primes, avances, retenues et fiches de paie de toute l’équipe."), qr: vQr, abo: vAbo, pres: mPres, planning: vPlanning, team: cTeam, day: () => cDay(dayT()), log: cLog, settings: cSettings, moi: vMoi, kitchen: () => vKitchen() + (S.bar.kitchen_on && !V.kds ? marketCard() : ""), plats: vPlats, ardoise: vArdoise, resa: vResa, porte: vPorte };
   const ask = "Notification" in window && Notification.permission === "default" && !LS.get("gesco-ntf-ask", 0) ? `<div class="note info between" style="flex-wrap:wrap;margin-bottom:12px"><span>${ico("alert")} Activez les notifications pour être prévenu(e) même quand le téléphone est en veille.</span><span class="row"><button class="btn sm" data-a="notifOn">Activer</button><button class="btn ghost sm" data-a="notifLater">Plus tard</button></span></div>` : "";
   return header(b) + `<main class="sec" style="--el:${elapsed(V.secT)}ms"><div class="ptitle"><h1>${l}</h1><p class="mu">${d}</p></div>${ask}${VIEW[V.tab]()}</main>`
     + bnav(nav, b) + (V.menu ? drawer(nav, b) : "");
@@ -3858,6 +3925,10 @@ function salesBars(DT) {
   const mx = Math.max(1, ...ws.map(x => x[1]));
   return `<div class="bars" style="margin-top:10px">${ws.map(([x, v], i) => `<div class="bar"><span>${esc(x.name)}</span><div class="tr"><div class="fl gx" style="width:${v / mx * 100}%;--i:${i}"></div></div><b class="num">${F(v)}</b></div>`).join("") || '<span class="mu">Aucune serveuse dans l’équipe.</span>'}</div>`;
 }
+// Le directeur ne paie pas l'abonnement : il est seulement prévenu de la fin pour alerter le PDG
+function dirAboNote() { if (typeof planState !== "function") return ""; const ps = planState(); if (ps.beta || ps.provisional) return "";
+  if (ps.expired) return `<div class="note bad"><b>${ps.essai ? "L’essai gratuit est terminé." : "L’abonnement est expiré."}</b> Prévenez le PDG : lui seul renouvelle depuis la rubrique Abonnement.</div>`;
+  return ps.days != null && ps.days <= 7 ? `<div class="note warn"><b>${ps.essai ? "L’essai gratuit" : "L’abonnement"} se termine dans ${ps.days} jour(s).</b> Prévenez le PDG : lui seul renouvelle depuis la rubrique Abonnement.</div>` : ""; }
 function dSup() {
   const td = today(), DT = dayT(), crew = crewOf();
   const sent = S.tickets.filter(t => t.status === "sent" && !isCounter(t)).sort((a, b) => (a.sent_at || a.created_at) < (b.sent_at || b.created_at) ? -1 : 1);
@@ -3867,7 +3938,7 @@ function dSup() {
     return `<div class="li rise" style="--i:${i}"><div class="grow"><b>${esc(t.client_label)}</b> <span class="mu">· N°${t.number || "—"} · ${esc(staffName(t.waitress_id))}</span>
       <div class="mu">${t.items.map(x => `${x.qty} ${esc(prodName(x.product_id))}`).join(", ") || "—"} · ${F(t.total)}</div></div>
       <div class="row"><span class="pill ${cls}">${t.served_at ? `Servie ✓ ${hm(t.served_at)}` : `Pas encore servie · ${ago(t.sent_at || t.created_at)}`}</span>${t.cancel_requested ? '<span class="pill bad">Annulation demandée</span>' : ""}</div></div>`; };
-  return `<div class="stack">${shiftBanner()}
+  return `<div class="stack">${shiftBanner()}${dirAboNote()}
     <div class="kpis" style="margin:0">${kpi("Équipe présente", `${here.length} / ${planned.length}`, here.length < planned.length ? "hl" : "", "présents / planifiés aujourd’hui")}
       ${kpi("Commandes en cours", sent.length, "", `${sent.filter(t => t.served_at).length} déjà servie(s)`)}
       ${kpi("Service en retard", late.length, late.length ? "alert" : "", "Plus de 10 min sans être servie")}
@@ -4284,7 +4355,7 @@ function cStock() {
         <div class="row"><button class="btn soft sm" data-a="pimg" data-p="${p.id}">${ico("camera")} Photo</button><button class="btn ghost sm" data-a="togP" data-p="${p.id}">${p.active ? "Masquer de la carte" : "Remettre sur la carte"}</button><span class="grow"></span><button class="btn sm" data-a="saveP" data-p="${p.id}">Enregistrer</button></div></div>` : ""}</div>`; };
   const npUnit = V.f.np_u || "bouteille";
   return `<div class="stack"><datalist id="gb-cats">${[...new Set([...CATS, ...cats])].map(c => `<option value="${esc(c)}"></option>`).join("")}</datalist>
-    ${["caisse", "pdg"].includes(ROLE()) ? vReappro() : ""}${opt("f_vides") && ["caisse", "pdg"].includes(ROLE()) ? packCard() : ""}
+    ${["caisse", "directeur", "pdg"].includes(ROLE()) ? vReappro() : ""}${opt("f_vides") && ["caisse", "directeur", "pdg"].includes(ROLE()) ? packCard() : ""}
     <div class="card stack"><div class="between"><h3>Inventaire (frigo et réserve)</h3><button class="btn ${V.inv ? "ghost" : "soft"} sm" data-a="invToggle">${V.inv ? "Fermer" : "Faire l’inventaire"}</button></div>
       <p class="mu" style="margin:0">Comptez ce qu’il reste réellement (hors bouteilles chez les serveuses) et saisissez-le. Les écarts sont corrigés et tracés dans le journal.</p>
       ${V.inv ? `<div class="list">${S.products.filter(p => p.active).map(p => `<div class="between" style="padding:6px 0"><span>${esc(p.name)} <span class="mu">· prévu ${p.stock}</span></span>
@@ -4430,8 +4501,8 @@ A.pushGo = d => run(async () => {
 
 /* ═══════════════ Abonnement (directeur, PDG) ═══════════════ */
 const PLANS = {
-  bar: ["Snack-Bar", 10000, ["Pour un snack-bar qui sert des boissons", "1 caisse et jusqu’à 5 serveuses", "Tickets, caisse, bons de reliquat, QR de paiement", "Addition et bon imprimés par la caisse (imprimante 58 mm)", "Stock, inventaire, bon de commande PDF", "Clôture de journée et rapport PDF", "Ardoise, emballages consignés, planning, présences"], "Boissons"],
-  resto: ["Snack-Restaurant", 20000, ["Pour un snack qui sert aussi à manger", "Tout Snack-Bar, plus :", "Module Cuisine : écran des bons, 2 cuisiniers, plats du jour", "2 caisses, 10 serveuses et 1 directeur", "Paie, fiches de paie, compta du mois", "Paiement par numéro du client, recettes au gramme"], "Boissons + cuisine"],
+  bar: ["Snack-Bar", 10000, ["Pour un snack-bar qui sert des boissons, sans cuisine", "1 caisse et jusqu’à 5 serveuses (pas de directeur)", "Tickets, caisse, bons de reliquat, QR de paiement", "Addition et reçu imprimés par la caisse (imprimante 58 mm)", "Stock, inventaire, bon de commande PDF", "Clôture de journée, ventes et versements par serveuse", "Ardoise, emballages consignés, planning, présences"], "Boissons"],
+  resto: ["Snack-Restaurant", 20000, ["Pour un snack qui sert aussi à manger", "Tout Snack-Bar, plus :", "Cuisine : écran des bons, 2 cuisiniers, argent du marché", "2 caisses, 10 serveuses et 1 directeur", "Contrôle anti-vol : anomalies et score de chaque serveuse", "Bilan intelligent du lundi et agent WhatsApp", "Bon de livraison en photo, plusieurs établissements sur un écran", "Paie, compta du mois, paiement par numéro, recettes au gramme"], "Boissons + cuisine"],
   lounge: ["Lounge", 35000, ["Pour un lounge ou une boîte de nuit", "Tout Snack-Restaurant, plus :", "Équipe illimitée", "Prix de nuit, réservations VIP avec minimum", "Entrées payantes à la porte, bouteilles gardées", "Écran mural pour le cuisinier, assistance prioritaire"], "Boissons + cuisine + nuit"]
 };
 const PLAN_NAMES = { simple: "Snack Simple (ancienne formule)", premium: "Snack Premium (ancienne formule)", gold: "Snack Gold (ancienne formule)" };
@@ -4468,7 +4539,7 @@ function vAbo() {
     ${PLAN_NAMES[ps.k] && !ps.expired ? `<div class="note info"><b>Vous gardez votre formule actuelle jusqu’à sa date de fin.</b> Au renouvellement, choisissez la formule qui correspond à votre établissement : les prix ci-dessous s’appliquent.</div>` : ""}
     <div class="plans">${Object.entries(PLANS).map(([k, [n, p, feats, tag]], i) => `<button class="plan rise ${pl === k ? "on" : ""} pl-${k}" style="--i:${i}" data-a="setF" data-k2="ab_p" data-v="${k}" aria-pressed="${pl === k}">
       ${k === "resto" ? '<span class="pill brand">Le plus choisi</span>' : ""}<span class="mu" style="font-size:12px;text-transform:uppercase;letter-spacing:.06em">${tag}</span><b>${n}</b><span class="pp num">${Fs(p)}<small> FCFA / mois</small></span><ul>${feats.map(f => `<li>${f}</li>`).join("")}</ul></button>`).join("")}</div>
-    ${tier() < 9 && tierOf(pl) < tier() ? `<div class="note warn"><b>Formule plus petite que l’actuelle.</b> Les fonctions qu’elle ne comprend pas (${tierOf(pl) < 2 ? "cuisine, paie, compta, paiement par numéro" : "prix de nuit, réservations, porte, bouteilles gardées"}) seront coupées ; vos données restent conservées.</div>` : ""}
+    ${tier() < 9 && tierOf(pl) < tier() ? `<div class="note warn"><b>Formule plus petite que l’actuelle.</b> Les fonctions qu’elle ne comprend pas (${tierOf(pl) < 2 ? "cuisine, directeur, contrôle anti-vol, bilan, WhatsApp, bon en photo, plusieurs établissements, paie, compta, paiement par numéro" : "prix de nuit, réservations, porte, bouteilles gardées, écran mural"}) seront coupées ; vos données restent conservées.</div>` : ""}
     ${pend ? "" : `<div class="card stack paysteps"><h3>${mode === "direct" ? "Payer en un geste" : "Payer en 3 étapes"}</h3>
       ${tp ? `<div class="note warn"><b>Mode test (visible uniquement pour ce bar).</b> Le paiement sur téléphone coûte ${F(tp)} au lieu du prix normal et active 1 mois de la formule choisie. Ce mode disparaît tout seul après un paiement réussi.</div>` : `<div class="segs">${[[1, "1 mois"], [3, "3 mois"], [6, "6 mois"], [12, "12 mois · 2 offerts"]].map(([m, l]) => `<button class="${mo === m ? "on ok" : ""}" data-a="setF" data-k2="ab_m" data-v="${m}">${l}</button>`).join("")}</div>`}
       <div class="between"><span class="mu">${PLANS[pl][0]} · ${mo} mois</span><b class="num" style="font:800 26px var(--display)">${F(total)}</b></div>
@@ -4727,7 +4798,7 @@ function cDay(DT) {
       ${cnt != null ? `<div class="note ${cnt - exp === 0 ? "ok" : "bad"} between"><span>Écart de caisse</span><b class="num">${F(cnt - exp)}</b></div>` : ""}
       <button class="btn amber" data-a="close1">Clôturer la journée</button>`}`
       : `<p class="mu" style="margin:0">La journée s’ouvre automatiquement au premier ticket.</p>`}</div>
-    ${d && S.bar.kitchen_on && ROLE() === "caisse" ? marketCard() : ""}${d ? relCard(exp) : ""}<div class="card"><h3>Journées clôturées</h3><div class="list">${S.days.map(x => { const e = (x.counted_cash || 0) - (x.expected_cash || 0);
+    ${d ? mkCaisseCard() : ""}${d ? relCard(exp) : ""}<div class="card"><h3>Journées clôturées</h3><div class="list">${S.days.map(x => { const e = (x.counted_cash || 0) - (x.expected_cash || 0);
       return `<div class="li"><div class="grow"><b>${dfr(x.business_date, { weekday: "long", day: "numeric", month: "long" })}</b><div class="mu">Clôturée par ${esc(staffName(x.closed_by))} · ventes ${F(x.summary && x.summary.ventes)} · écart <span class="${e < 0 ? "bad-t" : e > 0 ? "ok-t" : ""}">${F(e)}</span></div></div><button class="btn soft sm" data-a="showDay" data-id="${x.id}">Rapport</button></div>`; }).join("") || '<div class="empty">Aucune journée clôturée pour le moment.</div>'}</div></div></div>`;
 }
 const ACT = { ticket_supprime: "Ticket supprimé", ticket_modifie: "Ticket modifié après envoi", annulation_demandee: "Annulation demandée", annulation_refusee: "Annulation refusée", ticket_rouvert: "Ticket rouvert",
@@ -5129,7 +5200,7 @@ function article(l) {
   return { p: l.p, q, c: Number.isFinite(c) && c >= 0 ? c : null };
 }
  ; return { lignesBon, article, nombre }; })(); // supabase/functions/gesco-bons/lecture.js
-const blCan = () => isCaisse() || isPdg();
+const blCan = () => ["caisse", "directeur", "pdg"].includes(ROLE()) && tier() >= 2; // bon de livraison en photo : Snack-Restaurant et plus
 const blPath = id => `${S.bar.id}/${id}.jpg`;
 
 // Réduction : 1600 px au plus, JPEG, pour un envoi rapide même en 3G (une photo de téléphone pèse souvent 4 Mo)
@@ -5435,6 +5506,7 @@ function waCard() {
   if (!isMgr()) return "";
   if (!V.wa) { setTimeout(A.waLoad, 0); return ""; }
   const w = V.wa; if (!w.actif) return "";
+  if (w.formule === false) return lockCard(2, "WhatsApp de GesCo", "Recevez le bilan du lundi et les alertes importantes sur WhatsApp, et posez vos questions sur le bar à tout moment : ventes, stock à commander, serveuses à vérifier.");
   if (w.lie) return `<div class="card stack"><div class="between"><h3 style="margin:0">WhatsApp</h3><span class="pill ok">Relié</span></div>
     <p class="mu" style="margin:0">Votre WhatsApp ${esc(w.numero)} reçoit le bilan du lundi et les alertes importantes. Écrivez au WhatsApp de GesCo pour poser vos questions : « ventes d’aujourd’hui ? », « quoi commander ? ».</p>
     <label class="li" style="cursor:pointer"><input type="checkbox" data-a="waNotify" ${w.alertes ? "checked" : ""}> <span class="grow">Recevoir le bilan et les alertes sur WhatsApp</span></label>
