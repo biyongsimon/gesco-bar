@@ -2,6 +2,13 @@
 
 Les changements les plus récents en haut. Chaque entrée dit ce qui change pour l'utilisateur, puis les migrations et fonctions concernées.
 
+## v4.40 — Page de présentation lumineuse et animée, écran de connexion centré sur ordinateur (17 décembre 2026)
+- **Page de présentation refaite** en thème clair permanent (crème, vert bouteille, ambre bière), même quand le téléphone est en mode sombre : bulles de mousse qui montent, téléphone qui flotte, bon de reliquat qui « s'imprime », notification de commande, bandeau des types d'établissement et des villes qui défile, apparitions au défilement, cartes qui se soulèvent au survol, bouton principal qui brille.
+- **Démo interactive** sur la page : le visiteur compose un ticket de serveuse, l'envoie à la caisse et l'encaisse (espèces avec reliquat, ou Mobile Money) ; la clôture du soir se met à jour avec un écart de 0.
+- **Tarifs par mois ou à l'année** avec un interrupteur (12 mois payés = 10 facturés).
+- **Application en mode ordinateur** : l'écran de connexion et l'écran verrouillé sont centrés ; la place du menu latéral n'est réservée qu'une fois connecté (`body.has-nav`).
+- Tests : démo de la page de présentation et centrage sur ordinateur (39 au total).
+
 ## v4.39 — Page de présentation, application sous /app/ (17 décembre 2026)
 - **Page de présentation** à la racine du site : accroche, problèmes du patron, fonctionnement en 3 étapes, captures réelles de l'application (serveuse, caisse, patron), rôles, 3 formules et leurs prix, installation sur Android et iPhone, questions fréquentes, contact (appel et WhatsApp). Texte lisible par Google, données structurées (logiciel, prix en FCFA, questions fréquentes), aperçu de partage pour WhatsApp et Facebook, `robots.txt` et `sitemap.xml`. Thème clair et sombre.
 - **L'application passe sous `/app/`** avec son manifeste et son service worker. Les anciens liens (QR du bar, e-mails, notifications, liens de connexion, application installée) sont renvoyés automatiquement vers `/app/` ; les paramètres de campagne (`utm_`, `gclid`, `fbclid`) restent sur la page de présentation. « Essai gratuit » ouvre directement « Créer mon bar » (`/app/?creer=1`).

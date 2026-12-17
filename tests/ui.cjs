@@ -655,11 +655,24 @@ async function tousLesOnglets(page) {
     ok(!(await page.content()).includes("__SITE__"), "adresse du site non remplacée");
     ok((await page.$$('a[href="/app/?creer=1"]')).length >= 3 && !!(await page.$('a[href="/app/"]')), "liens vers l'application");
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "la page déborde en largeur");
+    ok(!(await page.content()).includes("prefers-color-scheme"), "la page doit rester claire, même si le téléphone est en mode sombre");
+    await page.click(".drink[data-i='0']"); await page.click(".drink[data-i='2']"); await page.click("#send"); await page.click(".order [data-k='cash']");
+    ok(/2 000 FCFA/.test(await page.textContent(".order")) && /1 450 FCFA · écart 0/.test(await page.textContent(".close")), "démo de commande : " + await page.textContent("#inbox"));
     await page.evaluate(async () => { try { await B.logout(); } catch (e) {} }).catch(() => {});
     await page.goto("file://" + path.resolve(__dirname, "../dist/demo.html") + "?creer=1");
     await page.waitForFunction(() => typeof V !== "undefined" && V.screen === "login", null, { timeout: 8000 }).catch(() => {});
     ok(await page.evaluate(() => typeof V !== "undefined" && (V.screen !== "login" || V.ltab === "reg")), "« Essai gratuit » n'ouvre pas « Créer mon bar »");
   }, { ctx: MOBILE });
+
+  await test("Ordinateur : l'écran de connexion est centré, le menu latéral n'apparaît qu'une fois connecté", async page => {
+    await page.goto("file://" + path.resolve(__dirname, "../dist/demo.html"));
+    await page.evaluate(async () => { try { await B.logout(); } catch (e) {} }).catch(() => {}); await page.reload();
+    await page.waitForSelector(".login", { timeout: 8000 });
+    const c = await page.evaluate(() => { const r = document.querySelector(".login").getBoundingClientRect(); return [r.left, innerWidth - r.right]; });
+    ok(Math.abs(c[0] - c[1]) < 4, "carte de connexion décalée : " + c.join(" / "));
+    await login(page, "Marcel");
+    ok(await page.evaluate(() => document.body.classList.contains("has-nav") && parseFloat(getComputedStyle(document.getElementById("app")).paddingLeft) > 200), "place du menu latéral absente une fois connecté");
+  }, { ctx: PC });
 
   await test("Rôles : le PDG sans cuisine ni courses, le directeur gère le stock sans payer l'abonnement", async page => {
     await login(page, "Marcel");

@@ -1,6 +1,7 @@
 /* Poste caisse : tablette en paysage, ordinateur, grand écran */
 @media (min-width:900px){
-  #app{max-width:1760px;padding-left:calc(232px + 28px);padding-right:28px;padding-block:12px 28px}
+  #app{max-width:1760px;padding-left:28px;padding-right:28px;padding-block:12px 28px}
+  body.has-nav #app{padding-left:calc(232px + 28px)} /* connexion et verrouillage : centrés, sans place réservée au menu */
   .bnav,.hb .bnav{top:0;bottom:0;left:0;right:auto;width:232px;flex-direction:column;justify-content:flex-start;align-items:stretch;border-top:0;border-right:1px solid var(--line);padding:84px 12px 16px;overflow:auto}
   .bnav .in{flex-direction:column;max-width:none;gap:4px}
   .bnav button{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;padding:11px 14px;font-size:14.5px;border-radius:12px}
@@ -22,7 +23,7 @@
   .desk3>:nth-child(3){grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:16px;align-items:start}
 }
 @media (min-width:900px) and (max-width:1199px){
-  #app{padding-left:calc(196px + 18px);padding-right:18px}
+  #app{padding-left:18px;padding-right:18px}body.has-nav #app{padding-left:calc(196px + 18px)}
   .bnav,.hb .bnav{width:196px;padding-inline:8px}
   .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
   .kbd-hint{display:none}

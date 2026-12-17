@@ -10,6 +10,7 @@ function render() {
   else html = vApp() + bismo(true);
   const nt = V.screen === "app" && V.ntf ? `<div class="ntf ${V.ntf.kind}" role="alert" data-a="ntfClose"><span class="ntf-i">${ico({ order: "orders", ok: "check", staff: "clock" }[V.ntf.kind] || "alert")}</span><span class="grow"><b>${esc(V.ntf.title)}</b><small>${esc(V.ntf.body)}</small></span></div>` : "";
   if (!window.__gescoOK) { window.__gescoOK = true; const rs = document.getElementById("gesco-rescue"); if (rs) rs.remove(); }
+  document.body.classList.toggle("has-nav", V.screen === "app" && !!S && !V.locked); // la colonne de navigation (ordinateur) n'existe que dans l'application
   $app.innerHTML = html + nt + vModal() + (V.toast ? `<div class="toast ${V.toast.kind || ""}" role="status">${esc(V.toast.msg)}</div>` : "");
   if (fid) { const el = document.getElementById(fid); if (el && el !== document.activeElement) { el.focus({ preventScroll: true }); try { if (ss != null) el.setSelectionRange(ss, se); else if (el.type === "number") { const n = el.value.length; el.type = "text"; el.setSelectionRange(n, n); el.type = "number"; } } catch (e) {} } }
 }

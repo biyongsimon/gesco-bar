@@ -535,7 +535,8 @@ details summary{cursor:pointer}
 @media (prefers-reduced-motion:reduce){.dcard.today::after,.live-dot{animation:none}}
 /* Poste caisse : tablette en paysage, ordinateur, grand écran */
 @media (min-width:900px){
-  #app{max-width:1760px;padding-left:calc(232px + 28px);padding-right:28px;padding-block:12px 28px}
+  #app{max-width:1760px;padding-left:28px;padding-right:28px;padding-block:12px 28px}
+  body.has-nav #app{padding-left:calc(232px + 28px)} /* connexion et verrouillage : centrés, sans place réservée au menu */
   .bnav,.hb .bnav{top:0;bottom:0;left:0;right:auto;width:232px;flex-direction:column;justify-content:flex-start;align-items:stretch;border-top:0;border-right:1px solid var(--line);padding:84px 12px 16px;overflow:auto}
   .bnav .in{flex-direction:column;max-width:none;gap:4px}
   .bnav button{flex:none;flex-direction:row;justify-content:flex-start;gap:12px;padding:11px 14px;font-size:14.5px;border-radius:12px}
@@ -557,7 +558,7 @@ details summary{cursor:pointer}
   .desk3>:nth-child(3){grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:16px;align-items:start}
 }
 @media (min-width:900px) and (max-width:1199px){
-  #app{padding-left:calc(196px + 18px);padding-right:18px}
+  #app{padding-left:18px;padding-right:18px}body.has-nav #app{padding-left:calc(196px + 18px)}
   .bnav,.hb .bnav{width:196px;padding-inline:8px}
   .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
   .kbd-hint{display:none}
@@ -666,7 +667,7 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
     var C = window.GESCO_CONFIG; if (!C || C.mode !== "live" || !window.fetch) return;
     var tok = C.key; try { var a = JSON.parse(localStorage.getItem("gesco-auth") || "null"); if (a && a.access_token && a.expires_at * 1000 > Date.now()) tok = a.access_token; } catch (x) {}
     var body = JSON.stringify({ p_message: "DÉMARRAGE : GesCo ne s'est pas affiché" + (errs[0] ? " — " + errs[0].split("\n")[0] : " (délai dépassé)"), p_stack: errs.join("\n---\n") || null,
-      p_source: "app", p_url: location.pathname, p_tab: "démarrage", p_version: "0f559b91", p_ua: navigator.userAgent.slice(0, 200) });
+      p_source: "app", p_url: location.pathname, p_tab: "démarrage", p_version: "dd50f534", p_ua: navigator.userAgent.slice(0, 200) });
     var go = function (t) { return fetch(C.url + "/rest/v1/rpc/gb_log_error", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", apikey: C.key, Authorization: "Bearer " + t }, body: body }); };
     go(tok).then(function (r) { if (!r.ok && tok !== C.key) go(C.key); }).catch(function () {
       try { var q = JSON.parse(localStorage.getItem("gesco-errq") || "[]"); q.push(JSON.parse(body)); localStorage.setItem("gesco-errq", JSON.stringify(q.slice(-20))); } catch (x) {} });
@@ -702,7 +703,7 @@ body.kds-on #app{max-width:none!important;padding:calc(12px + env(safe-area-inse
 "use strict";
 /* ═══════════════ Outils ═══════════════ */
 const CFG = window.GESCO_CONFIG;
-const APP_BUILD = "0f559b91";
+const APP_BUILD = "dd50f534";
 /* Remontée des erreurs inattendues vers la console éditeur (jamais les messages métier, réseau ou de session) */
 const ERR_SEEN = {};
 function reportErr(e, kind) {
@@ -5537,6 +5538,7 @@ function render() {
   else html = vApp() + bismo(true);
   const nt = V.screen === "app" && V.ntf ? `<div class="ntf ${V.ntf.kind}" role="alert" data-a="ntfClose"><span class="ntf-i">${ico({ order: "orders", ok: "check", staff: "clock" }[V.ntf.kind] || "alert")}</span><span class="grow"><b>${esc(V.ntf.title)}</b><small>${esc(V.ntf.body)}</small></span></div>` : "";
   if (!window.__gescoOK) { window.__gescoOK = true; const rs = document.getElementById("gesco-rescue"); if (rs) rs.remove(); }
+  document.body.classList.toggle("has-nav", V.screen === "app" && !!S && !V.locked); // la colonne de navigation (ordinateur) n'existe que dans l'application
   $app.innerHTML = html + nt + vModal() + (V.toast ? `<div class="toast ${V.toast.kind || ""}" role="status">${esc(V.toast.msg)}</div>` : "");
   if (fid) { const el = document.getElementById(fid); if (el && el !== document.activeElement) { el.focus({ preventScroll: true }); try { if (ss != null) el.setSelectionRange(ss, se); else if (el.type === "number") { const n = el.value.length; el.type = "text"; el.setSelectionRange(n, n); el.type = "number"; } } catch (e) {} } }
 }
