@@ -62,13 +62,15 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `044_whatsapp.sql` | 044 · Agent WhatsApp de GesCo, sur le numéro de BISMO Agency (coexistence avec l'application WhatsApp Business). |
 | `044b_whatsapp_interrupteur.sql` | 044b · Interrupteur de l'agent WhatsApp : « Relier mon WhatsApp » n'apparaît dans GesCo qu'une fois le numéro branché |
 | `045_roles_formules_marche.sql` | 045 · Chaque outil chez la bonne personne, chaque fonction dans la bonne formule (v4.37) |
+| `046_console_sante_ia.sql` | 046 · Console éditeur (v4.38) : état de l'IA, répartition par formule et conversion des essais, santé de chaque bar |
 
-## Tables (56)
+## Tables (57)
 
 | Table | Créée dans | Dernière modification de la définition |
 |---|---|---|
 | `gb_private.admin_alerts` | 027_alertes_editeur | 027_alertes_editeur |
 | `gb_private.admin_push` | 027_alertes_editeur | 027_alertes_editeur |
+| `gb_private.ai_health` | 046_console_sante_ia | 046_console_sante_ia |
 | `gb_private.assist_usage` | 010_assistance_ia | 010_assistance_ia |
 | `gb_private.invoice_counters` | 036_factures | 036b_titre_document |
 | `gb_private.pay_keys` | 007_paiements_qr_abonnement | 007_paiements_qr_abonnement |
@@ -124,7 +126,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.wa_outbox` | 044_whatsapp | 044_whatsapp |
 | `public.weekly_reports` | 040_bilan_semaine | 040_bilan_semaine |
 
-## Fonctions (238)
+## Fonctions (244)
 
 ### API de l'application (appelées par B.rpc, contrôle du rôle à l'intérieur) (95)
 
@@ -226,12 +228,14 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_wa_settings` | 044_whatsapp | 044_whatsapp |
 | `public.gb_wa_status` | 044_whatsapp | 045_roles_formules_marche |
 
-### Console éditeur BISMO (need_admin) (26)
+### Console éditeur BISMO (need_admin) (29)
 
 | Fonction | Créée dans | Dernière version dans |
 |---|---|---|
+| `public.gb_pf_ai` | 046_console_sante_ia | 046_console_sante_ia |
+| `public.gb_pf_ai_check` | 046_console_sante_ia | 046_console_sante_ia |
 | `public.gb_pf_bar_set` | 009_espace_editeur | 035_formules_par_etablissement * |
-| `public.gb_pf_bars` | 009_espace_editeur | 009_espace_editeur |
+| `public.gb_pf_bars` | 009_espace_editeur | 046_console_sante_ia |
 | `public.gb_pf_contact` | 025_reactivation_suspension | 025_reactivation_suspension |
 | `public.gb_pf_error_resolve` | 026_remontee_erreurs | 026_remontee_erreurs |
 | `public.gb_pf_errors` | 026_remontee_erreurs | 026_remontee_erreurs |
@@ -242,6 +246,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_pf_invoices` | 036_factures | 036_factures |
 | `public.gb_pf_kyc` | 009_espace_editeur | 009_espace_editeur |
 | `public.gb_pf_overview` | 009_espace_editeur | 035_formules_par_etablissement * |
+| `public.gb_pf_plans` | 046_console_sante_ia | 046_console_sante_ia |
 | `public.gb_pf_push_register` | 027_alertes_editeur | 027_alertes_editeur |
 | `public.gb_pf_push_state` | 027_alertes_editeur | 027_alertes_editeur |
 | `public.gb_pf_push_test` | 027_alertes_editeur | 027_alertes_editeur |
@@ -257,11 +262,12 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_pf_trial_days` | 011_essai_gratuit | 011_essai_gratuit |
 | `public.gb_pf_whoami` | 009_espace_editeur | 009_espace_editeur |
 
-### Appelées par les fonctions serveur (service role uniquement) (40)
+### Appelées par les fonctions serveur (service role uniquement) (41)
 
 | Fonction | Créée dans | Dernière version dans |
 |---|---|---|
 | `public.gb_admin_add_staff` | 001_gesco_bar | 018_module_cuisine |
+| `public.gb_admin_ai_health` | 046_console_sante_ia | 046_console_sante_ia |
 | `public.gb_admin_assist_context` | 010_assistance_ia | 010_assistance_ia |
 | `public.gb_admin_assist_quota` | 010_assistance_ia | 010_assistance_ia |
 | `public.gb_admin_bar_pdg` | 043_multi_etablissements | 043_multi_etablissements |
@@ -302,13 +308,15 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_admin_wa_sent` | 044_whatsapp | 044_whatsapp |
 | `public.gb_admin_wa_snapshot` | 044_whatsapp | 044_whatsapp |
 
-### Fonctions internes (gb_private) : contrôles, déclencheurs, tâches planifiées (77)
+### Fonctions internes (gb_private) : contrôles, déclencheurs, tâches planifiées (79)
 
 | Fonction | Créée dans | Dernière version dans |
 |---|---|---|
 | `gb_private.advance_spent` | 045_roles_formules_marche | 045_roles_formules_marche |
+| `gb_private.ai_kick` | 046_console_sante_ia | 046_console_sante_ia |
 | `gb_private.bar` | 001_gesco_bar | 001_gesco_bar |
 | `gb_private.bar_block` | 009_espace_editeur | 011b_essai_message_blocage |
+| `gb_private.bar_health` | 046_console_sante_ia | 046_console_sante_ia |
 | `gb_private.bar_summary` | 043_multi_etablissements | 043_multi_etablissements |
 | `gb_private.bars_keep_prev_until` | 036_factures | 036_factures |
 | `gb_private.bars_tier_guard` | 035_formules_par_etablissement | 035_formules_par_etablissement |

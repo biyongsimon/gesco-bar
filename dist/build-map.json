@@ -588,96 +588,96 @@
 "file": "app/src/console/css/console.css",
 "line": 1,
 "from": 20,
-"lines": 221
+"lines": 227
 },
 {
 "file": "app/src/console/index.html",
 "line": 21,
-"from": 241,
+"from": 247,
 "lines": 1
 },
 {
 "file": "app/src/console/index.html",
 "line": 22,
-"from": 242,
+"from": 248,
 "lines": 1
 },
 {
 "file": "app/src/console/index.html",
 "line": 23,
-"from": 243,
+"from": 249,
 "lines": 1
 },
 {
 "file": "app/src/console/index.html",
 "line": 24,
-"from": 244,
+"from": 250,
 "lines": 1
 },
 {
 "file": "app/src/console/index.html",
 "line": 25,
-"from": 245,
+"from": 251,
 "lines": 1
 },
 {
 "file": "app/src/console/js/00-socle.js",
 "line": 1,
-"from": 246,
+"from": 252,
 "lines": 45
 },
 {
 "file": "app/src/console/js/10-icones-alertes.js",
 "line": 1,
-"from": 291,
+"from": 297,
 "lines": 87
 },
 {
 "file": "app/src/console/js/20-installation-connexion.js",
 "line": 1,
-"from": 378,
+"from": 384,
 "lines": 81
 },
 {
 "file": "app/src/console/js/30-vues.js",
 "line": 1,
-"from": 459,
-"lines": 141
+"from": 465,
+"lines": 177
 },
 {
 "file": "app/src/console/js/31-assistance-avis-journal.js",
 "line": 1,
-"from": 600,
+"from": 642,
 "lines": 53
 },
 {
 "file": "app/src/console/js/40-rendu-actions.js",
 "line": 1,
-"from": 653,
-"lines": 122
+"from": 695,
+"lines": 123
 },
 {
 "file": "app/src/console/js/50-veille.js",
 "line": 1,
-"from": 775,
+"from": 818,
 "lines": 19
 },
 {
 "file": "app/src/console/index.html",
 "line": 33,
-"from": 794,
+"from": 837,
 "lines": 1
 },
 {
 "file": "app/src/console/index.html",
 "line": 34,
-"from": 795,
+"from": 838,
 "lines": 1
 },
 {
 "file": "app/src/console/index.html",
 "line": 35,
-"from": 796,
+"from": 839,
 "lines": 1
 }
 ]

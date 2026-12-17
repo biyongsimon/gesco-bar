@@ -30,7 +30,7 @@ const run = async f => { if (V.busy) return; const snap = {}; document.querySele
 async function loadAll() {
   const [ov, bars, subs, log] = await Promise.all([rpc("gb_pf_overview"), rpc("gb_pf_bars"), rpc("gb_pf_subs"), sb.from("platform_log").select("*").order("created_at", { ascending: false }).limit(100).then(r => r.data || [])]);
   const { data: pc } = await sb.from("platform_config").select("*").limit(1);
-  V.data = { ov, bars, subs, log, pc: (pc || [])[0] || {}, inv: await rpc("gb_pf_invoices").catch(() => []), sup: await rpc("gb_pf_support_list").catch(() => []), avis: await rpc("gb_pf_feedback").catch(() => []), errs: await rpc("gb_pf_errors").catch(() => []) };
+  V.data = { ov, bars, subs, log, pc: (pc || [])[0] || {}, inv: await rpc("gb_pf_invoices").catch(() => []), sup: await rpc("gb_pf_support_list").catch(() => []), avis: await rpc("gb_pf_feedback").catch(() => []), errs: await rpc("gb_pf_errors").catch(() => []), ai: await rpc("gb_pf_ai").catch(() => null), plans: await rpc("gb_pf_plans").catch(() => null) };
   const need = subs.filter(s => s.status === "en_attente" && s.proof_path && !V.urls?.[s.proof_path]); V.urls = V.urls || {};
   await Promise.all(need.map(async s => { const { data } = await sb.storage.from("preuves").createSignedUrl(s.proof_path, 3600); if (data) V.urls[s.proof_path] = data.signedUrl; }));
 }

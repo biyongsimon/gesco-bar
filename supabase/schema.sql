@@ -29,6 +29,15 @@ create table gb_private.admin_push (
   last_ok timestamp with time zone
 );
 
+create table gb_private.ai_health (
+  id integer default 1 not null,
+  status text default 'inconnu'::text not null,
+  detail text,
+  checked_at timestamp with time zone,
+  changed_at timestamp with time zone,
+  last_ok_at timestamp with time zone
+);
+
 create table gb_private.assist_usage (
   key text not null,
   day date default CURRENT_DATE not null,
@@ -762,6 +771,9 @@ comment on table public.weekly_reports is 'Bilans de la semaine du PDG : chiffre
 -- ── Clés primaires, contraintes d'unicité et de contrôle ──
 alter table gb_private.admin_alerts add constraint admin_alerts_pkey PRIMARY KEY (id);
 alter table gb_private.admin_push add constraint admin_push_pkey PRIMARY KEY (endpoint);
+alter table gb_private.ai_health add constraint ai_health_id_check CHECK ((id = 1));
+alter table gb_private.ai_health add constraint ai_health_pkey PRIMARY KEY (id);
+alter table gb_private.ai_health add constraint ai_health_status_check CHECK ((status = ANY (ARRAY['inconnu'::text, 'ok'::text, 'credit'::text, 'cle'::text, 'absente'::text, 'surcharge'::text, 'erreur'::text])));
 alter table gb_private.assist_usage add constraint assist_usage_pkey PRIMARY KEY (key, day);
 alter table gb_private.invoice_counters add constraint invoice_counters_pkey PRIMARY KEY (serie);
 alter table gb_private.pay_keys add constraint pay_keys_pkey PRIMARY KEY (bar_id);
@@ -1336,6 +1348,22 @@ AS $function$
   select coalesce(sum(amount), 0)::int from public.expenses where advance_id = p_id $function$
 ;
 
+-- gb_private.ai_kick() · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION gb_private.ai_kick()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare sec text;
+begin
+  select hook_secret into sec from gb_private.push_config where id = 1;
+  perform net.http_post(url := 'https://tkiuepleshsvptranoik.supabase.co/functions/v1/gesco-ia',
+    body := jsonb_build_object('action', 'check'), headers := jsonb_build_object('Content-Type', 'application/json', 'x-hook', sec), timeout_milliseconds := 20000);
+exception when others then null;
+end $function$
+;
+
 -- gb_private.bar() · exécutable par : authenticated
 CREATE OR REPLACE FUNCTION gb_private.bar()
  RETURNS uuid
@@ -1361,6 +1389,43 @@ AS $function$
       case when b.plan = 'essai' then 'ACCES_BLOQUE: La période d''essai gratuite est terminée. Le PDG ou le directeur doit choisir une formule (rubrique Abonnement).'
            else 'ACCES_BLOQUE: L''abonnement du bar a expiré. Le PDG ou le directeur doit le renouveler (rubrique Abonnement).' end
   end from public.bars b where b.id = p_bar $function$
+;
+
+-- gb_private.bar_health(p_bar uuid) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION gb_private.bar_health(p_bar uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare b public.bars; since timestamptz; nj int; ja int; cl int; tk int; sv int; sa int; pr int; st boolean; qr boolean; sc int; niv text; tips text[] := array[]::text[];
+begin
+  select * into b from public.bars where id = p_bar; if not found then return null; end if;
+  since := greatest(b.created_at, now() - interval '7 days');
+  nj := greatest(1, least(7, ceil(extract(epoch from now() - since) / 86400)::int));
+  select count(distinct (t.created_at at time zone 'Africa/Douala')::date), count(*) filter (where t.status in ('cashed', 'paid'))
+    into ja, tk from public.tickets t where t.bar_id = p_bar and t.created_at >= since and t.status <> 'draft';
+  select count(*) into cl from public.service_days where bar_id = p_bar and closed_at >= since;
+  select count(*) into sv from public.staff where bar_id = p_bar and active and role = 'serveuse';
+  select count(distinct t.waitress_id) into sa from public.tickets t join public.staff s on s.id = t.waitress_id and s.role = 'serveuse' and s.active
+    where t.bar_id = p_bar and t.created_at >= since;
+  select count(*) into pr from public.products where bar_id = p_bar and active and parent_id is null;
+  st := exists (select 1 from public.stock_moves where bar_id = p_bar and kind in ('appro', 'inventaire') and created_at > now() - interval '30 days');
+  qr := b.om_code is not null or b.mtn_code is not null;
+  sc := round(30.0 * least(ja, nj) / nj + case when ja > 0 then 25.0 * least(cl, ja) / ja else 0 end + case when sv > 0 then 20.0 * least(sa, sv) / sv else 0 end
+    + least(pr, 10) + case when qr then 5 else 0 end + case when st then 10 else 0 end)::int;
+  niv := case when now() - b.created_at < interval '2 days' then 'nouveau' when sc >= 70 then 'bon' when sc >= 40 then 'moyen' else 'faible' end;
+  if pr < 10 then tips := tips || format('Carte incomplète (%s produit(s)) : aider à saisir toutes les boissons et leurs prix.', pr); end if;
+  if sv = 0 then tips := tips || 'Aucune serveuse dans l''équipe : ajouter les serveuses avec leur code PIN.'::text;
+  elsif sa < sv then tips := tips || format('%s serveuse(s) sur %s seulement ont pris des commandes : former les autres.', sa, sv); end if;
+  if ja = 0 then tips := tips || 'Aucune vente sur la période : appeler le PDG ou passer au bar.'::text;
+  elsif ja < nj - 1 then tips := tips || format('Ventes saisies %s jour(s) sur %s : vérifier que la caisse ouvre la journée chaque jour.', ja, nj); end if;
+  if ja > 0 and cl < ja then tips := tips || format('%s journée(s) clôturée(s) pour %s jour(s) de vente : montrer la clôture et le comptage à la caissière.', cl, ja); end if;
+  if not qr then tips := tips || 'QR de paiement non configuré : renseigner le code marchand Orange ou MTN.'::text; end if;
+  if not st then tips := tips || 'Aucun approvisionnement ni inventaire depuis 30 jours : le stock affiché n''est pas fiable.'::text; end if;
+  return jsonb_build_object('score', sc, 'niveau', niv, 'jours', nj, 'jours_actifs', ja, 'clotures', cl, 'tickets', tk, 'tickets_jour', case when ja > 0 then round(tk::numeric / ja) else 0 end,
+    'serveuses', sv, 'serveuses_actives', sa, 'produits', pr, 'stock_suivi', st, 'qr', qr, 'conseils', to_jsonb(tips));
+end $function$
 ;
 
 -- gb_private.bar_summary(p_bar uuid) · exécutable par : service role uniquement
@@ -2870,6 +2935,32 @@ begin
   perform gb_private.log(c.bar_id, c.id, 'membre_ajoute', jsonb_build_object('membre', trim(p_name), 'role', p_role));
   return s;
 exception when unique_violation then raise exception 'Ce nom est déjà utilisé dans l''équipe.';
+end $function$
+;
+
+-- public.gb_admin_ai_health(p_status text, p_detail text) · exécutable par : service role uniquement
+CREATE OR REPLACE FUNCTION public.gb_admin_ai_health(p_status text, p_detail text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare old text; bad constant text[] := array['credit', 'cle', 'absente'];
+begin
+  if p_status not in ('ok', 'credit', 'cle', 'absente', 'surcharge', 'erreur') then raise exception 'Statut IA inconnu.'; end if;
+  select status into old from gb_private.ai_health where id = 1 for update;
+  update gb_private.ai_health set status = p_status, detail = left(p_detail, 300), checked_at = now(),
+    changed_at = case when old is distinct from p_status then now() else changed_at end,
+    last_ok_at = case when p_status = 'ok' then now() else last_ok_at end where id = 1;
+  if old is distinct from p_status then
+    if p_status = any(bad) then
+      perform gb_private.push_admins(case p_status when 'credit' then 'Crédit IA épuisé' when 'cle' then 'Clé IA refusée' else 'Clé IA absente' end,
+        'Assistant, bilans, bons en photo et WhatsApp passent sur leurs textes automatiques. ' || case p_status when 'credit' then 'Rechargez le crédit dans la Claude Console.' else 'Vérifiez ANTHROPIC_API_KEY dans les secrets Supabase.' end,
+        '/console#apercu', 'ia');
+    elsif p_status = 'ok' and old = any(bad) then
+      perform gb_private.push_admins('IA de GesCo rétablie', 'Assistant, bilans, bons en photo et WhatsApp répondent de nouveau.', '/console#apercu', 'ia');
+    end if;
+  end if;
 end $function$
 ;
 
@@ -4913,6 +5004,52 @@ begin
 end $function$
 ;
 
+-- public.gb_pf_ai() · exécutable par : authenticated
+CREATE OR REPLACE FUNCTION public.gb_pf_ai()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare h gb_private.ai_health; m date := date_trunc('month', current_date)::date;
+begin
+  perform gb_private.need_admin();
+  select * into h from gb_private.ai_health where id = 1;
+  return jsonb_build_object('status', h.status, 'detail', h.detail, 'checked_at', h.checked_at, 'changed_at', h.changed_at, 'last_ok_at', h.last_ok_at,
+    'mois', jsonb_build_object(
+      'assistant', (select coalesce(sum(n), 0) from gb_private.assist_usage where day >= m and (key like 's:%' or key like 'ip:%')),
+      'whatsapp', (select coalesce(sum(n), 0) from gb_private.assist_usage where day >= m and key like 'wa:%'),
+      'bilans', (select count(*) from public.weekly_reports where created_at >= m),
+      'bilans_sans_ia', (select count(*) from public.weekly_reports where created_at >= m and coalesce(source, '') <> 'ia'),
+      'bons', (select count(*) from public.delivery_scans where created_at >= m),
+      'bons_echec', (select count(*) from public.delivery_scans where created_at >= m and status = 'echec')),
+    'derniere_erreur', (select jsonb_build_object('quand', e.at, 'ou', e.ou, 'texte', left(e.err, 200)) from (
+        select created_at at, 'Bilan de la semaine' ou, error err from public.weekly_reports where error is not null and created_at > now() - interval '14 days'
+        union all select created_at, 'Bon de livraison en photo', error from public.delivery_scans where error is not null and created_at > now() - interval '14 days'
+      ) e order by e.at desc limit 1),
+    'par_bar', coalesce((select jsonb_agg(z order by (z->>'total')::int desc) from (
+        select jsonb_build_object('bar', b.name, 'assistant', a.n, 'bons', d.n, 'bilans', w.n, 'total', a.n + d.n + w.n) z
+        from public.bars b
+        cross join lateral (select coalesce(sum(u.n), 0)::int n from gb_private.assist_usage u join public.staff s on u.key = 's:' || s.id::text where s.bar_id = b.id and u.day >= m) a
+        cross join lateral (select count(*)::int n from public.delivery_scans x where x.bar_id = b.id and x.created_at >= m) d
+        cross join lateral (select count(*)::int n from public.weekly_reports x where x.bar_id = b.id and x.created_at >= m) w
+        where a.n + d.n + w.n > 0 limit 10) q), '[]'::jsonb));
+end $function$
+;
+
+-- public.gb_pf_ai_check() · exécutable par : authenticated
+CREATE OR REPLACE FUNCTION public.gb_pf_ai_check()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  perform gb_private.need_admin();
+  perform gb_private.ai_kick();
+end $function$
+;
+
 -- public.gb_pf_bar_set(p_bar uuid, p_plan text, p_until date, p_suspended boolean, p_note text) · exécutable par : authenticated
 CREATE OR REPLACE FUNCTION public.gb_pf_bar_set(p_bar uuid, p_plan text, p_until date, p_suspended boolean, p_note text)
  RETURNS void
@@ -4950,7 +5087,9 @@ begin
       (select count(*) from public.tickets t where t.bar_id = b.id and t.created_at > now() - interval '30 days' and t.status in ('cashed','paid')) as tickets_30j,
       (select coalesce(sum(t.total), 0) from public.tickets t where t.bar_id = b.id and t.created_at > now() - interval '30 days' and t.status in ('cashed','paid')) as ventes_30j,
       (select count(*) from public.subscriptions x where x.bar_id = b.id and x.status = 'en_attente') as a_valider,
-      gb_private.bar_block(b.id) as blocage
+      (select count(*) from public.subscriptions x where x.bar_id = b.id and x.status = 'validee') as paiements_ok,
+      gb_private.bar_block(b.id) as blocage,
+      gb_private.bar_health(b.id) as sante
     from public.bars b) x);
 end $function$
 ;
@@ -5118,6 +5257,32 @@ begin
         from generate_series(date_trunc('month', now()) - interval '5 months', date_trunc('month', now()), interval '1 month') m) z)
   ) into r;
   return r;
+end $function$
+;
+
+-- public.gb_pf_plans() · exécutable par : authenticated
+CREATE OR REPLACE FUNCTION public.gb_pf_plans()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare conv int; fin int;
+begin
+  perform gb_private.need_admin();
+  select count(*) into conv from public.bars b where exists (select 1 from public.subscriptions s where s.bar_id = b.id and s.status = 'validee');
+  select count(*) into fin from public.bars b where b.plan = 'essai' and b.plan_until < current_date
+    and not exists (select 1 from public.subscriptions s where s.bar_id = b.id and s.status = 'validee');
+  return jsonb_build_object(
+    'formules', (select coalesce(jsonb_agg(jsonb_build_object('plan', p, 'bars', n, 'mrr', n * gb_private.plan_price(p)) order by o), '[]') from (
+        select p, o, (select count(*) from public.bars where plan = p and plan_until >= current_date) n
+        from unnest(array['bar', 'resto', 'lounge']) with ordinality as u(p, o)) q),
+    'essais_en_cours', (select count(*) from public.bars where plan = 'essai' and plan_until >= current_date),
+    'essais_fin_7j', (select count(*) from public.bars where plan = 'essai' and plan_until between current_date and current_date + 7),
+    'provisoires', (select count(*) from public.bars where plan_trial_until > now()),
+    'beta', (select count(*) from public.bars where plan = 'beta'),
+    'convertis', conv, 'essais_perdus', fin,
+    'taux', case when conv + fin > 0 then round(100.0 * conv / (conv + fin)) end);
 end $function$
 ;
 
@@ -6499,6 +6664,7 @@ CREATE TRIGGER push_tickets AFTER UPDATE ON public.tickets FOR EACH ROW EXECUTE 
 -- gesco-bilan-reprise : « */15 * * * * » → select gb_private.report_retry()
 -- gesco-bons-menage : « 40 3 * * * » → select gb_private.bl_cleanup()
 -- gesco-factures-reprise : « */10 * * * * » → select gb_private.invoice_retry()
+-- gesco-ia-etat : « 23 */6 * * * » → select gb_private.ai_kick()
 -- gesco-rappel-versement : « */5 * * * * » → select gb_private.remit_reminders()
 -- gesco-wa-abonnement : « 10 8 * * * » → select gb_private.wa_subscription()
 -- gesco-wa-alertes : « 40 6 * * * » → select gb_private.wa_morning()

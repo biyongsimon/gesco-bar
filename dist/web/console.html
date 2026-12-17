@@ -238,6 +238,12 @@ details summary{cursor:pointer}
 @media (max-width:380px){.kpi b{font-size:18px}.bnav a{font-size:10px}}
 .spin{width:18px;height:18px;border:2.5px solid var(--line-2);border-top-color:var(--brand);border-radius:50%;display:inline-block;animation:sp .8s linear infinite;vertical-align:middle}@keyframes sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Bandeau IA, conseils de santé */
+.aib{display:flex;align-items:center;gap:14px;margin-bottom:16px;border-color:color-mix(in srgb,var(--c) 40%,var(--line));background:color-mix(in srgb,var(--c-soft) 70%,var(--surface))}
+.aib .tic{width:40px;height:40px;border-radius:13px;flex:none}.aib b{display:block}.aib small{display:block;color:var(--muted);margin-top:2px;line-height:1.4}
+@media (max-width:640px){.aib{flex-wrap:wrap}.aib>.row{width:100%}}
+.tips{margin:6px 0 0;padding-left:18px;display:grid;gap:6px;font-size:14px;line-height:1.4}
 </style>
 </head>
 <body>
@@ -261,7 +267,7 @@ async function rpc(n, a) { const { data, error } = await sb.rpc(n, a || {}); if 
 async function fn(action, body) { const r = await fetch(CFG.url + "/functions/v1/gesco-admin", { method: "POST", headers: { "Content-Type": "application/json", apikey: CFG.key, Authorization: "Bearer " + CFG.key }, body: JSON.stringify({ action, ...body }) });
   const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || "Erreur réseau."); return j; }
 // Les champs sont relus AVANT le re-rendu (sinon le bouton « en cours » efface ce qui vient d'être tapé).
-const APP_BUILD = "11e6ec87";
+const APP_BUILD = "16f5960b";
 const ERR_SEEN = {};
 function reportErr(e) { try { const msg = String((e && e.message) || e || "").slice(0, 500);
   if (!msg || /^Script error\.?$|ResizeObserver loop|Failed to fetch|NetworkError|Load failed|network/i.test(msg)) return;
@@ -275,7 +281,7 @@ const run = async f => { if (V.busy) return; const snap = {}; document.querySele
 async function loadAll() {
   const [ov, bars, subs, log] = await Promise.all([rpc("gb_pf_overview"), rpc("gb_pf_bars"), rpc("gb_pf_subs"), sb.from("platform_log").select("*").order("created_at", { ascending: false }).limit(100).then(r => r.data || [])]);
   const { data: pc } = await sb.from("platform_config").select("*").limit(1);
-  V.data = { ov, bars, subs, log, pc: (pc || [])[0] || {}, inv: await rpc("gb_pf_invoices").catch(() => []), sup: await rpc("gb_pf_support_list").catch(() => []), avis: await rpc("gb_pf_feedback").catch(() => []), errs: await rpc("gb_pf_errors").catch(() => []) };
+  V.data = { ov, bars, subs, log, pc: (pc || [])[0] || {}, inv: await rpc("gb_pf_invoices").catch(() => []), sup: await rpc("gb_pf_support_list").catch(() => []), avis: await rpc("gb_pf_feedback").catch(() => []), errs: await rpc("gb_pf_errors").catch(() => []), ai: await rpc("gb_pf_ai").catch(() => null), plans: await rpc("gb_pf_plans").catch(() => null) };
   const need = subs.filter(s => s.status === "en_attente" && s.proof_path && !V.urls?.[s.proof_path]); V.urls = V.urls || {};
   await Promise.all(need.map(async s => { const { data } = await sb.storage.from("preuves").createSignedUrl(s.proof_path, 3600); if (data) V.urls[s.proof_path] = data.signedUrl; }));
 }
@@ -488,7 +494,7 @@ function vApercu() {
     [nAvis(), "avis", "star", "Nouveaux avis", "Ce que les équipes pensent de GesCo", "gold"], [o.expirent_7j, "bars", "clock", "Abonnements qui expirent", "Dans les 7 jours : à relancer", "sky"]].filter(x => x[0]);
   const instOn = canInstall() && !(lsGet("gesco-console-inst-hide") > Date.now());
   return `${instOn ? `<div class="inst"><span class="tic" style="${tone("gold")}">${ic("phone")}</span><div class="grow"><b>Installez la console sur ce téléphone</b><small>Icône sur l’écran d’accueil, plein écran, code rapide.</small></div><button class="btn sm" data-a="install">Installer</button><button class="ib" data-a="instHide" aria-label="Masquer" style="width:36px;height:36px;border:0;background:none">${ic("x")}</button></div>` : ""}
-    <section class="hero"><button class="hre" data-a="reload" aria-label="Actualiser">${V.busy ? '<span class="spin"></span>' : ic("refresh")}</button><div class="hi">${hello()} 👋 · ${new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div>
+    ${aiBanner()}<section class="hero"><button class="hre" data-a="reload" aria-label="Actualiser">${V.busy ? '<span class="spin"></span>' : ic("refresh")}</button><div class="hi">${hello()} 👋 · ${new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</div>
       <div class="lab">Revenu mensuel récurrent</div><div class="big num">${Fk(o.mrr)}</div>
       <div class="hsub">Encaissé ce mois : <b>${F(o.encaisse_mois)}</b> · depuis le début : ${F(o.encaisse_total)}</div>
       <div class="gls"><span class="gl">${ic("store")}${o.bars} bar(s)</span><span class="gl">${ic("check")}${o.payants} payant(s)</span><span class="gl">${ic("clock")}${o.essais || 0} en essai</span><span class="gl">${ic("trend")}${o.bars_actifs_7j} actif(s) sur 7 j</span></div>
@@ -500,8 +506,43 @@ function vApercu() {
         ${kpi("Bars inscrits", o.bars, `${o.beta} en bêta · ${o.essais || 0} en essai`, "night", 2, "store")}${kpi("Expirés", o.expires, `${o.suspendus} suspendu(s)`, o.expires || o.suspendus ? "bad" : "ok", 3, "alert")}</div></div>
     <div class="grid2"><div class="card"><div class="ch"><h3>Nouveaux bars par mois</h3><span class="mu" style="font-size:13px">6 derniers mois</span></div><div class="chart">${o.inscriptions.map((x, i) => `<div class="${x.n ? "" : "z"}"><b class="num">${x.n}</b><i style="height:${Math.max(6, x.n / mx * 120)}px;animation-delay:${i * 70}ms"></i>${MONTH(x.mois)}</div>`).join("")}</div></div>
       <div class="card"><div class="ch"><h3>Bars les plus actifs</h3><span class="mu" style="font-size:13px">30 jours</span></div>${top.length ? top.map(b => `<div class="rk" data-a="openBar" data-id="${b.id}">${av(b.name)}<div class="grow"><b>${esc(b.name)}</b><div class="meter"><i style="width:${Math.max(3, (+b.ventes_30j || 0) / tmax * 100)}%"></i></div></div><div class="amt num">${F(b.ventes_30j)}<small>${b.tickets_30j} tickets</small></div></div>`).join("") : `<div class="empty">Pas encore d’activité.</div>`}</div>
+      ${plansCard()}${healthCard()}${aiCard()}
       ${soon.length ? `<div class="card"><div class="ch"><h3>À relancer</h3><span class="pill warn">${soon.length}</span></div>${soon.map(b => `<div class="rk" data-a="openBar" data-id="${b.id}">${av(b.name)}<div class="grow"><b>${esc(b.name)}</b><div class="mu" style="font-size:13px">${esc(b.pdg || "")}${b.email ? " · " + esc(b.email) : ""}</div></div>${planPill(b)}</div>`).join("")}</div>` : ""}</div>`;
 }
+/* ── État de l'IA (vérifié toutes les 6 h par gesco-ia) ── */
+const AI_ST = { ok: ["ok", "IA opérationnelle"], credit: ["bad", "Crédit IA épuisé"], cle: ["bad", "Clé IA refusée"], absente: ["bad", "Clé IA absente"], surcharge: ["warn", "IA momentanément saturée"], erreur: ["warn", "Erreur de l’IA"], inconnu: ["", "IA pas encore vérifiée"] };
+const aiBad = () => V.data.ai && ["credit", "cle", "absente"].includes(V.data.ai.status);
+function aiBanner() { if (!aiBad()) return ""; const a = V.data.ai, cr = a.status === "credit";
+  return `<div class="card aib" style="${tone("bad")}"><span class="tic">${ic("alert")}</span><div class="grow"><b>${AI_ST[a.status][1]}</b>
+    <small>${cr ? "L’assistant, les bilans du lundi, les bons en photo et WhatsApp passent sur leurs textes automatiques. Rechargez le crédit dans la Claude Console : tout repart seul." : "Vérifiez le secret ANTHROPIC_API_KEY dans Supabase → Edge Functions → Secrets."}${a.last_ok_at ? ` Dernier fonctionnement normal : ${ago(a.last_ok_at)}.` : ""}</small></div>
+    <div class="row" style="gap:8px">${cr ? `<a class="btn sm" href="https://platform.claude.com/settings/billing" target="_blank" rel="noopener">Recharger</a>` : ""}<button class="btn sm soft" data-a="aiCheck" ${V.busy ? "disabled" : ""}>Vérifier</button></div></div>`; }
+function aiCard() { const a = V.data.ai; if (!a) return ""; const m = a.mois || {}, st = AI_ST[a.status] || AI_ST.inconnu;
+  const rows = [["Questions à l’assistant", m.assistant], ["Messages WhatsApp traités", m.whatsapp], ["Bilans de la semaine", m.bilans, m.bilans_sans_ia ? `${m.bilans_sans_ia} sans IA` : ""], ["Bons de livraison en photo", m.bons, m.bons_echec ? `${m.bons_echec} non lus` : ""]];
+  return `<div class="card"><div class="ch"><h3>Intelligence artificielle</h3><span class="pill ${st[0]}">${st[1]}</span></div>
+    <div class="mu" style="font-size:13px;margin-bottom:6px">Vérifiée ${a.checked_at ? ago(a.checked_at) : "jamais"} · utilisation ce mois-ci</div>
+    ${rows.map(([l, n, x]) => `<div class="kv"><span>${l}</span><span class="num"><b>${n || 0}</b>${x ? ` <span class="pill warn">${x}</span>` : ""}</span></div>`).join("")}
+    ${a.derniere_erreur ? `<div class="mu" style="font-size:12.5px;margin-top:8px;overflow-wrap:anywhere"><b>Dernier échec</b> · ${esc(a.derniere_erreur.ou)} · ${ago(a.derniere_erreur.quand)} : ${esc(a.derniere_erreur.texte)}</div>` : ""}
+    ${(a.par_bar || []).length ? `<div class="mu" style="font-size:12.5px;margin-top:8px">Bars qui l’utilisent le plus : ${a.par_bar.slice(0, 3).map(b => `${esc(b.bar)} (${b.total})`).join(", ")}</div>` : ""}
+    <div class="row" style="margin-top:10px;gap:8px"><button class="btn sm soft" data-a="aiCheck" ${V.busy ? "disabled" : ""}>Vérifier maintenant</button><a class="btn sm soft" href="https://platform.claude.com/usage" target="_blank" rel="noopener">Coût réel (Claude Console)</a></div></div>`; }
+/* ── Répartition par formule et conversion des essais ── */
+function plansCard() { const p = V.data.plans; if (!p) return ""; const tot = p.formules.reduce((a, f) => a + f.bars, 0), mx = Math.max(1, ...p.formules.map(f => f.bars));
+  return `<div class="card"><div class="ch"><h3>Formules</h3><span class="mu" style="font-size:13px">${tot} bar(s) payant(s)</span></div>
+    ${p.formules.map(f => `<div class="rk" style="cursor:default"><span class="tic" style="${tone(PLANS[f.plan][2] || "brand")};width:34px;height:34px;border-radius:11px">${ic("store")}</span><div class="grow"><b>${PLANS[f.plan][0]}</b><div class="meter"><i style="width:${f.bars ? Math.max(4, f.bars / mx * 100) : 0}%"></i></div></div><div class="amt num">${f.bars} bar(s)<small>${F(f.mrr)} / mois</small></div></div>`).join("")}
+    <div class="kpis" style="margin-top:10px">${kpi("Essais en cours", p.essais_en_cours, p.essais_fin_7j ? `${p.essais_fin_7j} finissent dans 7 j` : "aucun ne finit cette semaine", "warn", 0, "clock")}
+      ${kpi("Essais devenus payants", p.taux == null ? "—" : p.taux + " %", `${p.convertis} payant(s) · ${p.essais_perdus} essai(s) perdu(s)`, p.taux == null ? "sky" : p.taux >= 50 ? "ok" : "bad", 1, "trend")}</div>
+    ${p.beta ? `<div class="mu" style="font-size:12.5px;margin-top:8px">${p.beta} bar(s) en bêta gratuite ne comptent pas encore : passez-les en essai ou en formule dans Bars.</div>` : ""}</div>`; }
+/* ── Santé des bars : qui utilise vraiment GesCo ── */
+const HL = { bon: ["ok", "Bien parti"], moyen: ["warn", "À accompagner"], faible: ["bad", "En danger"], nouveau: ["sky", "Nouveau"] };
+const hPill = b => { const h = b.sante; if (!h) return ""; const l = HL[h.niveau] || HL.moyen; return `<span class="pill ${l[0]}" title="Score d’utilisation sur 100">${l[1]} · ${h.score}</span>`; };
+function healthCard() { const list = V.data.bars.filter(b => b.sante && ["faible", "moyen"].includes(b.sante.niveau) && !b.suspended).sort((a, b) => a.sante.score - b.sante.score).slice(0, 6);
+  if (!list.length) return "";
+  return `<div class="card"><div class="ch"><h3>Bars à accompagner</h3><span class="pill warn">${list.length}</span></div>
+    ${list.map(b => `<div class="rk" data-a="openBar" data-id="${b.id}" style="align-items:flex-start">${av(b.name)}<div class="grow" style="min-width:0"><div class="row" style="gap:8px;align-items:center"><b>${esc(b.name)}</b>${hPill(b)}</div><div class="mu" style="font-size:12.5px;margin-top:3px;line-height:1.4">${esc((b.sante.conseils || [])[0] || "")}${(b.sante.conseils || []).length > 1 ? ` · +${b.sante.conseils.length - 1} autre(s)` : ""}</div></div>${ic("chev", "chev")}</div>`).join("")}</div>`; }
+function healthPanel(b) { const h = b.sante; if (!h) return ""; const l = HL[h.niveau] || HL.moyen;
+  const m = [["Jours avec des ventes", `${h.jours_actifs} / ${h.jours}`], ["Journées clôturées", h.clotures], ["Tickets encaissés par jour", h.tickets_jour], ["Serveuses qui utilisent GesCo", `${h.serveuses_actives} / ${h.serveuses}`], ["Produits à la carte", h.produits], ["Stock suivi (30 j)", h.stock_suivi ? "oui" : "non"], ["QR de paiement", h.qr ? "configuré" : "non"]];
+  return `<div class="card stack"><div class="row" style="justify-content:space-between"><h3>Santé du bar</h3><span class="pill ${l[0]}">${l[1]} · ${h.score}/100</span></div>
+    <div class="mu" style="font-size:13px">${h.jours} dernier(s) jour(s)</div>${m.map(([k, v]) => `<div class="kv"><span class="mu">${k}</span><b class="num">${v}</b></div>`).join("")}
+    ${(h.conseils || []).length ? `<div><b style="font-size:14px">À faire</b><ul class="tips">${h.conseils.map(c => `<li>${esc(c)}</li>`).join("")}</ul></div>` : `<div class="mu">Rien à signaler : le bar utilise GesCo au quotidien.</div>`}</div>`; }
 function vPaiements() {
   const subs = V.data.subs, pend = subs.filter(s => s.status === "en_attente" && s.channel !== "notchpay"), done = subs.filter(s => s.status !== "en_attente" || s.channel === "notchpay");
   const SST = { validee: ["ok", "Validé"], refusee: ["bad", "Refusé"], echouee: ["", "Non abouti"], en_attente: ["warn", "En cours (direct)"] };
@@ -528,13 +569,13 @@ function invCell(s) {
 }
 function vBars() {
   const q = (V.q || "").toLowerCase(), now = Date.now();
-  const FL = { tous: () => true, payants: b => !["beta", "essai"].includes(b.plan) && !b.blocage, essai: b => b.plan === "essai", beta: b => b.plan === "beta", bientot: b => b.plan !== "beta" && b.plan_until && (new Date(b.plan_until) - now) / 864e5 <= 7 && !b.blocage, bloques: b => b.blocage || b.suspended, inactifs: b => !b.derniere_activite || now - new Date(b.derniere_activite) > 7 * 864e5 };
+  const FL = { tous: () => true, payants: b => !["beta", "essai"].includes(b.plan) && !b.blocage, essai: b => b.plan === "essai", beta: b => b.plan === "beta", bientot: b => b.plan !== "beta" && b.plan_until && (new Date(b.plan_until) - now) / 864e5 <= 7 && !b.blocage, bloques: b => b.blocage || b.suspended, aider: b => b.sante && ["faible", "moyen"].includes(b.sante.niveau), inactifs: b => !b.derniere_activite || now - new Date(b.derniere_activite) > 7 * 864e5 };
   const list = V.data.bars.filter(FL[V.filter]).filter(b => !q || (b.name + " " + b.code + " " + (b.city || "") + " " + (b.pdg || "") + " " + (b.email || "")).toLowerCase().includes(q));
   return `<div class="ph"><div><h1>Bars</h1><p class="mu" style="margin:4px 0 0">${V.data.bars.length} bar(s) inscrit(s)</p></div><label class="search">${ic("search")}<input id="q" type="search" placeholder="Nom, code, ville, PDG…" value="${esc(V.q)}" aria-label="Rechercher un bar"></label></div>
-    <div class="chips sc" style="margin-bottom:14px">${[["tous", "Tous"], ["payants", "Payants"], ["essai", "En essai"], ["beta", "Bêta"], ["bientot", "Expirent bientôt"], ["bloques", "Bloqués"], ["inactifs", "Inactifs 7 j"]].map(([k, l]) => `<button class="chip ${V.filter === k ? "on" : ""}" data-a="filter" data-v="${k}">${l}</button>`).join("")}</div>
-    <div class="card scroll" style="padding:6px 10px"><table class="rsp"><tr><th>Bar</th><th>PDG</th><th>Formule</th><th>Équipe</th><th>Ventes 30 j</th><th>Dernière activité</th><th></th></tr>
+    <div class="chips sc" style="margin-bottom:14px">${[["tous", "Tous"], ["payants", "Payants"], ["essai", "En essai"], ["beta", "Bêta"], ["bientot", "Expirent bientôt"], ["bloques", "Bloqués"], ["aider", "À accompagner"], ["inactifs", "Inactifs 7 j"]].map(([k, l]) => `<button class="chip ${V.filter === k ? "on" : ""}" data-a="filter" data-v="${k}">${l}</button>`).join("")}</div>
+    <div class="card scroll" style="padding:6px 10px"><table class="rsp"><tr><th>Bar</th><th>PDG</th><th>Formule</th><th>Équipe</th><th>Ventes 30 j</th><th>Santé</th><th>Dernière activité</th><th></th></tr>
       ${list.map(b => `<tr class="click" data-a="openBar" data-id="${b.id}"><td class="t"><div class="cell">${av(b.name)}<div style="min-width:0"><b>${esc(b.name)}</b><div class="mu" style="font-size:13px">${esc(b.code)} · ${esc(b.city || "—")}</div></div></div></td><td data-l="PDG"><span>${esc(b.pdg || "—")}<span class="mu" style="display:block;font-size:12px;overflow-wrap:anywhere">${esc(b.email || "")}</span></span></td>
-        <td data-l="Formule"><span>${planPill(b)}${b.a_valider ? ` <span class="pill warn">Paiement à valider</span>` : ""}</span></td><td data-l="Équipe"><span>${b.employes} <span class="mu">(${b.serveuses} serveuse${b.serveuses > 1 ? "s" : ""})</span></span></td><td data-l="Ventes 30 j" class="num"><b>${F(b.ventes_30j)}</b></td><td data-l="Dernière activité">${ago(b.derniere_activite)}</td><td class="x">${ic("chev", "chev")}</td></tr>`).join("") || `<tr><td colspan="7" class="empty t">Aucun bar ne correspond.</td></tr>`}</table></div>`;
+        <td data-l="Formule"><span>${planPill(b)}${b.a_valider ? ` <span class="pill warn">Paiement à valider</span>` : ""}</span></td><td data-l="Équipe"><span>${b.employes} <span class="mu">(${b.serveuses} serveuse${b.serveuses > 1 ? "s" : ""})</span></span></td><td data-l="Ventes 30 j" class="num"><b>${F(b.ventes_30j)}</b></td><td data-l="Santé">${hPill(b) || "—"}</td><td data-l="Dernière activité">${ago(b.derniere_activite)}</td><td class="x">${ic("chev", "chev")}</td></tr>`).join("") || `<tr><td colspan="8" class="empty t">Aucun bar ne correspond.</td></tr>`}</table></div>`;
 }
 function vPanel() {
   const b = V.data.bars.find(x => x.id === V.panel); if (!b) return "";
@@ -547,6 +588,7 @@ function vPanel() {
     <div class="card"><div class="kv"><span class="mu">PDG</span><b>${esc(b.pdg || "—")}</b></div><div class="kv"><span class="mu">E-mail</span><span style="word-break:break-all">${esc(b.email || "—")}</span></div>
       <div class="kv"><span class="mu">Équipe active</span><span>${b.employes} dont ${b.serveuses} serveuse(s)</span></div><div class="kv"><span class="mu">Ventes 30 j</span><b class="num">${F(b.ventes_30j)} · ${b.tickets_30j} tickets</b></div>
       <div class="kv"><span class="mu">Dernière activité</span><span>${ago(b.derniere_activite)}</span></div><div class="kv"><span class="mu">Raison sociale / NIU</span><span>${esc(b.legal_name || "—")} · ${esc(b.niu || "—")}</span></div></div>
+    ${healthPanel(b)}
     <div class="card stack"><h3>Abonnement</h3>
       <div class="row"><label class="f grow">Formule<select id="p_plan">${Object.entries(PLANS).filter(([k]) => !["simple", "premium", "gold"].includes(k) || plan === k).map(([k, [n]]) => `<option value="${k}" ${plan === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       <label class="f grow">Valable jusqu’au<input id="p_until" type="date" value="${esc(until)}" ${plan === "beta" ? "disabled" : ""}></label></div>
@@ -741,6 +783,7 @@ const A = {
     if (d.v === "1" && !confirmTwice(d.id)) return;
     await rpc("gb_pf_suspend", { p_bar: d.id, p_on: d.v === "1", p_reason: d.v === "1" ? val("p_reason") : null }); delete V.f.p_reason; await loadAll(); if (V.thr) await loadMsgs(V.thr);
     toast(d.v === "1" ? "Accès suspendu : le bar voit le motif et peut demander la réactivation." : "Accès rétabli : la demande de réactivation est close et le bar est prévenu."); }),
+  aiCheck: () => run(async () => { await rpc("gb_pf_ai_check"); toast("Vérification lancée : résultat dans quelques secondes."); await new Promise(r => setTimeout(r, 6000)); V.data.ai = await rpc("gb_pf_ai").catch(() => V.data.ai); }),
   kyc: d => run(async () => { await rpc("gb_pf_kyc", { p_bar: d.id, p_status: d.v }); await loadAll(); toast("Statut mis à jour."); }),
   alertOn: () => run(async () => { await alertSub(); await rpc("gb_pf_push_test"); await alertState(); toast("Alertes activées : une notification de test arrive dans quelques secondes."); }),
   alertOff: () => run(async () => { const reg = await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription(); if (sub) await rpc("gb_pf_push_unregister", { p_endpoint: sub.endpoint }); await alertState(); toast("Alertes arrêtées sur cet appareil."); }),

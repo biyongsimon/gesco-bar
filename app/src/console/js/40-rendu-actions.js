@@ -89,6 +89,7 @@ const A = {
     if (d.v === "1" && !confirmTwice(d.id)) return;
     await rpc("gb_pf_suspend", { p_bar: d.id, p_on: d.v === "1", p_reason: d.v === "1" ? val("p_reason") : null }); delete V.f.p_reason; await loadAll(); if (V.thr) await loadMsgs(V.thr);
     toast(d.v === "1" ? "Accès suspendu : le bar voit le motif et peut demander la réactivation." : "Accès rétabli : la demande de réactivation est close et le bar est prévenu."); }),
+  aiCheck: () => run(async () => { await rpc("gb_pf_ai_check"); toast("Vérification lancée : résultat dans quelques secondes."); await new Promise(r => setTimeout(r, 6000)); V.data.ai = await rpc("gb_pf_ai").catch(() => V.data.ai); }),
   kyc: d => run(async () => { await rpc("gb_pf_kyc", { p_bar: d.id, p_status: d.v }); await loadAll(); toast("Statut mis à jour."); }),
   alertOn: () => run(async () => { await alertSub(); await rpc("gb_pf_push_test"); await alertState(); toast("Alertes activées : une notification de test arrive dans quelques secondes."); }),
   alertOff: () => run(async () => { const reg = await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription(); if (sub) await rpc("gb_pf_push_unregister", { p_endpoint: sub.endpoint }); await alertState(); toast("Alertes arrêtées sur cet appareil."); }),

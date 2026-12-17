@@ -412,6 +412,19 @@ begin
   e := pg_temp.err('select public.gb_reactivation_send(''x'', array[''autre-bar/reactivation-1-0.jpg''])');
   perform pg_temp.ok(e = 'Fichier non valide.', 'une preuve d''un autre bar est refusée');
 
+  -- Console éditeur (046) : santé des bars, formules, état de l'IA réservés à l'éditeur
+  perform pg_temp.as_user(u_pdg);
+  perform pg_temp.ok(pg_temp.err('select public.gb_pf_ai()') <> 'OK' and pg_temp.err('select public.gb_pf_plans()') <> 'OK' and pg_temp.err('select public.gb_pf_ai_check()') <> 'OK',
+    'un PDG ne voit ni l''état de l''IA ni la répartition des formules de la plateforme');
+  r := gb_private.bar_health(bar);
+  perform pg_temp.ok((r->>'score')::int between 0 and 100 and r->>'niveau' in ('nouveau', 'bon', 'moyen', 'faible') and jsonb_typeof(r->'conseils') = 'array'
+    and (r->>'serveuses')::int >= 1, 'santé du bar : score sur 100, niveau et conseils');
+  perform public.gb_admin_ai_health('ok', 'test');
+  perform public.gb_admin_ai_health('credit', 'Your credit balance is too low');
+  perform pg_temp.ok((select status = 'credit' and last_ok_at is not null and changed_at >= checked_at - interval '1 second' from gb_private.ai_health),
+    'état de l''IA : crédit épuisé enregistré, dernier bon fonctionnement gardé');
+  perform pg_temp.ok(pg_temp.err('select public.gb_admin_ai_health(''bizarre'', null)') like '%inconnu%', 'statut IA inconnu refusé');
+
   -- Isolation : un membre ne voit que son bar
   perform pg_temp.as_user(u_srv);
   execute 'set local role authenticated';

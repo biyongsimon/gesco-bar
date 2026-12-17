@@ -96,6 +96,7 @@ Le visiteur non connecté (`anon`) n'a accès à aucune table et à aucune fonct
 | `gesco-bilan-lundi` (pg_cron, lundi 5 h 15 UTC) | | bilan de la semaine écoulée pour chaque bar actif (formule Snack-Restaurant ou Lounge) |
 | `gesco-bilan-reprise` (pg_cron, 15 min) | | relance des bilans restés sans commentaire (3 essais) |
 | `gesco-bons-menage` (pg_cron, 3 h 40 UTC) | | lectures de bons restées « en cours » plus d'une heure → échec |
+| `gesco-ia-etat` (pg_cron, toutes les 6 h à la 23e minute) | | état de l'IA (crédit Anthropic, clé) vérifié par `gesco-ia`, alerte de l'éditeur si ça change |
 | `gesco-wa-alertes` (pg_cron, 6 h 40 UTC) | | alertes WhatsApp du matin (ruptures, serveuse à vérifier, anomalie grave) aux PDG/directeurs reliés |
 | `gesco-wa-abonnement` (pg_cron, 8 h 10 UTC) | | rappel WhatsApp de fin d'abonnement |
 | `gesco-wa-reprise` (pg_cron, 20 min) | | relance des messages WhatsApp en attente |

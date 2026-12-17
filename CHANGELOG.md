@@ -2,6 +2,12 @@
 
 Les changements les plus récents en haut. Chaque entrée dit ce qui change pour l'utilisateur, puis les migrations et fonctions concernées.
 
+## v4.38 — Console éditeur : état de l'IA, formules, santé des bars (17 décembre 2026)
+- **État de l'IA** : la fonction `gesco-ia` pose toutes les 6 h une question d'un mot à Anthropic et classe la réponse (opérationnelle, crédit épuisé, clé refusée ou absente, saturation). Bandeau rouge sur la vue d'ensemble avec « Recharger » et « Vérifier », alerte sur le téléphone de l'éditeur quand l'IA tombe ou repart, utilisation du mois (questions à l'assistant, messages WhatsApp, bilans, bons en photo), dernier échec et bars qui l'utilisent le plus.
+- **Formules** : nombre de bars et revenu mensuel par formule, essais en cours et qui finissent dans 7 jours, taux d'essais devenus payants.
+- **Santé de chaque bar** (score sur 100 sur les 7 derniers jours) : jours avec des ventes, journées clôturées, tickets par jour, serveuses qui utilisent GesCo, carte, stock suivi, QR. Niveau « Bien parti / À accompagner / En danger » dans la liste des bars (avec un filtre), carte « Bars à accompagner » sur la vue d'ensemble et conseils concrets dans la fiche du bar.
+- Migration 046 (`gb_private.ai_health`, `gb_admin_ai_health`, `gb_pf_ai`, `gb_pf_ai_check`, `gb_private.bar_health`, `gb_pf_plans`, tâche `gesco-ia-etat`). Tests : `tests/ia.mjs`, tests serveur.
+
 ## v4.37 — Chaque outil chez la bonne personne, chaque fonction dans la bonne formule (7 décembre 2026)
 - **Argent du marché** : la caissière remet l'argent au cuisinier (Journée → « Argent du marché ») ; il sort du tiroir. Le cuisinier saisit ses achats sur cet argent (« Argent de la caisse », « Mon argent » ou Mobile Money) et voit ce qu'il doit rendre ; ses achats ne peuvent pas dépasser l'argent reçu. À son retour, la caissière saisit la monnaie reçue : « Juste » ou le manque, tracé au journal. Les espèces attendues tombent justes.
 - **Rôles** : le PDG n'a plus l'écran Cuisine ni le formulaire des courses ; le directeur suit la cuisine sans saisir de courses et gère désormais le **Stock** (inventaire, commandes aux fournisseurs, bon de livraison en photo, carte et prix) ; la caissière ne saisit plus la liste du marché.
