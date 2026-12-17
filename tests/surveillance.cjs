@@ -7,7 +7,7 @@ const { chromium } = require("playwright");
 const fs = require("fs"), path = require("path");
 const SITE = process.env.SITE || "https://gescobar-cm.pages.dev";
 const SUPA = "https://tkiuepleshsvptranoik.supabase.co";
-const local = fs.readFileSync(path.resolve(__dirname, "../dist/web/index.html"), "utf8");
+const local = fs.readFileSync(path.resolve(__dirname, "../dist/web/app/index.html"), "utf8");
 const BUILD = (local.match(/APP_BUILD = "([0-9a-f]+)"/) || [])[1];
 const KEY = (local.match(/key: "(sb_publishable_[^"]+)"/) || [])[1];
 const pannes = [];
@@ -19,7 +19,7 @@ const bon = m => console.log("✔ " + m);
   if (process.env.ATTENDRE_VERSION === "1" && BUILD) {
     let enLigne = "";
     for (let i = 0; i < 30; i++) {
-      try { const h = await (await fetch(SITE + "/?v=" + Date.now(), { cache: "no-store" })).text(); enLigne = (h.match(/APP_BUILD = "([0-9a-f]+)"/) || [])[1] || ""; } catch (e) {}
+      try { const h = await (await fetch(SITE + "/app/?v=" + Date.now(), { cache: "no-store" })).text(); enLigne = (h.match(/APP_BUILD = "([0-9a-f]+)"/) || [])[1] || ""; } catch (e) {}
       if (enLigne === BUILD) break;
       await new Promise(r => setTimeout(r, 20000));
     }
@@ -48,7 +48,8 @@ const bon = m => console.log("✔ " + m);
   // 3) L'application et la console s'affichent-elles vraiment ?
   const b = await chromium.launch();
   for (const [nom, url, pret] of [
-    ["application", SITE + "/", () => window.__gescoOK === true && !!document.querySelector("#app [data-a]")],
+    ["page de présentation", SITE + "/", () => !!document.querySelector("h1") && /GesCo Bar/.test(document.title) && !!document.querySelector('a[href="/app/?creer=1"]')],
+    ["application", SITE + "/app/", () => window.__gescoOK === true && !!document.querySelector("#app [data-a]")],
     ["console éditeur", SITE + "/console", () => typeof V !== "undefined" && !!document.querySelector("input, [data-a]")],
   ]) {
     const ctx = await b.newContext({ viewport: { width: 393, height: 852 }, serviceWorkers: "block" }), page = await ctx.newPage(), errs = [];

@@ -3,7 +3,7 @@ const B = CFG.mode === "live" ? LiveBackend() : DemoBackend();
 /* Reçus / factures d'abonnement : même mise en page que le serveur (gesco-factures/render.js, inséré à la construction) */
 const FACT = (() => { /*FACTURE_RENDER*/ ; return { renderInvoice }; })();
 async function pdfLibLoad() { if (window.PDFLib) return window.PDFLib;
-  for (const src of [(CFG.mode === "demo" ? "web/lib/" : "lib/") + "pdf-lib-1.17.1.min.js", "https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"]) { try { await loadJs(src); if (window.PDFLib) return window.PDFLib; } catch (e) {} }
+  for (const src of [(CFG.mode === "demo" ? "web/lib/" : "/lib/") + "pdf-lib-1.17.1.min.js", "https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"]) { try { await loadJs(src); if (window.PDFLib) return window.PDFLib; } catch (e) {} }
   throw bizErr("Impossible de préparer le PDF : vérifiez la connexion puis réessayez."); }
 const bismoPng = () => Uint8Array.from(atob(LOGO.split(",")[1]), c => c.charCodeAt(0));
 const DEMO_SELLER = { nom: "Biyong Biyong Simon Steve", statut: "Entrepreneur individuel", enseigne: "BISMO AGENCY", niu: "P019718058368X", rccm: "En cours d'immatriculation", adresse: "Ngousso, Yaoundé, Cameroun",

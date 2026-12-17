@@ -1,5 +1,5 @@
 {
-"dist/web/index.html": [
+"dist/web/app/index.html": [
 {
 "file": "app/src/app/index.html",
 "line": 1,
@@ -460,12 +460,12 @@
 "file": "app/src/app/js/90-rendu-et-demarrage.js",
 "line": 1,
 "from": 5528,
-"lines": 51
+"lines": 52
 },
 {
 "file": "app/src/app/index.html",
 "line": 70,
-"from": 5579,
+"from": 5580,
 "lines": 1
 }
 ],

@@ -451,7 +451,7 @@ async function tousLesOnglets(page) {
     await page.route(/cdn\.jsdelivr\.net/, r => r.abort());   // bibliothèque introuvable = l'application ne peut pas démarrer
     await page.route(/supabase\.co\/rest\/v1\/rpc\/gb_log_error/, r => { recu.push(r.request().postDataJSON()); r.fulfill({ status: 204, body: "" }); });
     page.removeAllListeners("pageerror");   // ici les erreurs JavaScript sont voulues
-    await page.goto("file://" + path.resolve(__dirname, "../dist/web/index.html"));
+    await page.goto("file://" + path.resolve(__dirname, "../dist/web/app/index.html"));
     await page.waitForSelector("#gesco-rescue", { timeout: 15000 });
     ok(/n’a pas pu démarrer/.test(await page.textContent("#gesco-rescue")), "message de l'écran de secours absent");
     ok(await page.$('#gesco-rescue button[onclick*="__gescoRepair"]'), "bouton « Réparer » absent");
@@ -642,6 +642,24 @@ async function tousLesOnglets(page) {
     await page.waitForFunction(() => V.grp && V.grp.data && V.grp.data.groupe && V.grp.data.groupe.nom === "Groupe Marcel", null, { timeout: 4000 });
     ok(/Groupe Marcel/.test(await page.textContent("#app")), "nom du groupe non affiché");
   });
+
+  await test("Page de présentation : lisible par Google, liens vers /app/, rien ne déborde sur téléphone", async page => {
+    await page.goto("file://" + path.resolve(__dirname, "../dist/web/index.html"));
+    ok(/Logiciel de gestion de bar/.test(await page.title()), "titre de page");
+    ok((await page.$$("h1")).length === 1 && /serveuse par serveuse/.test(await page.textContent("h1")), "un seul titre principal");
+    const ld = await page.$$eval('script[type="application/ld+json"]', s => s.map(x => JSON.parse(x.textContent)));
+    const g = ld[0]["@graph"], app = g.find(x => x["@type"] === "SoftwareApplication");
+    ok(app && app.offers.map(o => +o.price).join() === "10000,20000,35000" && app.offers.every(o => o.priceCurrency === "XAF"), "prix des formules dans les données pour Google");
+    const nq = (await page.$$("details")).length;
+    ok(g.some(x => x["@type"] === "FAQPage" && x.mainEntity.length === nq), "questions fréquentes : page et données identiques");
+    ok(!(await page.content()).includes("__SITE__"), "adresse du site non remplacée");
+    ok((await page.$$('a[href="/app/?creer=1"]')).length >= 3 && !!(await page.$('a[href="/app/"]')), "liens vers l'application");
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "la page déborde en largeur");
+    await page.evaluate(async () => { try { await B.logout(); } catch (e) {} }).catch(() => {});
+    await page.goto("file://" + path.resolve(__dirname, "../dist/demo.html") + "?creer=1");
+    await page.waitForFunction(() => typeof V !== "undefined" && V.screen === "login", null, { timeout: 8000 }).catch(() => {});
+    ok(await page.evaluate(() => typeof V !== "undefined" && (V.screen !== "login" || V.ltab === "reg")), "« Essai gratuit » n'ouvre pas « Créer mon bar »");
+  }, { ctx: MOBILE });
 
   await test("Rôles : le PDG sans cuisine ni courses, le directeur gère le stock sans payer l'abonnement", async page => {
     await login(page, "Marcel");

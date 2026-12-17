@@ -74,7 +74,7 @@ const KW = CATALOG.flatMap(x => x.kw.map(w => [w, x])).sort((a, b) => b[0].lengt
 const nrm = s => " " + String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’']/g, "'").replace(/[^a-z0-9']+/g, " ").trim() + " ";
 const autoCat = name => { const n = nrm(name); const hit = KW.find(([w]) => n.includes(" " + nrm(w).trim() + " ")); return hit ? hit[1] : null; };
 const PIMG = /*PIMG*/null;
-const photoUrl = k => (PIMG && PIMG[k]) || "produits/" + k + ".webp";
+const photoUrl = k => (PIMG && PIMG[k]) || "/produits/" + k + ".webp";
 const userUrl = path => CFG.mode === "demo" || !CFG.url ? path : `${CFG.url}/storage/v1/object/public/produits/${path}`;
 // Ce qui s'affiche pour un produit : photo choisie, photo reconnue d'après le nom, sinon bouteille dessinée
 function pVis(p) {

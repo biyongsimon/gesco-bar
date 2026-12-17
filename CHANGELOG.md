@@ -2,6 +2,12 @@
 
 Les changements les plus récents en haut. Chaque entrée dit ce qui change pour l'utilisateur, puis les migrations et fonctions concernées.
 
+## v4.39 — Page de présentation, application sous /app/ (17 décembre 2026)
+- **Page de présentation** à la racine du site : accroche, problèmes du patron, fonctionnement en 3 étapes, captures réelles de l'application (serveuse, caisse, patron), rôles, 3 formules et leurs prix, installation sur Android et iPhone, questions fréquentes, contact (appel et WhatsApp). Texte lisible par Google, données structurées (logiciel, prix en FCFA, questions fréquentes), aperçu de partage pour WhatsApp et Facebook, `robots.txt` et `sitemap.xml`. Thème clair et sombre.
+- **L'application passe sous `/app/`** avec son manifeste et son service worker. Les anciens liens (QR du bar, e-mails, notifications, liens de connexion, application installée) sont renvoyés automatiquement vers `/app/` ; les paramètres de campagne (`utm_`, `gclid`, `fbclid`) restent sur la page de présentation. « Essai gratuit » ouvre directement « Créer mon bar » (`/app/?creer=1`).
+- Le service worker de la racine ne met plus rien en cache : il garde seulement les notifications de la console et efface les anciens caches de l'application.
+- Tests : scénario de la page de présentation (38 au total) ; la surveillance vérifie la page de présentation, l'application sous `/app/` et la console.
+
 ## v4.38 — Console éditeur : état de l'IA, formules, santé des bars (17 décembre 2026)
 - **État de l'IA** : la fonction `gesco-ia` pose toutes les 6 h une question d'un mot à Anthropic et classe la réponse (opérationnelle, crédit épuisé, clé refusée ou absente, saturation). Bandeau rouge sur la vue d'ensemble avec « Recharger » et « Vérifier », alerte sur le téléphone de l'éditeur quand l'IA tombe ou repart, utilisation du mois (questions à l'assistant, messages WhatsApp, bilans, bons en photo), dernier échec et bars qui l'utilisent le plus.
 - **Formules** : nombre de bars et revenu mensuel par formule, essais en cours et qui finissent dans 7 jours, taux d'essais devenus payants.

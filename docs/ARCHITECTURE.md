@@ -8,7 +8,7 @@ Ce document explique comment le logiciel est construit, pour qu'un développeur 
  Téléphones, tablettes, PC                         Supabase (projet tkiuepleshsvptranoik, région Paris)
  ┌───────────────────────────┐   RPC (PostgREST)   ┌──────────────────────────────────────────────┐
  │ Application GesCo (PWA)   │ ──────────────────▶ │ Postgres                                     │
- │  dist/web/index.html      │ ◀── temps réel ──── │  public.*      tables (lecture via RLS)       │
+ │  dist/web/app/index.html  │ ◀── temps réel ──── │  public.*      tables (lecture via RLS)       │
  │  service worker sw.js     │                     │  public.gb_*   fonctions = API métier         │
  ├───────────────────────────┤   fonctions edge    │  gb_private.*  contrôles, secrets, tâches     │
  │ Console éditeur BISMO     │ ──────────────────▶ │  pg_cron, pg_net (appels sortants)            │
@@ -36,7 +36,8 @@ Principe directeur : **le serveur décide, l'écran affiche.** Toute écriture p
 
 | Dossier | Contenu |
 |---|---|
-| `app/src/app/` | Sources de l'application : `index.html` (squelette), `css/`, `js/` |
+| `app/src/app/` | Sources de l'application : `index.html` (squelette), `css/`, `js/`, `static/` (manifeste et service worker de l'application, copiés dans `/app/`) |
+| `app/src/site/` | Page de présentation publique servie à la racine (`/`) : texte lisible par Google, données structurées (logiciel, prix, questions), liens vers `/app/`. `__SITE__` est remplacé par `SITE_URL` de `app/build.py`, qui produit aussi `robots.txt` et `sitemap.xml` |
 | `app/src/console/` | Sources de la console éditeur (même organisation) |
 | `app/src/logo.b64` | Logo BISMO en base64, inséré au montage |
 | `app/public/` | Fichiers copiés tels quels : service worker, manifestes, icônes, pages légales, bibliothèques PDF, photos des produits |

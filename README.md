@@ -4,7 +4,7 @@ Logiciel de gestion par abonnement pour les bars, snacks, restaurants et lounges
 
 - Application : https://gescobar-cm.pages.dev · Console éditeur : https://gescobar-cm.pages.dev/console
 - Démo hors ligne : `dist/demo.html` (code `DEMO`, PIN caisse `0000`, PDG `9999`)
-- Version : 4.38 (bêta) · historique dans [CHANGELOG.md](CHANGELOG.md)
+- Version : 4.39 (bêta) · historique dans [CHANGELOG.md](CHANGELOG.md)
 
 ## Démarrer
 
@@ -29,7 +29,8 @@ Prérequis : Python 3.10+, Node.js 20+. Aucune variable d'environnement : l'adre
 ## Dépôt
 
 ```
-app/src/app/            application : index.html (squelette), css/, js/ (un module par domaine)
+app/src/app/            application (servie sous /app/) : index.html (squelette), css/, js/ (un module par domaine), static/
+app/src/site/           page de présentation publique (racine du site)
 app/src/console/        console éditeur BISMO
 app/public/             fichiers statiques : service worker, manifestes, icônes, pages légales, bibliothèques, photos
 app/build.py            assemble dist/ (ne jamais modifier dist/ à la main)

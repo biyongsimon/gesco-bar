@@ -1,5 +1,5 @@
 // Contrôle statique du code JavaScript (ESLint), lancé par « npm run lint » et par le CI.
-// - Front-end : les scripts des pages générées (dist/web/index.html, dist/web/console.html) sont extraits
+// - Front-end : les scripts des pages générées (dist/web/app/index.html, dist/web/console.html) sont extraits
 //   et analysés comme un seul programme, puisqu'ils partagent la même portée globale dans le navigateur.
 // - Fonctions serveur (supabase/functions/*) : analysées une par une, en modules.
 // Les numéros de ligne affichés renvoient au fichier source d'origine (app/src/...), grâce à la carte
@@ -80,7 +80,7 @@ function report(results, label, map) {
 // --- Front-end : pages générées ---
 const BUILD_MAP = path.join(ROOT, "dist/build-map.json");
 const buildMap = fs.existsSync(BUILD_MAP) ? JSON.parse(fs.readFileSync(BUILD_MAP, "utf8")) : {};
-for (const page of ["dist/web/index.html", "dist/web/console.html"]) {
+for (const page of ["dist/web/app/index.html", "dist/web/console.html"]) {
   const file = path.join(ROOT, page);
   if (!fs.existsSync(file)) { console.log(`✗ ${page} absent : lancez d'abord « npm run build »`); errors++; continue; }
   const parts = scriptsOf(fs.readFileSync(file, "utf8"));

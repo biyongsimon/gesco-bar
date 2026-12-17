@@ -4,7 +4,7 @@ const PDF_LIBS = [["jspdf-2.5.2.min.js", "https://cdnjs.cloudflare.com/ajax/libs
 const loadJs = src => new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); ko(new Error(src)); }; document.head.appendChild(s); });
 async function pdfLib() {
   for (const [f, cdn, ready] of PDF_LIBS) { if (ready()) continue; let ok = false;
-    for (const src of [(CFG.mode === "demo" ? "web/lib/" : "lib/") + f, cdn]) { try { await loadJs(src); if (ready()) { ok = true; break; } } catch (e) {} }
+    for (const src of [(CFG.mode === "demo" ? "web/lib/" : "/lib/") + f, cdn]) { try { await loadJs(src); if (ready()) { ok = true; break; } } catch (e) {} }
     if (!ok) throw bizErr("Impossible de préparer le PDF : vérifiez la connexion puis réessayez."); }
   return window.jspdf.jsPDF;
 }

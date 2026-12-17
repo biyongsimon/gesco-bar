@@ -41,7 +41,8 @@ addEventListener("appinstalled", () => { window.__install = null; toast("GesCo e
 A.install = async () => { const e = window.__install; if (!e) return; e.prompt(); try { await e.userChoice; } catch (x) {} window.__install = null; render(); };
 if (/\.netlify\.app$/.test(location.hostname)) document.body.classList.add("hb"); // place réservée au badge de l’hébergeur
 (async function boot() {
-  let barParam = null; try { barParam = new URLSearchParams(location.search).get("bar"); } catch (e) {}
+  let barParam = null; try { const qp = new URLSearchParams(location.search); barParam = qp.get("bar");
+    if (qp.has("creer")) V.ltab = "reg"; else if (qp.has("proprio")) V.ltab = "owner"; } catch (e) {} // liens de la page de présentation
   if (barParam) { V.code = barParam.trim().toUpperCase(); LS.set("gesco-code", V.code); V.ltab = "staff";
     try { history.replaceState(null, "", location.pathname); } catch (e) {} }
   try { V.screen = (await B.init()) ? "app" : "login"; } catch (e) { V.screen = "login"; }

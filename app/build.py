@@ -1,7 +1,8 @@
 """Assemble GesCo Bar à partir des sources découpées en modules.
 
 Sorties (dossier dist/, à envoyer sur GitHub avec les sources : le CI vérifie qu'il est à jour) :
-- dist/web/index.html    application en ligne (PWA) branchée sur Supabase, publiée par Cloudflare Pages
+- dist/web/index.html    page de présentation publique (app/src/site), lue par Google
+- dist/web/app/index.html application en ligne (PWA) branchée sur Supabase, publiée par Cloudflare Pages sous /app/
 - dist/web/console.html  console éditeur (BISMO Agency)
 - dist/web/*             fichiers statiques de app/public (pages légales, icônes, service worker, bibliothèques)
 - dist/demo.html         version démo autonome (données locales, sans réseau), publiée comme page Claude
@@ -26,6 +27,8 @@ import shutil
 ROOT = pathlib.Path(__file__).parent
 SRC = ROOT / "src"
 OUT = ROOT.parent / "dist"
+# Adresse publique du site (présentation, plan du site, aperçus de partage). À changer ici le jour où le domaine change.
+SITE_URL = "https://gescobar-cm.pages.dev"
 INCLUDE = re.compile(r"^<!--#include (\S+)-->$")
 
 # Projet Supabase. La clé « publishable » est publique par nature (faite pour le navigateur) ; aucune clé secrète ici.
@@ -112,13 +115,26 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {{
 """
 web = OUT / "web"
 web.mkdir(parents=True, exist_ok=True)
-(web / "index.html").write_text(doc, encoding="utf-8")
 for f in (ROOT / "public").iterdir():
     if f.is_dir():
         shutil.copytree(f, web / f.name, dirs_exist_ok=True)
     else:
         shutil.copy(f, web / f.name)
-(web / "_headers").write_text("/sw.js\n  Cache-Control: no-cache\n/\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n/console\n  Cache-Control: no-cache\n  X-Robots-Tag: noindex\n/console.html\n  Cache-Control: no-cache\n  X-Robots-Tag: noindex\n", encoding="utf-8")
+# L'application vit sous /app/ (son manifeste, son service worker et ses icônes avec elle) ; la racine est la page de présentation.
+appdir = web / "app"
+appdir.mkdir(exist_ok=True)
+(appdir / "index.html").write_text(doc, encoding="utf-8")
+for f in (SRC / "app/static").iterdir():
+    shutil.copy(f, appdir / f.name)
+for n in ("icon.svg", "icon-192.png", "icon-512.png"):
+    shutil.copy(ROOT / "public" / n, appdir / n)
+site = (SRC / "site/index.html").read_text(encoding="utf-8").replace("__SITE__", SITE_URL)
+(web / "index.html").write_text(site, encoding="utf-8")
+(web / "robots.txt").write_text(f"User-agent: *\nAllow: /\nDisallow: /app/\nDisallow: /console\nSitemap: {SITE_URL}/sitemap.xml\n", encoding="utf-8")
+PAGES = ["/", "/conditions", "/confidentialite", "/remboursement"]
+(web / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    + "".join(f"  <url><loc>{SITE_URL}{p}</loc></url>\n" for p in PAGES) + "</urlset>\n", encoding="utf-8")
+(web / "_headers").write_text("/sw.js\n  Cache-Control: no-cache\n/\n  Cache-Control: no-cache\n/index.html\n  Cache-Control: no-cache\n/app/sw.js\n  Cache-Control: no-cache\n/app/\n  Cache-Control: no-cache\n/app/index.html\n  Cache-Control: no-cache\n/console\n  Cache-Control: no-cache\n  X-Robots-Tag: noindex\n/console.html\n  Cache-Control: no-cache\n  X-Robots-Tag: noindex\n", encoding="utf-8")
 
 # ── Console éditeur (BISMO Agency) ───────────────────────────────────────────
 CON_RAW, CON_SEGS = assemble(SRC / "console/index.html")
@@ -160,7 +176,7 @@ def page_map(final: str, assembled: str, segs, shared=None):
 
 
 (OUT / "build-map.json").write_text(json.dumps({
-    "dist/web/index.html": page_map(doc, APP_RAW, APP_SEGS, SHARED),
+    "dist/web/app/index.html": page_map(doc, APP_RAW, APP_SEGS, SHARED),
     "dist/web/console.html": page_map(console, CON_RAW, CON_SEGS),
 }, ensure_ascii=False, indent=0), encoding="utf-8")
 print("ok", len(doc), len(demo))

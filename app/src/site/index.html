@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+/* Les anciens liens (QR du bar, e-mails, application installée, connexion) ouvraient l'application à la racine :
+   ils continuent de marcher, renvoyés vers /app/ avec leurs paramètres. Les paramètres de campagne restent ici. */
+(function () {
+  try {
+    var q = new URLSearchParams(location.search), app = false;
+    q.forEach(function (v, k) { if (!/^(utm_|gclid$|fbclid$|msclkid$|ref$)/.test(k)) app = true; });
+    var standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone;
+    if (app || standalone || /access_token|refresh_token|type=recovery|error_description/.test(location.hash)) location.replace("/app/" + location.search + location.hash);
+  } catch (e) {}
+})();
+</script>
+<title>GesCo Bar · Logiciel de gestion de bar, snack et lounge au Cameroun</title>
+<meta name="description" content="GesCo Bar suit chaque serveuse, la caisse, le stock et les reliquats de votre snack-bar, restaurant ou lounge, sur téléphone, même sans internet. 1 mois d’essai gratuit, dès 10 000 FCFA par mois.">
+<meta name="theme-color" content="#0f5c3c">
+<link rel="canonical" href="__SITE__/">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:site_name" content="GesCo Bar">
+<meta property="og:title" content="GesCo Bar · chaque bière servie, chaque franc encaissé">
+<meta property="og:description" content="Le logiciel de gestion des snack-bars, restaurants et lounges : serveuses, caisse, stock, reliquats. 1 mois gratuit.">
+<meta property="og:url" content="__SITE__/">
+<meta property="og:image" content="__SITE__/site/partage.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600;700&display=swap">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+ {"@type":"SoftwareApplication","name":"GesCo Bar","applicationCategory":"BusinessApplication","applicationSubCategory":"Logiciel de gestion de bar et de caisse",
+  "operatingSystem":"Android, iOS, Windows, navigateur web","inLanguage":"fr","url":"__SITE__/","image":"__SITE__/site/partage.png",
+  "description":"Logiciel de gestion pour snack-bars, snack-restaurants et lounges : tickets par serveuse, caisse, Mobile Money, reliquats, stock, cuisine, paie et bilan.",
+  "areaServed":{"@type":"Country","name":"Cameroun"},
+  "offers":[
+   {"@type":"Offer","name":"Snack-Bar","price":"10000","priceCurrency":"XAF","url":"__SITE__/#formules"},
+   {"@type":"Offer","name":"Snack-Restaurant","price":"20000","priceCurrency":"XAF","url":"__SITE__/#formules"},
+   {"@type":"Offer","name":"Lounge","price":"35000","priceCurrency":"XAF","url":"__SITE__/#formules"}],
+  "publisher":{"@id":"__SITE__/#bismo"}},
+ {"@type":"Organization","@id":"__SITE__/#bismo","name":"BISMO Agency","url":"__SITE__/","logo":"__SITE__/bismo-logo.png",
+  "address":{"@type":"PostalAddress","addressLocality":"Yaoundé","addressRegion":"Centre","addressCountry":"CM"},
+  "contactPoint":[{"@type":"ContactPoint","telephone":"+237691468175","contactType":"customer service","availableLanguage":"fr"},
+                  {"@type":"ContactPoint","telephone":"+237673383951","contactType":"sales","availableLanguage":"fr"}]},
+ {"@type":"FAQPage","mainEntity":[
+  {"@type":"Question","name":"GesCo Bar fonctionne-t-il sans internet ?","acceptedAnswer":{"@type":"Answer","text":"Oui. La serveuse, la caisse et la cuisine continuent de travailler pendant une coupure ; tout se synchronise dès que le réseau revient, sans doublon."}},
+  {"@type":"Question","name":"Quel téléphone faut-il ?","acceptedAnswer":{"@type":"Answer","text":"N’importe quel smartphone Android ou iPhone récent, une tablette ou un ordinateur. Chaque serveuse peut utiliser son propre téléphone."}},
+  {"@type":"Question","name":"Faut-il une imprimante ?","acceptedAnswer":{"@type":"Answer","text":"Non, mais une petite imprimante thermique 58 mm permet à la caissière d’imprimer l’addition, le reçu et le bon de reliquat."}},
+  {"@type":"Question","name":"Comment payer l’abonnement ?","acceptedAnswer":{"@type":"Answer","text":"Par Orange Money ou MTN Mobile Money, depuis l’application. Le reçu arrive par e-mail. 12 mois payés d’un coup = 10 mois facturés."}},
+  {"@type":"Question","name":"Mes données sont-elles protégées ?","acceptedAnswer":{"@type":"Answer","text":"Chaque employé ne voit que son bar et ce que son rôle permet. Les données restent conservées même si l’abonnement s’arrête."}}]}
+]}
+</script>
+<style>
+:root{
+  --bg:#f6f4ee; --paper:#fffdf8; --surface:#ffffff; --sunk:#ece9df; --ink:#14211a; --muted:#56635b; --line:#dcd8cb;
+  --brand:#0f5c3c; --brand-2:#0b4a30; --brand-ink:#ffffff; --brand-soft:#e3efe8; --amber:#c98a12; --amber-ink:#2a1a00; --amber-soft:#f8ecd2;
+  --bad:#b4302a; --ok:#17804a;
+  --display:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif; --body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --shadow:0 1px 2px rgba(20,33,26,.06),0 10px 30px rgba(20,33,26,.08);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0d1511; --paper:#131d18; --surface:#16221c; --sunk:#101914; --ink:#e8efe9; --muted:#9aaca1; --line:#26352d;
+  --brand:#38b87a; --brand-2:#2c9a64; --brand-ink:#05140c; --brand-soft:#13291e; --amber:#f0b43c; --amber-ink:#2a1a00; --amber-soft:#33270f;
+  --bad:#ff7b72; --ok:#4fd08b; --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1511; --paper:#131d18; --surface:#16221c; --sunk:#101914; --ink:#e8efe9; --muted:#9aaca1; --line:#26352d;
+  --brand:#38b87a; --brand-2:#2c9a64; --brand-ink:#05140c; --brand-soft:#13291e; --amber:#f0b43c; --amber-ink:#2a1a00; --amber-soft:#33270f;
+  --bad:#ff7b72; --ok:#4fd08b; --shadow:0 1px 2px rgba(0,0,0,.4); color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--body);-webkit-text-size-adjust:100%;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+img{max-width:100%;display:block}
+a{color:inherit}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:-.02em}
+.wrap{max-width:1120px;margin:0 auto;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:14px;font-weight:700;text-decoration:none;border:1.5px solid transparent;transition:transform .15s,background .15s}
+.btn:active{transform:scale(.98)}
+.btn.main{background:var(--brand);color:var(--brand-ink)}.btn.main:hover{background:var(--brand-2)}
+.btn.beer{background:var(--amber);color:var(--amber-ink)}
+.btn.line{border-color:var(--line);background:var(--surface);color:var(--ink)}
+.eyebrow{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brand)}
+/* En-tête */
+header.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:16px;min-height:64px}
+.logo{display:flex;align-items:center;gap:10px;font:800 20px/1 var(--display);text-decoration:none}
+.logo img{width:34px;height:34px;border-radius:9px}
+nav.links{display:flex;gap:22px;margin-left:auto;font-weight:600;font-size:15px}
+nav.links a{text-decoration:none;color:var(--muted)}nav.links a:hover{color:var(--ink)}
+header .btn{min-height:40px;padding:0 16px;font-size:15px}
+@media (max-width:820px){nav.links{display:none}header .acts{margin-left:auto}}
+@media (max-width:420px){header .btn.line{display:none}}
+/* Accroche */
+.hero{padding-block:56px 72px;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:48px;align-items:center}
+.hero h1{font-size:clamp(36px,5.6vw,62px);line-height:1.02;font-weight:800}
+.hero h1 em{font-style:normal;color:var(--brand)}
+.hero p.lead{font-size:19px;color:var(--muted);max-width:34em;margin:18px 0 26px}
+.hero .ctas{display:flex;flex-wrap:wrap;gap:12px}
+.hero small{display:block;margin-top:14px;color:var(--muted);font-size:14px}
+.stage{position:relative;justify-self:center;width:min(100%,380px)}
+.phone{position:relative;border-radius:38px;padding:10px;background:#0f1a14;box-shadow:var(--shadow),0 30px 60px -20px rgba(15,92,60,.45);aspect-ratio:390/760;overflow:hidden}
+.phone img{width:100%;height:100%;object-fit:cover;object-position:top;border-radius:30px}
+/* Le bon de reliquat : le petit papier que la caissière donne quand il n'y a pas de monnaie */
+.receipt{position:absolute;left:-46px;bottom:56px;width:210px;background:var(--paper);color:var(--ink);border-radius:6px 6px 0 0;padding:16px 16px 22px;font:13px/1.45 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;box-shadow:var(--shadow);transform:rotate(-5deg)}
+.receipt::after{content:"";position:absolute;left:0;right:0;bottom:-10px;height:10px;background:linear-gradient(-45deg,transparent 6px,var(--paper) 0) 0 0/12px 10px repeat-x,linear-gradient(45deg,transparent 6px,var(--paper) 0) 0 0/12px 10px repeat-x}
+.receipt b{display:block;font-size:14px;letter-spacing:.06em}
+.receipt .amt{font-size:22px;font-weight:700;margin:6px 0}
+.receipt .cut{border-top:1px dashed var(--line);margin:8px 0}
+@media (max-width:900px){.hero .wrap{grid-template-columns:1fr}.stage{margin-top:8px;width:min(100%,320px)}.receipt{left:-8px;width:170px;bottom:40px;font-size:12px}}
+/* Sections */
+section{padding-block:72px}
+section h2{font-size:clamp(28px,4vw,42px);line-height:1.08;margin:10px 0 14px;max-width:22em}
+section p.sub{color:var(--muted);font-size:18px;max-width:40em;margin:0 0 34px}
+.alt{background:var(--surface);border-block:1px solid var(--line)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media (max-width:860px){.grid3{grid-template-columns:1fr}}
+.pain{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:22px}
+.pain h3{font-size:20px;margin:12px 0 6px}.pain p{margin:0;color:var(--muted)}
+.ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--amber-soft);color:var(--amber)}
+.ic svg{width:24px;height:24px}
+.ic.g{background:var(--brand-soft);color:var(--brand)}
+/* Étapes */
+.steps{counter-reset:s;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media (max-width:860px){.steps{grid-template-columns:1fr}}
+.step{position:relative;padding:26px 22px 22px;border-radius:20px;background:var(--bg);border:1px solid var(--line)}
+.step::before{counter-increment:s;content:counter(s);position:absolute;top:-18px;left:22px;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--brand);color:var(--brand-ink);font:800 17px/1 var(--display)}
+.step h3{font-size:20px;margin:6px 0 6px}.step p{margin:0;color:var(--muted)}
+/* Écrans */
+.shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:8px}
+.shot{margin:0}
+.shot .phone{border-radius:30px;padding:8px}.shot .phone img{border-radius:23px}
+.shot figcaption{margin-top:14px}.shot figcaption b{display:block;font-family:var(--display);font-size:19px}.shot figcaption span{color:var(--muted);font-size:15px}
+@media (max-width:860px){.shots{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(240px,78%);overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}.shot{scroll-snap-align:start}}
+/* Rôles */
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px}
+.role{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px}
+.role b{display:block;font-family:var(--display);font-size:18px;margin-bottom:4px}
+.role p{margin:0;color:var(--muted);font-size:15px}
+/* Formules */
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:stretch}
+@media (max-width:900px){.plans{grid-template-columns:1fr}}
+.plan{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:26px;min-width:0}
+.plan.star{border:2px solid var(--brand);box-shadow:var(--shadow)}
+.plan .tag{align-self:flex-start;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:99px;background:var(--brand-soft);color:var(--brand);margin-bottom:12px}
+.plan h3{font-size:24px}.plan .for{color:var(--muted);margin:4px 0 16px}
+.price{font:800 38px/1 var(--display);letter-spacing:-.02em}.price small{font:600 15px var(--body);color:var(--muted);letter-spacing:0}
+.plan ul{list-style:none;padding:0;margin:20px 0 24px;display:grid;gap:9px;flex:1}
+.plan li{display:flex;gap:10px;font-size:15px}.plan li::before{content:"";flex:none;width:18px;height:18px;margin-top:2px;border-radius:50%;background:var(--brand-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f5c3c' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E") center/12px no-repeat}
+.plan li.plus{font-weight:700}.plan li.plus::before{background:none}
+.note{color:var(--muted);font-size:15px;margin-top:20px}
+/* Questions */
+.faq{max-width:780px}
+details{border-bottom:1px solid var(--line);padding:18px 0}
+summary{cursor:pointer;font:700 18px/1.35 var(--display);list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font:400 26px/1 var(--body);color:var(--brand);transition:transform .2s}
+details[open] summary::after{transform:rotate(45deg)}
+details p{margin:10px 0 0;color:var(--muted)}
+/* Installer */
+.install{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+@media (max-width:760px){.install{grid-template-columns:1fr}}
+.inst{background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:22px}
+.inst h3{font-size:20px;margin-bottom:8px}.inst ol{margin:0;padding-left:20px;color:var(--muted)}.inst li{margin:4px 0}
+/* Fin de page */
+.final{background:var(--brand);color:var(--brand-ink);border-radius:28px;padding:44px clamp(22px,5vw,56px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:28px;align-items:center}
+.final h2{color:inherit;margin:0 0 8px}.final p{margin:0;opacity:.85;font-size:17px}
+.final .btn.beer{min-height:54px;font-size:17px}
+@media (max-width:760px){.final{grid-template-columns:1fr}}
+.contact{display:flex;flex-wrap:wrap;gap:12px 28px;margin-top:22px;font-size:16px}
+.contact a{font-weight:700;text-decoration:none;border-bottom:2px solid color-mix(in srgb,currentColor 30%,transparent)}
+footer{padding-block:40px 56px;color:var(--muted);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+footer nav{display:flex;flex-wrap:wrap;gap:8px 20px}footer a{text-decoration:none}footer a:hover{color:var(--ink)}
+footer .by{display:flex;align-items:center;gap:10px}footer .by img{height:26px;width:auto}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="/" aria-label="GesCo Bar, accueil"><img src="/icon-192.png" alt="" width="34" height="34">GesCo Bar</a>
+    <nav class="links" aria-label="Sections"><a href="#comment">Comment ça marche</a><a href="#ecrans">L’application</a><a href="#formules">Tarifs</a><a href="#questions">Questions</a></nav>
+    <div class="acts" style="display:flex;gap:10px"><a class="btn line" href="/app/">Se connecter</a><a class="btn main" href="/app/?creer=1">Essai gratuit</a></div>
+  </div>
+</header>
+
+<main>
+<section class="hero" aria-labelledby="titre">
+  <div class="wrap">
+    <div>
+      <span class="eyebrow">Logiciel de gestion de bar · Cameroun</span>
+      <h1 id="titre" style="margin-top:12px">Chaque bière servie, chaque franc encaissé, <em>serveuse par serveuse.</em></h1>
+      <p class="lead">GesCo Bar remplace le cahier et les calculs du soir dans votre snack-bar, restaurant ou lounge : chaque serveuse prend ses commandes sur son téléphone, la caissière encaisse, et vous voyez tout, même à distance.</p>
+      <div class="ctas"><a class="btn main" href="/app/?creer=1">Essayer gratuitement 1 mois</a><a class="btn line" href="#installer">Installer l’application</a></div>
+      <small>Sans carte bancaire · fonctionne même sans internet · à partir de 10 000 FCFA par mois</small>
+    </div>
+    <div class="stage">
+      <div class="phone"><img src="/site/serveuse.webp" alt="Écran de la serveuse dans GesCo Bar : ventes du jour, bouteilles en main, tickets en cours" width="390" height="844" fetchpriority="high"></div>
+      <div class="receipt" aria-hidden="true"><b>BON DE RELIQUAT</b><div class="cut"></div>Client : Terrasse, 2 messieurs<div class="amt">200 FCFA</div>Code : 7K2-QP4<div class="cut"></div>À présenter à la caisse</div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" aria-labelledby="pb">
+  <div class="wrap">
+    <span class="eyebrow">Le problème</span>
+    <h2 id="pb">Le soir, la caisse ne tombe pas juste et personne ne sait pourquoi</h2>
+    <p class="sub">Les tables ne sont pas numérotées, chaque serveuse connaît ses clients, l’argent passe de main en main. Les écarts s’installent sans que le patron puisse les expliquer.</p>
+    <div class="grid3">
+      <div class="pain"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></div><h3>Factures qui ne concordent pas</h3><p>La serveuse dit 6 bières, la caissière en compte 5. Sans trace écrite, impossible de trancher.</p></div>
+      <div class="pain"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div><h3>Reliquats perdus</h3><p>Pas de petite monnaie : le client repart avec une promesse, et le reliquat se perd entre deux services.</p></div>
+      <div class="pain"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4v4l2 3v12a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9l2-3z"/><path d="M8 13h8"/></svg></div><h3>Bouteilles qui disparaissent</h3><p>Le stock baisse plus vite que les ventes. Vous le découvrez à l’inventaire, des jours après.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="comment" aria-labelledby="cm">
+  <div class="wrap">
+    <span class="eyebrow">Comment ça marche</span>
+    <h2 id="cm">Trois gestes, et l’argent ne quitte plus le circuit sans trace</h2>
+    <p class="sub">Chaque vente est rattachée à une serveuse, de la commande jusqu’au comptage du soir.</p>
+    <div class="steps">
+      <div class="step"><h3>La serveuse prend la commande</h3><p>Un ticket par client, avec son nom. Elle choisit les boissons sur son téléphone et l’envoie à la caisse.</p></div>
+      <div class="step"><h3>La caissière encaisse</h3><p>Espèces, Orange Money ou MTN MoMo. Elle imprime l’addition, rend la monnaie ou donne un bon de reliquat vérifiable.</p></div>
+      <div class="step"><h3>Le patron voit tout</h3><p>Ventes par serveuse en direct, clôture du soir avec le comptage, alertes quand quelque chose cloche.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="ecrans" class="alt" aria-labelledby="ec">
+  <div class="wrap">
+    <span class="eyebrow">L’application</span>
+    <h2 id="ec">Un écran pour chaque métier du bar</h2>
+    <p class="sub">Chacun ne voit que les outils de son travail : la serveuse n’accède pas à la caisse, la caissière ne touche pas à la paie.</p>
+    <div class="shots">
+      <figure class="shot"><div class="phone"><img src="/site/serveuse.webp" alt="Écran de la serveuse : ventes du jour, espèces à remettre, bouteilles en main, nouveau ticket" width="390" height="844" loading="lazy"></div><figcaption><b>Serveuse</b><span>Ses tickets, ses bouteilles, ce qu’elle doit verser.</span></figcaption></figure>
+      <figure class="shot"><div class="phone"><img src="/site/caisse.webp" alt="Écran de la caisse : argent à recevoir, reliquats à rendre, Mobile Money à vérifier" width="390" height="844" loading="lazy"></div><figcaption><b>Caissière</b><span>Ce qui reste à encaisser, les reliquats, les Mobile Money à vérifier.</span></figcaption></figure>
+      <figure class="shot"><div class="phone"><img src="/site/pdg.webp" alt="Écran du PDG : argent chez les serveuses, salaires, bilan de la semaine, serveuse à vérifier" width="390" height="844" loading="lazy"></div><figcaption><b>Patron</b><span>L’argent chez les serveuses, le bilan de la semaine, qui vérifier.</span></figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="ro">
+  <div class="wrap">
+    <span class="eyebrow">Pour toute l’équipe</span>
+    <h2 id="ro">Le travail de chacun va plus vite</h2>
+    <p class="sub">GesCo n’est pas seulement un outil de contrôle : il fait gagner du temps à ceux qui servent.</p>
+    <div class="roles">
+      <div class="role"><b>Serveuse</b><p>Plus de calcul de tête ni de papier : ses tickets et son versement sont prêts.</p></div>
+      <div class="role"><b>Caissière</b><p>Toutes les commandes en direct, le reliquat calculé, une clôture en quelques minutes.</p></div>
+      <div class="role"><b>Cuisinier</b><p>Les bons à préparer à l’écran, les courses du marché sur l’argent reçu de la caisse.</p></div>
+      <div class="role"><b>Directeur</b><p>Supervision du service, présences, planning partagé sur WhatsApp, stock.</p></div>
+      <div class="role"><b>Patron</b><p>Ventes, stock, paie et bilan du lundi, même loin du bar.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="formules" class="alt" aria-labelledby="fo">
+  <div class="wrap">
+    <span class="eyebrow">Tarifs</span>
+    <h2 id="fo">Une formule par type d’établissement</h2>
+    <p class="sub">1 mois d’essai gratuit, sans engagement. Paiement par Orange Money ou MTN MoMo depuis l’application.</p>
+    <div class="plans">
+      <div class="plan"><h3>Snack-Bar</h3><div class="for">Pour un snack-bar qui sert des boissons</div><div class="price">10 000 <small>FCFA / mois</small></div>
+        <ul><li>1 caisse et jusqu’à 5 serveuses</li><li>Tickets par serveuse, caisse, Mobile Money</li><li>Addition et bon de reliquat imprimés</li><li>Stock, inventaire, bon de commande</li><li>Clôture du soir et rapport PDF</li><li>Ardoise, emballages consignés, planning</li></ul>
+        <a class="btn line" href="/app/?creer=1">Essayer gratuitement</a></div>
+      <div class="plan star"><span class="tag">Le plus choisi</span><h3>Snack-Restaurant</h3><div class="for">Pour un snack qui sert aussi à manger</div><div class="price">20 000 <small>FCFA / mois</small></div>
+        <ul><li class="plus">Tout Snack-Bar, plus :</li><li>Cuisine et courses du marché</li><li>2 caisses, 10 serveuses, 1 directeur</li><li>Contrôle anti-vol par serveuse</li><li>Bilan du lundi et WhatsApp</li><li>Bon de livraison lu en photo</li><li>Paie, compta, plusieurs établissements</li></ul>
+        <a class="btn main" href="/app/?creer=1">Essayer gratuitement</a></div>
+      <div class="plan"><h3>Lounge</h3><div class="for">Pour un lounge ou une boîte de nuit</div><div class="price">35 000 <small>FCFA / mois</small></div>
+        <ul><li class="plus">Tout Snack-Restaurant, plus :</li><li>Équipe illimitée</li><li>Prix de nuit, réservations VIP</li><li>Entrées payantes à la porte</li><li>Bouteilles gardées pour les clients</li><li>Écran mural en cuisine, assistance prioritaire</li></ul>
+        <a class="btn line" href="/app/?creer=1">Essayer gratuitement</a></div>
+    </div>
+    <p class="note">12 mois payés d’un coup = 10 mois facturés. Chaque établissement a son abonnement ; vos données restent gardées même si vous arrêtez.</p>
+  </div>
+</section>
+
+<section id="installer" aria-labelledby="in">
+  <div class="wrap">
+    <span class="eyebrow">Installer</span>
+    <h2 id="in">GesCo s’installe comme une application, sans passer par un store</h2>
+    <p class="sub">Une fois installé, il s’ouvre en plein écran depuis l’icône, comme toutes vos applications, et marche même pendant une coupure de réseau.</p>
+    <div class="install">
+      <div class="inst"><h3>Sur Android</h3><ol><li>Ouvrez <a href="/app/">GesCo Bar</a> dans Chrome.</li><li>Touchez « Installer l’application » sur l’écran de connexion.</li><li>L’icône GesCo apparaît sur votre écran d’accueil.</li></ol></div>
+      <div class="inst"><h3>Sur iPhone</h3><ol><li>Ouvrez <a href="/app/">GesCo Bar</a> dans Safari.</li><li>Touchez le bouton Partager, puis « Sur l’écran d’accueil ».</li><li>Touchez « Ajouter » : l’icône GesCo est prête.</li></ol></div>
+    </div>
+  </div>
+</section>
+
+<section id="questions" class="alt" aria-labelledby="qu">
+  <div class="wrap"><div class="faq">
+    <span class="eyebrow">Questions fréquentes</span>
+    <h2 id="qu">Ce que les patrons nous demandent</h2>
+    <details><summary>GesCo Bar fonctionne-t-il sans internet ?</summary><p>Oui. La serveuse, la caisse et la cuisine continuent de travailler pendant une coupure ; tout se synchronise dès que le réseau revient, sans doublon.</p></details>
+    <details><summary>Quel téléphone faut-il ?</summary><p>N’importe quel smartphone Android ou iPhone récent, une tablette ou un ordinateur. Chaque serveuse peut utiliser son propre téléphone.</p></details>
+    <details><summary>Faut-il une imprimante ?</summary><p>Non, mais une petite imprimante thermique 58 mm permet à la caissière d’imprimer l’addition, le reçu et le bon de reliquat.</p></details>
+    <details><summary>Comment payer l’abonnement ?</summary><p>Par Orange Money ou MTN Mobile Money, depuis l’application. Le reçu arrive par e-mail. 12 mois payés d’un coup = 10 mois facturés.</p></details>
+    <details><summary>Mes données sont-elles protégées ?</summary><p>Chaque employé ne voit que son bar et ce que son rôle permet. Les données restent conservées même si l’abonnement s’arrête. Détails dans la <a href="/confidentialite">politique de confidentialité</a>.</p></details>
+  </div></div>
+</section>
+
+<section aria-labelledby="go">
+  <div class="wrap">
+    <div class="final">
+      <div><h2 id="go">Essayez GesCo Bar dans votre établissement pendant 1 mois</h2><p>Créez votre bar en 2 minutes. Nous pouvons aussi venir installer et former votre équipe.</p></div>
+      <a class="btn beer" href="/app/?creer=1">Créer mon bar gratuitement</a>
+    </div>
+    <div class="contact"><span>Une question ?</span><a href="tel:+237691468175">Appeler le +237 691 46 81 75</a><a href="https://wa.me/237673383951?text=Bonjour%2C%20je%20voudrais%20des%20informations%20sur%20GesCo%20Bar" target="_blank" rel="noopener">WhatsApp +237 673 38 39 51</a></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="by">Un produit de <img src="/bismo-logo.png" alt="BISMO Agency" width="65" height="26"> · Yaoundé, Cameroun</div>
+    <nav aria-label="Informations"><a href="/conditions">Conditions d’utilisation</a><a href="/confidentialite">Confidentialité</a><a href="/remboursement">Remboursement</a><a href="/app/">Se connecter</a></nav>
+  </div>
+</footer>
+</body>
+</html>

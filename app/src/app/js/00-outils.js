@@ -38,7 +38,7 @@ const bizErr = m => { const e = new Error(m); e.biz = true; return e; };
 const hm = iso => iso ? new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "";
 const dfr = (d, o) => new Date(String(d).length <= 10 ? d + "T12:00:00" : d).toLocaleDateString("fr-FR", o || { weekday: "short", day: "numeric", month: "short" });
 const ago = iso => { const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000)); return m < 1 ? "à l’instant" : m < 60 ? m + " min" : Math.floor(m / 60) + " h " + (m % 60) + " min"; };
-const APP_URL = "https://gescobar-cm.pages.dev/"; // adresse officielle (Cloudflare Pages)
+const APP_URL = "https://gescobar-cm.pages.dev/app/"; // adresse officielle (Cloudflare Pages)
 const LOGO = "data:image/png;base64,__LOGO_B64__";
 document.documentElement.style.setProperty("--logo-mask", `url("${LOGO}")`);
 const THEMES = { system: "Thème automatique", light: "Thème clair", dark: "Thème sombre" };
