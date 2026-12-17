@@ -658,6 +658,11 @@ async function tousLesOnglets(page) {
     ok(!(await page.content()).includes("prefers-color-scheme"), "la page doit rester claire, même si le téléphone est en mode sombre");
     await page.click(".drink[data-i='0']"); await page.click(".drink[data-i='2']"); await page.click("#send"); await page.click(".order [data-k='cash']");
     ok(/2 000 FCFA/.test(await page.textContent(".order")) && /1 450 FCFA · écart 0/.test(await page.textContent(".close")), "démo de commande : " + await page.textContent("#inbox"));
+    await page.click(".dtabs [data-t='p']"); await page.click(".drink[data-i='4']"); await page.click("#send");
+    await page.click("#kbox [data-s='prep']"); await page.click("#kbox [data-s='pret']");
+    ok(/Poulet DG prêt/.test(await page.textContent("#pings")) && /Brigitte prévenue/.test(await page.textContent("#kbox")), "démo cuisine : le plat prêt ne prévient pas la serveuse");
+    ok(/wa\.me\/237673383951/.test(await page.getAttribute("#waFloat", "href")) && !!(await page.$("#toTop")), "bulle WhatsApp ou retour en haut absent");
+    ok((await page.$$("#stage .scr img")).length === 4 && !!(await page.$("#cuisine .klist")), "écran qui change ou section cuisine absente");
     await page.evaluate(async () => { try { await B.logout(); } catch (e) {} }).catch(() => {});
     await page.goto("file://" + path.resolve(__dirname, "../dist/demo.html") + "?creer=1");
     await page.waitForFunction(() => typeof V !== "undefined" && V.screen === "login", null, { timeout: 8000 }).catch(() => {});

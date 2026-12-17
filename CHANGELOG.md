@@ -2,6 +2,13 @@
 
 Les changements les plus récents en haut. Chaque entrée dit ce qui change pour l'utilisateur, puis les migrations et fonctions concernées.
 
+## v4.41 — Page de présentation : vraie ambiance, cuisine mise en avant, WhatsApp flottant (18 décembre 2026)
+- **Accroche** : photo d'ambiance d'un snack-bar de Yaoundé le soir (image générée, sans marque), avec léger mouvement ; le téléphone change d'écran tout seul (serveuse, caissière, cuisine, patron) et la notification suit.
+- **Section Cuisine** : bons à la couleur de la serveuse, « Prêt » qui prévient la bonne serveuse, courses du marché sur l'argent de la caisse, coût matière, écran mural ; vraie capture de l'écran du cuisinier ; formules concernées.
+- **Démo à trois écrans** : boissons et plats ; le ticket va à la caisse, les plats à la cuisine ; « Commencer » puis « Prêt » prévient la serveuse ; encaissement et clôture.
+- **Bulle WhatsApp flottante** avec message prêt et info-bulle ; **bouton retour en haut** qui montre l'avancement de la lecture.
+- Les animations restent visibles quand le téléphone est en économie de batterie (seul le bandeau qui défile ralentit).
+
 ## v4.40 — Page de présentation lumineuse et animée, écran de connexion centré sur ordinateur (17 décembre 2026)
 - **Page de présentation refaite** en thème clair permanent (crème, vert bouteille, ambre bière), même quand le téléphone est en mode sombre : bulles de mousse qui montent, téléphone qui flotte, bon de reliquat qui « s'imprime », notification de commande, bandeau des types d'établissement et des villes qui défile, apparitions au défilement, cartes qui se soulèvent au survol, bouton principal qui brille.
 - **Démo interactive** sur la page : le visiteur compose un ticket de serveuse, l'envoie à la caisse et l'encaisse (espèces avec reliquat, ou Mobile Money) ; la clôture du soir se met à jour avec un écart de 0.

@@ -107,7 +107,7 @@ header .acts{display:flex;gap:10px}header .btn{min-height:42px;padding:0 18px;fo
 @keyframes rise{0%{transform:translateY(0) translateX(0)}50%{transform:translateY(-50vh) translateX(12px)}100%{transform:translateY(-110vh) translateX(-8px);opacity:0}}
 .hero .wrap{position:relative;display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:56px;align-items:center}
 .badge{max-width:100%;flex-wrap:wrap;display:inline-flex;align-items:center;gap:10px;padding:7px 14px 7px 8px;border-radius:99px;background:var(--surface);border:1px solid var(--line);font-size:14px;font-weight:600;box-shadow:var(--shadow)}
-.badge .wide{white-space:pre}@media (max-width:430px){.badge .wide{display:none}}
+.badge .wide{white-space:nowrap}@media (max-width:430px){.badge .wide{display:none}}
 .badge b{background:var(--amber);color:#2a1700;border-radius:99px;padding:2px 10px;font-size:12.5px}
 .dot{width:8px;height:8px;border-radius:50%;background:#1aa564;box-shadow:0 0 0 0 rgba(26,165,100,.6);animation:pulse 2s infinite}
 @keyframes pulse{70%{box-shadow:0 0 0 10px rgba(26,165,100,0)}100%{box-shadow:0 0 0 0 rgba(26,165,100,0)}}
@@ -137,7 +137,27 @@ header .acts{display:flex;gap:10px}header .btn{min-height:42px;padding:0 18px;fo
 @keyframes toast{0%{opacity:0;transform:translateX(30px)}8%,70%{opacity:1;transform:none}80%,100%{opacity:0;transform:translateY(-10px)}}
 .chip-ok{position:absolute;right:-24px;bottom:150px;z-index:3;padding:10px 14px;border-radius:14px;background:var(--brand);color:#fff;font-weight:700;font-size:14px;box-shadow:0 16px 30px -12px rgba(15,107,69,.7);animation:pop .6s 2.6s both cubic-bezier(.3,1.6,.5,1)}
 @keyframes pop{from{opacity:0;transform:scale(.6)}}
-@media (max-width:940px){.hero{padding-block:40px 64px}.hero .wrap{grid-template-columns:1fr;gap:20px}.stage{width:min(82%,320px)}.receipt{left:-30px;width:170px;font-size:11.5px;bottom:46px}.toast{right:-26px;top:40px}.chip-ok{right:-16px;bottom:120px}}
+/* Scène de l'accroche : vraie ambiance de bar + téléphone dont l'écran change tout seul */
+.stage{width:min(100%,560px);aspect-ratio:560/610;margin:0}
+.photo{position:absolute;right:0;top:0;width:86%;height:86%;margin:0;border-radius:30px;overflow:hidden;box-shadow:0 40px 80px -30px rgba(60,35,5,.6);background:#2a1c10}
+.photo img{width:100%;height:100%;object-fit:cover;object-position:66% 50%;transform:scale(1.05);animation:kb 16s ease-in-out infinite alternate}
+@keyframes kb{to{transform:scale(1.15) translate(-2.5%,-1%)}}
+.photo::after{content:"";position:absolute;inset:0;background:linear-gradient(200deg,transparent 50%,rgba(15,107,69,.35))}
+.stage .phone{position:absolute;left:0;bottom:0;width:38%;padding:7px;border-radius:30px;aspect-ratio:390/800;animation:float 6s ease-in-out infinite;z-index:2}
+.stage .phone::before{width:52px;height:15px;margin-left:-26px;top:13px}
+.scr{position:relative;width:100%;height:100%;border-radius:23px;overflow:hidden;background:#f4f6f4}
+.scr img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;border-radius:0;opacity:0;transform:translateY(14px) scale(1.03);transition:opacity .7s ease,transform 1s cubic-bezier(.2,.8,.2,1)}
+.scr img.on{opacity:1;transform:none}
+.stage .toast{right:auto;left:22%;top:5%;animation:none;z-index:3;transition:opacity .25s,transform .25s}
+.stage .toast.out{opacity:0;transform:translateY(-8px) scale(.96)}
+.stage .toast i{display:block;font-style:normal;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--amber-2)}
+.stage .receipt{left:auto;right:-2%;bottom:1%;width:36%;z-index:3}
+.dots{position:absolute;left:41%;bottom:2%;display:flex;gap:6px;z-index:3}
+.dots button{width:9px;height:9px;padding:0;border-radius:99px;border:0;background:var(--line);cursor:pointer;transition:width .3s,background .3s}
+.dots button.on{width:26px;background:var(--brand)}
+@media (max-width:940px){.hero{padding-block:36px 64px}.hero .wrap{grid-template-columns:1fr;gap:28px}.stage{width:min(100%,460px)}}
+@media (max-width:520px){.stage .toast{left:14%;padding:9px 12px;gap:9px;font-size:12.5px}.stage .toast b{font-size:13px}.stage .toast .ti{width:30px;height:30px;border-radius:9px}.stage .toast .ti svg{width:16px;height:16px}
+  .stage .receipt{font-size:9.5px;padding:9px 10px 12px;width:40%;right:-1%}.stage .receipt b{font-size:10px}.stage .receipt .amt{font-size:15px}.stage .phone{border-radius:22px;padding:5px}.scr{border-radius:18px}.stage .phone::before{width:36px;height:10px;margin-left:-18px;top:9px}}
 /* Bandeau qui défile */
 .marquee{background:var(--brand);color:#fff;overflow:hidden;padding:16px 0;font:700 18px/1 var(--display);letter-spacing:-.01em}
 .marquee .tr{display:flex;gap:42px;width:max-content;animation:slide 38s linear infinite}
@@ -252,14 +272,73 @@ footer{padding-block:40px 56px;color:var(--muted);font-size:14px;border-top:1px 
 footer .wrap{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between}
 footer nav{display:flex;flex-wrap:wrap;gap:8px 22px}footer a{text-decoration:none}footer a:hover{color:var(--brand)}
 footer .by{display:flex;align-items:center;gap:10px}footer .by img{height:26px;width:auto}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}}
+/* Économiseur de batterie / « Supprimer les animations » : beaucoup de téléphones l'activent tout seuls.
+   On garde les animations douces (apparitions, écran qui change, téléphone qui flotte) et on calme seulement ce qui défile sans fin. */
+@media (prefers-reduced-motion:reduce){.marquee .tr{animation-duration:110s}.btn.main::after{display:none}.bubbles i{animation-duration:30s}}
+/* Cuisine */
+.kitchen{background:linear-gradient(180deg,var(--bg),var(--amber-soft) 55%,var(--bg))}
+.kgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr);gap:56px;align-items:center}
+@media (max-width:900px){.kgrid{grid-template-columns:1fr;gap:36px}}
+.klist{list-style:none;padding:0;margin:0 0 26px;display:grid;gap:14px}
+.klist li{display:flex;gap:14px;align-items:flex-start}
+.klist .ic{flex:none;width:44px;height:44px;border-radius:14px}.klist .ic svg{width:22px;height:22px}
+.klist b{display:block;font-family:var(--display);font-size:17.5px;line-height:1.3}.klist span{color:var(--muted);font-size:15px}
+.tagplan{display:inline-block;line-height:1.5;padding:8px 16px;border-radius:16px;background:var(--ink);color:#fff;font-weight:700;font-size:14px}
+.tagplan b{color:#f5c25a}
+.kstage{position:relative;justify-self:center;width:min(100%,430px);aspect-ratio:430/560}
+.kstage .phone{position:absolute;left:50%;top:0;width:58%;margin-left:-29%;border-radius:34px;padding:8px;animation:float 7s ease-in-out infinite}
+.kstage .phone img{border-radius:27px}
+.kbon{position:absolute;z-index:2;background:var(--surface);border-radius:18px;box-shadow:var(--shadow);padding:12px 14px;font-size:14px;min-width:0}
+.kbon .hd{display:flex;justify-content:space-between;gap:10px;margin:-12px -14px 10px;padding:8px 14px;border-radius:18px 18px 0 0;background:#9c2f2a;color:#fff;font:800 13px/1.2 var(--display);letter-spacing:.04em}
+.kbon b{display:block;font-family:var(--display);font-size:16px}.kbon small{color:var(--muted)}
+.kbon.k1{left:-4%;top:16%;width:52%}
+.kbon.k2{right:-6%;top:48%;width:52%;display:flex;gap:10px;align-items:center;background:var(--brand);color:#fff}.kbon.k2 small{color:rgba(255,255,255,.8)}
+.kbon.k2 .ti{flex:none;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:rgba(255,255,255,.18)}.kbon.k2 svg{width:18px;height:18px}
+.kbon.k3{left:0;bottom:3%;width:60%}
+.kbon.k3 .row{display:flex;justify-content:space-between;font-size:13.5px;padding:2px 0}.kbon.k3 .row.t{border-top:1px dashed var(--line);margin-top:5px;padding-top:6px;font-weight:700;color:var(--brand)}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:#f5c25a;margin-right:6px;animation:pulse 1.6s infinite}
+.rv.in .kbon.k2{animation:pop .6s .5s both cubic-bezier(.3,1.6,.5,1)}
+.rv.in .kbon.k1{animation:drop .6s .2s both cubic-bezier(.2,1.4,.4,1)}
+@media (max-width:520px){.kbon.k1{left:0}.kbon.k2{right:0}.kbon{font-size:12.5px;padding:10px 11px}.kbon b{font-size:14px}.kbon .hd{margin:-10px -11px 8px;padding:7px 11px;font-size:11.5px}.kbon.k3 .row{font-size:12px}}
+/* Démo à trois écrans */
+.demo{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"srv cai" "srv cui";gap:18px}
+.demo .p-srv{grid-area:srv}.demo .p-cai{grid-area:cai}.demo .p-cui{grid-area:cui}
+@media (max-width:880px){.demo{grid-template-columns:1fr;grid-template-areas:"srv" "cai" "cui"}}
+.dtabs{display:flex;gap:6px;padding:4px;border-radius:14px;background:var(--cream);margin-bottom:12px}
+.dtabs button{flex:1;border:0;background:none;font:700 14.5px var(--body);padding:9px;border-radius:11px;cursor:pointer;color:var(--muted)}
+.dtabs button.on{background:var(--surface);color:var(--ink);box-shadow:0 2px 8px -4px rgba(0,0,0,.25)}
+.inbox{min-height:0}
+.empty-in{padding:16px}
+.bon{border-radius:16px;border:1.5px solid var(--line);overflow:hidden;animation:drop .5s cubic-bezier(.2,1.4,.4,1)}
+.bon .hd{display:flex;justify-content:space-between;padding:7px 12px;background:#9c2f2a;color:#fff;font:800 13px var(--display);letter-spacing:.04em}
+.bon .bd{padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.bon .bd .btn{min-height:38px;padding:0 14px;font-size:13.5px;border-radius:11px}
+.bon.prep .hd{background:var(--amber-2)}.bon.ready{border-color:var(--brand)}.bon.ready .hd{background:var(--brand)}
+.ping{display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border-radius:14px;background:var(--mint);color:var(--brand-2);font-weight:700;font-size:14px;animation:drop .5s cubic-bezier(.2,1.4,.4,1)}
+.ping svg{flex:none;width:20px;height:20px}
+/* Boutons flottants : WhatsApp et retour en haut */
+.wa-float{position:fixed;right:calc(18px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:40;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:#25d366;color:#fff;box-shadow:0 12px 28px -8px rgba(18,140,70,.75);transition:transform .2s;animation:pop .6s 1.2s both cubic-bezier(.3,1.6,.5,1)}
+.wa-float:hover{transform:scale(1.07)}
+.wa-float::before{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid #25d366;animation:ring 2.6s 2s infinite}
+@keyframes ring{0%{transform:scale(1);opacity:.85}100%{transform:scale(1.7);opacity:0}}
+.wa-float svg{width:32px;height:32px}
+.wa-tip{position:absolute;right:72px;top:50%;transform:translateY(-50%) translateX(10px);white-space:nowrap;background:var(--surface);color:var(--ink);font-weight:700;font-size:14px;padding:10px 14px;border-radius:14px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
+.wa-tip small{display:block;font-weight:500;color:var(--muted);font-size:12.5px}
+.wa-float.tip .wa-tip,.wa-float:hover .wa-tip{opacity:1;transform:translateY(-50%)}
+.to-top{position:fixed;right:calc(24px + env(safe-area-inset-right,0px));bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:40;width:48px;height:48px;border-radius:50%;border:0;padding:0;background:conic-gradient(var(--brand) calc(var(--p,0) * 1turn),var(--line) 0);color:var(--brand);display:grid;place-items:center;box-shadow:var(--shadow);cursor:pointer;opacity:0;transform:translateY(16px) scale(.85);pointer-events:none;transition:opacity .3s,transform .3s}
+.to-top::before{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--surface)}
+.to-top svg{position:relative;width:22px;height:22px}
+.to-top.show{opacity:1;transform:none;pointer-events:auto}
+.to-top:hover svg{animation:nudgeup .6s}
+@keyframes nudgeup{50%{transform:translateY(-4px)}}
+footer{padding-bottom:110px}
 </style>
 </head>
 <body>
 <header class="top" id="top">
   <div class="wrap">
     <a class="logo" href="/" aria-label="GesCo Bar, accueil"><img src="/icon.svg" alt="" width="36" height="36"><b>GesCo <span>Bar</span></b></a>
-    <nav class="links" aria-label="Sections"><a href="#essayer">Essayer</a><a href="#comment">Comment ça marche</a><a href="#formules">Tarifs</a><a href="#questions">Questions</a></nav>
+    <nav class="links" aria-label="Sections"><a href="#essayer">Essayer</a><a href="#cuisine">Cuisine</a><a href="#comment">Comment ça marche</a><a href="#formules">Tarifs</a><a href="#questions">Questions</a></nav>
     <div class="acts"><a class="btn line" href="/app/">Se connecter</a><a class="btn main" href="/app/?creer=1">Essai gratuit</a></div>
   </div>
 </header>
@@ -269,7 +348,7 @@ footer .by{display:flex;align-items:center;gap:10px}footer .by img{height:26px;w
   <div class="bubbles" data-n="18" aria-hidden="true"></div>
   <div class="wrap">
     <div>
-      <span class="badge"><span class="dot"></span>Logiciel de gestion de bar<span class="wide"> · Cameroun</span> <b>1 mois offert</b></span>
+      <span class="badge"><span class="dot"></span><span>Logiciel de gestion de bar<span class="wide"> · Cameroun</span></span> <b>1 mois offert</b></span>
       <h1 id="titre">Chaque bière servie, chaque franc encaissé, <span class="hl">serveuse par serveuse.</span></h1>
       <p class="lead">GesCo Bar remplace le cahier et les calculs du soir dans votre snack-bar, restaurant ou lounge : chaque serveuse prend ses commandes sur son téléphone, la caissière encaisse, et vous voyez tout, même à distance.</p>
       <div class="ctas"><a class="btn main" href="/app/?creer=1">Essayer gratuitement 1 mois</a><a class="btn line" href="#essayer">Voir comment ça marche</a></div>
@@ -279,10 +358,16 @@ footer .by{display:flex;align-items:center;gap:10px}footer .by img{height:26px;w
         <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>Dès 10 000 FCFA / mois</span>
       </div>
     </div>
-    <div class="stage">
-      <div class="phone"><img src="/site/serveuse.webp" alt="Écran de la serveuse dans GesCo Bar : ventes du jour, bouteilles en main, tickets en cours" width="390" height="844" fetchpriority="high"></div>
-      <div class="toast" aria-hidden="true"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span><span><b>Commande envoyée</b><small>Brigitte · Terrasse · 3 900 FCFA</small></span></div>
-      <div class="chip-ok" aria-hidden="true">Caisse du soir : juste ✓</div>
+    <div class="stage" id="stage">
+      <figure class="photo"><img src="/site/ambiance.webp" srcset="/site/ambiance-720.webp 720w, /site/ambiance.webp 1024w" sizes="(max-width:940px) 90vw, 480px" alt="Serveuse d’un snack-bar de Yaoundé qui prend une commande sur son téléphone, le soir" width="1024" height="576" fetchpriority="high"></figure>
+      <div class="phone"><div class="scr">
+        <img class="on" src="/site/serveuse.webp" alt="Écran de la serveuse dans GesCo Bar : ventes du jour, bouteilles en main, tickets en cours" width="390" height="844">
+        <img src="/site/caisse.webp" alt="Écran de la caisse : argent à recevoir, reliquats, Mobile Money à vérifier" width="390" height="844">
+        <img src="/site/cuisine.webp" alt="Écran de la cuisine : bons à préparer à la couleur de chaque serveuse" width="390" height="844">
+        <img src="/site/pdg.webp" alt="Écran du patron : argent chez les serveuses, bilan, serveuse à vérifier" width="390" height="844">
+      </div></div>
+      <div class="toast" id="htoast" aria-hidden="true"><span class="ti" id="hti"></span><span><i id="ht0">Serveuse</i><b id="ht1">Commande envoyée</b><small id="ht2">Brigitte · Terrasse · 3 900 FCFA</small></span></div>
+      <div class="dots" id="hdots" aria-hidden="true"><button class="on"></button><button></button><button></button><button></button></div>
       <div class="receipt" aria-hidden="true"><b>BON DE RELIQUAT</b><div class="cut"></div>Client : Terrasse<div class="amt">200 FCFA</div>Code : 7K2-QP4<div class="cut"></div>À présenter à la caisse</div>
     </div>
   </div>
@@ -305,17 +390,22 @@ footer .by{display:flex;align-items:center;gap:10px}footer .by img{height:26px;w
 <section id="essayer" class="try" aria-labelledby="es">
   <div class="wrap">
     <div class="center rv"><span class="eyebrow">Essayez ici, tout de suite</span><h2 id="es">Prenez une commande comme une serveuse</h2>
-    <p class="sub">Touchez les boissons, envoyez le ticket à la caisse, encaissez : c’est exactement le circuit de GesCo Bar.</p></div>
+    <p class="sub">Choisissez des boissons et un plat, envoyez : la caisse reçoit le ticket, la cuisine reçoit le bon. Touchez « Prêt » en cuisine, puis encaissez. C’est exactement le circuit de GesCo Bar.</p></div>
     <div class="demo rv">
-      <div class="pane">
+      <div class="pane p-srv">
         <div class="ph"><span class="av">B</span><span><b>Brigitte</b><small>Serveuse · ticket « Terrasse »</small></span></div>
+        <div class="dtabs" role="tablist"><button class="on" data-t="b" role="tab" aria-selected="true">Boissons</button><button data-t="p" role="tab" aria-selected="false">Plats</button></div>
         <div class="drinks" id="drinks"></div>
-        <div class="tkt"><div><small>Total du ticket</small><span class="tot" id="tot">0 FCFA</span></div><button class="btn main" id="send" disabled>Envoyer à la caisse</button></div>
+        <div class="tkt"><div><small>Total du ticket</small><span class="tot" id="tot">0 FCFA</span></div><button class="btn main" id="send" disabled>Envoyer</button></div>
+        <div id="pings"></div>
       </div>
-      <div class="arrow" id="arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
-      <div class="pane">
+      <div class="pane p-cai">
         <div class="ph"><span class="av c">M</span><span><b>Mireille</b><small>Caissière</small></span></div>
-        <div class="inbox" id="inbox"><div class="empty-in">Les commandes envoyées arrivent ici, en direct.</div></div>
+        <div class="inbox" id="inbox"><div class="empty-in">Les tickets envoyés arrivent ici, en direct.</div></div>
+      </div>
+      <div class="pane p-cui">
+        <div class="ph"><span class="av" style="background:#9c2f2a">P</span><span><b>Paul</b><small>Cuisinier</small></span></div>
+        <div class="inbox" id="kbox"><div class="empty-in">Les plats commandés arrivent ici, à la couleur de la serveuse.</div></div>
       </div>
     </div>
     <p class="note center">Prix d’exemple. Dans votre bar, vous mettez votre carte et vos prix.</p>
@@ -331,6 +421,30 @@ footer .by{display:flex;align-items:center;gap:10px}footer .by img{height:26px;w
       <div class="step rv" style="--d:0"><div class="n">1</div><h3>La serveuse prend la commande</h3><p>Un ticket par client, avec son nom. Elle choisit les boissons sur son téléphone et l’envoie à la caisse.</p></div>
       <div class="step rv" style="--d:1"><div class="n">2</div><h3>La caissière encaisse</h3><p>Espèces, Orange Money ou MTN MoMo. Elle imprime l’addition, rend la monnaie ou donne un bon de reliquat vérifiable.</p></div>
       <div class="step rv" style="--d:2"><div class="n">3</div><h3>Le patron voit tout</h3><p>Ventes par serveuse en direct, clôture du soir avec le comptage, alertes quand quelque chose cloche.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="cuisine" class="kitchen" aria-labelledby="cu">
+  <div class="wrap kgrid">
+    <div class="rv">
+      <span class="eyebrow">La cuisine</span>
+      <h2 id="cu">Les plats sortent vite, et aucun ne sort sans ticket</h2>
+      <p class="sub">La serveuse commande, le bon s’affiche aussitôt en cuisine. Le cuisinier touche « Prêt » : seule la serveuse concernée est prévenue sur son téléphone.</p>
+      <ul class="klist">
+        <li><span class="ic r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span><span><b>Des bons à l’écran, à la couleur de la serveuse</b><span>Fini les papiers perdus et les plats oubliés ; le temps d’attente est affiché sur chaque bon.</span></span></li>
+        <li><span class="ic g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21h4"/></svg></span><span><b>« Prêt » prévient la bonne serveuse</b><span>Elle seule reçoit l’alerte et confirme le retrait : le plat ne refroidit plus au passe.</span></span></li>
+        <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18l-2 13H5z"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/></svg></span><span><b>Courses du marché sur l’argent de la caisse</b><span>La caissière remet l’argent, le cuisinier saisit ses achats, la monnaie rendue est contrôlée.</span></span></li>
+        <li><span class="ic g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16"/><path d="M6 15l4-4 3 3 5-6"/></svg></span><span><b>Coût matière du jour</b><span>La part des ventes de plats dépensée au marché, avec un repère (30 à 35 % est sain).</span></span></li>
+        <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span><span><b>Écran mural en cuisine</b><span>Tous les bons en très grand sur la TV ou la tablette fixée, lisibles de loin (formule Lounge).</span></span></li>
+      </ul>
+      <span class="tagplan">Inclus dans les formules <b>Snack-Restaurant</b> et <b>Lounge</b></span>
+    </div>
+    <div class="kstage rv">
+      <div class="phone"><img src="/site/cuisine.webp" alt="Écran du cuisinier dans GesCo Bar : bons à préparer, en cours et prêts" width="390" height="844" loading="lazy"></div>
+      <div class="kbon k1" aria-hidden="true"><div class="hd"><span>BON 4</span><span>Brigitte</span></div><b>1× Poulet DG</b><small><span class="live"></span>En préparation · <span id="kmin">6</span> min</small></div>
+      <div class="kbon k2" aria-hidden="true"><span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span><span><b>Ndolé prêt</b><small>Carine est prévenue</small></span></div>
+      <div class="kbon k3" aria-hidden="true"><b>Courses du marché</b><div class="row"><span>Remis par la caisse</span><span>15 000</span></div><div class="row"><span>Achats saisis</span><span>13 500</span></div><div class="row t"><span>Monnaie rendue</span><span>1 500 ✓</span></div></div>
     </div>
   </div>
 </section>
@@ -427,6 +541,9 @@ footer .by{display:flex;align-items:center;gap:10px}footer .by img{height:26px;w
   </div>
 </footer>
 
+<button class="to-top" id="toTop" aria-label="Revenir en haut de la page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+<a class="wa-float" id="waFloat" href="https://wa.me/237673383951?text=Bonjour%2C%20je%20voudrais%20des%20informations%20sur%20GesCo%20Bar" target="_blank" rel="noopener" aria-label="Écrire à GesCo Bar sur WhatsApp"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 3C9 3 3.3 8.6 3.3 15.6c0 2.3.6 4.5 1.8 6.5L3 29l7.1-1.9c1.9 1 4 1.6 6 1.6 7 0 12.7-5.7 12.7-12.6S23 3 16 3zm0 23.2c-1.9 0-3.8-.5-5.4-1.5l-.4-.2-4.2 1.1 1.1-4.1-.3-.4a10 10 0 0 1-1.6-5.5C5.2 9.8 10 5.1 16 5.1s10.7 4.7 10.7 10.5S21.9 26.2 16 26.2zm5.9-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.7 8.7 0 0 1-4.3-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.6 3.6 0 0 0-1.1 2.7 6.3 6.3 0 0 0 1.3 3.3 14.4 14.4 0 0 0 5.5 4.9c2 .9 2.8.9 3.8.8.6-.1 1.9-.8 2.2-1.5s.3-1.3.2-1.5-.3-.2-.6-.4z"/></svg><span class="wa-tip">Une question ? Écrivez-nous<small>Réponse rapide sur WhatsApp</small></span></a>
+
 <script>
 (function () {
   var fcfa = function (n) { return n.toLocaleString("fr-FR").replace(/\u202f|\u00a0/g, " ") + " FCFA"; };
@@ -445,20 +562,44 @@ footer .by{display:flex;align-items:center;gap:10px}footer .by img{height:26px;w
     var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }); }, { rootMargin: "0px 0px -8% 0px" });
     els.forEach(function (e) { io.observe(e); });
   } else els.forEach(function (e) { e.classList.add("in"); });
-  // Démo : la serveuse compose un ticket, la caissière le reçoit et l'encaisse
-  var D = [["Castel", "65 cl", 650], ["33 Export", "65 cl", 650], ["Guinness", "33 cl", 800], ["Coca-Cola", "35 cl", 500]], q = [0, 0, 0, 0];
-  var dr = document.getElementById("drinks"), tot = document.getElementById("tot"), send = document.getElementById("send"), inbox = document.getElementById("inbox"), arrow = document.getElementById("arrow");
+  // Accroche : l'écran du téléphone change tout seul, la notification suit
+  var IC = {
+    r: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',
+    m: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M9.5 12.5l2 2 3.5-4"/></svg>',
+    k: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6z"/><path d="M9 4v3M12 3v4M15 4v3"/></svg>',
+    c: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16"/><path d="M6 15l4-4 3 3 5-6"/></svg>' };
+  var SC = [["Serveuse", "Commande envoyée", "Brigitte · Terrasse · 3 900 FCFA", "r"], ["Caissière", "Mobile Money vérifié", "Orange Money · 7 500 FCFA", "m"],
+            ["Cuisine", "Poulet DG prêt", "Brigitte est prévenue", "k"], ["Patron", "Caisse du soir : juste", "Écart 0 FCFA · à distance", "c"]];
+  var shots = document.querySelectorAll("#stage .scr img"), hdots = document.querySelectorAll("#hdots button"), ht = document.getElementById("htoast"), cur = 0, timer;
+  var show = function (n) {
+    cur = (n + SC.length) % SC.length;
+    shots.forEach(function (im, i) { im.classList.toggle("on", i === cur); });
+    hdots.forEach(function (d, i) { d.classList.toggle("on", i === cur); });
+    ht.classList.add("out");
+    setTimeout(function () { var c = SC[cur]; document.getElementById("ht0").textContent = c[0]; document.getElementById("ht1").textContent = c[1]; document.getElementById("ht2").textContent = c[2]; document.getElementById("hti").innerHTML = IC[c[3]]; ht.classList.remove("out"); }, 260);
+  };
+  var play = function () { clearInterval(timer); timer = setInterval(function () { if (!document.hidden) show(cur + 1); }, 3400); };
+  hdots.forEach(function (d, i) { d.addEventListener("click", function () { show(i); play(); }); });
+  document.getElementById("hti").innerHTML = IC.r; play();
+  // Section cuisine : le minuteur du bon avance
+  var km = document.getElementById("kmin"), kv = 6; setInterval(function () { if (!document.hidden) { kv = kv >= 14 ? 6 : kv + 1; km.textContent = kv; } }, 4000);
+  // Démo : la serveuse compose un ticket ; la caisse reçoit le ticket, la cuisine reçoit les plats
+  var D = [["Castel", "65 cl", 650, "b"], ["33 Export", "65 cl", 650, "b"], ["Guinness", "33 cl", 800, "b"], ["Coca-Cola", "35 cl", 500, "b"],
+           ["Poulet DG", "assiette", 3500, "p"], ["Poisson braisé", "avec bâton", 4000, "p"], ["Ndolé", "plantain", 2500, "p"], ["Soya", "brochettes", 1000, "p"]];
+  var q = D.map(function () { return 0; }), tab = "b", nbon = 0;
+  var dr = document.getElementById("drinks"), tot = document.getElementById("tot"), send = document.getElementById("send"), inbox = document.getElementById("inbox"), kbox = document.getElementById("kbox"), pings = document.getElementById("pings");
   var sum = function () { return D.reduce(function (s, d, i) { return s + d[2] * q[i]; }, 0); };
   var draw = function () {
-    dr.innerHTML = D.map(function (d, i) { return '<button class="drink" data-i="' + i + '" aria-label="Ajouter ' + d[0] + '"><span><b>' + d[0] + '</b><small>' + d[1] + ' · ' + fcfa(d[2]) + '</small></span><span class="q' + (q[i] ? "" : " z") + '">' + (q[i] || "+") + '</span></button>'; }).join("");
+    dr.innerHTML = D.map(function (d, i) { return d[3] !== tab ? "" : '<button class="drink" data-i="' + i + '" aria-label="Ajouter ' + d[0] + '"><span><b>' + d[0] + '</b><small>' + d[1] + ' · ' + fcfa(d[2]) + '</small></span><span class="q' + (q[i] ? "" : " z") + '">' + (q[i] || "+") + '</span></button>'; }).join("");
     tot.textContent = fcfa(sum()); send.disabled = !sum();
   };
+  document.querySelectorAll(".dtabs button").forEach(function (b) { b.addEventListener("click", function () { tab = b.dataset.t;
+    document.querySelectorAll(".dtabs button").forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b); }); draw(); }); });
   dr.addEventListener("click", function (e) { var b = e.target.closest(".drink"); if (!b) return; q[+b.dataset.i]++; draw(); });
-  var closed = 0;
+  var closed = 0, empty = function (box) { var e = box.querySelector(".empty-in"); if (e) e.remove(); };
   send.addEventListener("click", function () {
     var t = sum(), lines = D.map(function (d, i) { return q[i] ? q[i] + " " + d[0] : ""; }).filter(Boolean).join(", ");
-    arrow.classList.remove("go"); void arrow.offsetWidth; arrow.classList.add("go");
-    var emp = inbox.querySelector(".empty-in"); if (emp) emp.remove();
+    empty(inbox);
     var o = document.createElement("div"); o.className = "order";
     var given = Math.ceil(t / 1000) * 1000, rest = given - t; // le client tend un billet rond
     o.innerHTML = '<div class="between"><b>Terrasse · Brigitte</b><b>' + fcfa(t) + '</b></div><small>' + lines + '</small><div class="pays"><button class="btn main" data-k="cash">Espèces</button><button class="btn line" data-k="momo">Mobile Money</button></div>';
@@ -471,9 +612,29 @@ footer .by{display:flex;align-items:center;gap:10px}footer .by img{height:26px;w
       var c = inbox.querySelector(".close"); if (!c) { c = document.createElement("div"); c.className = "close"; inbox.appendChild(c); }
       c.innerHTML = "<span>Clôture du soir</span><span class='num'>" + fcfa(closed) + " · écart 0</span>";
     });
-    q = [0, 0, 0, 0]; draw();
+    D.forEach(function (d, i) { if (d[3] !== "p" || !q[i]) return; empty(kbox); nbon++;
+      var k = document.createElement("div"); k.className = "bon"; var n = q[i] + "× " + d[0];
+      k.innerHTML = '<div class="hd"><span>BON ' + nbon + '</span><span>Brigitte</span></div><div class="bd"><span><b>' + n + '</b><br><small>Terrasse · à préparer</small></span><button class="btn line" data-s="prep">Commencer</button></div>';
+      kbox.insertBefore(k, kbox.firstChild);
+      k.addEventListener("click", function (e) { var b = e.target.closest("[data-s]"); if (!b) return;
+        if (b.dataset.s === "prep") { k.classList.add("prep"); k.querySelector("small").textContent = "Terrasse · en préparation"; b.dataset.s = "pret"; b.textContent = "Prêt ✓"; b.className = "btn main"; }
+        else { k.classList.remove("prep"); k.classList.add("ready"); k.querySelector("small").textContent = "Terrasse · prêt, Brigitte prévenue"; b.remove();
+          var pg = document.createElement("div"); pg.className = "ping"; pg.innerHTML = IC.k + "<span>" + n + " prêt : à servir à Terrasse</span>"; pings.insertBefore(pg, pings.firstChild); }
+      });
+    });
+    var np = D.reduce(function (s, d, i) { return s + (d[3] === "p" ? q[i] : 0); }, 0), sent = document.createElement("div"); sent.className = "ping";
+    sent.style.background = "var(--amber-soft)"; sent.style.color = "#6b4500";
+    sent.innerHTML = IC.r + "<span>Envoyé : ticket à la caisse" + (np ? ", " + np + " plat" + (np > 1 ? "s" : "") + " en cuisine" : "") + "</span>";
+    pings.insertBefore(sent, pings.firstChild); setTimeout(function () { sent.remove(); }, 4500);
+    q = D.map(function () { return 0; }); draw();
   });
   draw();
+  // Retour en haut (avec l'avancement de la lecture) et bulle WhatsApp
+  var tt = document.getElementById("toTop"), wa = document.getElementById("waFloat");
+  var onScroll = function () { var h = document.documentElement.scrollHeight - innerHeight; tt.classList.toggle("show", scrollY > 600); tt.style.setProperty("--p", h > 0 ? Math.min(1, scrollY / h).toFixed(3) : 0); };
+  addEventListener("scroll", onScroll, { passive: true }); onScroll();
+  tt.addEventListener("click", function () { scrollTo({ top: 0, behavior: "smooth" }); });
+  setTimeout(function () { wa.classList.add("tip"); setTimeout(function () { wa.classList.remove("tip"); }, 6000); }, 7000);
   // Tarifs : par mois ou à l'année (12 mois payés = 10 facturés)
   var per = document.querySelectorAll(".period button");
   per.forEach(function (b) { b.addEventListener("click", function () {
