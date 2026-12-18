@@ -50,6 +50,7 @@
   "address":{"@type":"PostalAddress","addressLocality":"Yaoundé","addressRegion":"Centre","addressCountry":"CM"},
   "contactPoint":[{"@type":"ContactPoint","telephone":"+237691468175","contactType":"customer service","availableLanguage":"fr"},
                   {"@type":"ContactPoint","telephone":"+237673383951","contactType":"sales","availableLanguage":"fr"}]},
+ {"@type":"VideoObject","name":"GesCo Bar en 40 secondes","description":"Présentation de GesCo Bar : la serveuse prend la commande sur son téléphone, la caissière encaisse (espèces, Orange Money, MTN MoMo), la cuisine reçoit les bons, le patron voit tout à distance.","thumbnailUrl":"__SITE__/site/video-16x9.jpg","contentUrl":"__SITE__/site/gescobar-16x9.mp4","uploadDate":"2026-12-18","duration":"PT41S","inLanguage":"fr","publisher":{"@id":"__SITE__/#bismo"}},
  {"@type":"FAQPage","mainEntity":[
   {"@type":"Question","name":"GesCo Bar fonctionne-t-il sans internet ?","acceptedAnswer":{"@type":"Answer","text":"Oui. La serveuse, la caisse et la cuisine continuent de travailler pendant une coupure ; tout se synchronise dès que le réseau revient, sans doublon."}},
   {"@type":"Question","name":"Quel téléphone faut-il ?","acceptedAnswer":{"@type":"Answer","text":"N’importe quel smartphone Android ou iPhone récent, une tablette ou un ordinateur. Chaque serveuse peut utiliser son propre téléphone."}},
@@ -332,6 +333,19 @@ footer .by{display:flex;align-items:center;gap:10px}footer .by img{height:26px;w
 .to-top:hover svg{animation:nudgeup .6s}
 @keyframes nudgeup{50%{transform:translateY(-4px)}}
 footer{padding-bottom:110px}
+/* Vidéo de présentation : chargée seulement quand on appuie sur lecture */
+.vid{padding-bottom:30px}
+.player{position:relative;max-width:980px;margin:0 auto;aspect-ratio:16/9;border-radius:28px;overflow:hidden;background:#0b130f;box-shadow:0 40px 80px -40px rgba(15,60,40,.6)}
+.player video{width:100%;height:100%;display:block;object-fit:contain;background:#0b130f}
+@media (max-width:600px){.player{aspect-ratio:9/16;max-width:420px}}
+.playbtn{position:absolute;inset:0;border:0;padding:0;cursor:pointer;background:linear-gradient(180deg,transparent 40%,rgba(10,20,15,.45));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff;font:700 17px var(--body)}
+.playbtn .pc{position:relative;width:88px;height:88px;border-radius:50%;display:grid;place-items:center;background:var(--amber);color:#2a1700;box-shadow:0 18px 40px -12px rgba(0,0,0,.6);transition:transform .2s}
+.playbtn .pc::before{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid var(--amber);animation:ring 2.4s infinite}
+.playbtn:hover .pc{transform:scale(1.08)}
+.playbtn svg{width:38px;height:38px;margin-left:5px}
+.playbtn .pl{padding:6px 14px;border-radius:99px;background:rgba(0,0,0,.45)}
+.player.playing .playbtn{display:none}
+@media (min-width:601px){.playbtn{padding-left:34%}}
 </style>
 </head>
 <body>
@@ -351,7 +365,7 @@ footer{padding-bottom:110px}
       <span class="badge"><span class="dot"></span><span>Logiciel de gestion de bar<span class="wide"> · Cameroun</span></span> <b>1 mois offert</b></span>
       <h1 id="titre">Chaque bière servie, chaque franc encaissé, <span class="hl">serveuse par serveuse.</span></h1>
       <p class="lead">GesCo Bar remplace le cahier et les calculs du soir dans votre snack-bar, restaurant ou lounge : chaque serveuse prend ses commandes sur son téléphone, la caissière encaisse, et vous voyez tout, même à distance.</p>
-      <div class="ctas"><a class="btn main" href="/app/?creer=1">Essayer gratuitement 1 mois</a><a class="btn line" href="#essayer">Voir comment ça marche</a></div>
+      <div class="ctas"><a class="btn main" href="/app/?creer=1">Essayer gratuitement 1 mois</a><a class="btn line" href="#video">Voir la vidéo (41 s)</a></div>
       <div class="trust">
         <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>Marche même sans internet</span>
         <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>Orange Money et MoMo</span>
@@ -359,7 +373,7 @@ footer{padding-bottom:110px}
       </div>
     </div>
     <div class="stage" id="stage">
-      <figure class="photo"><img src="/site/ambiance.webp" srcset="/site/ambiance-720.webp 720w, /site/ambiance.webp 1024w" sizes="(max-width:940px) 90vw, 480px" alt="Serveuse d’un snack-bar de Yaoundé qui prend une commande sur son téléphone, le soir" width="1024" height="576" fetchpriority="high"></figure>
+      <figure class="photo"><img src="/site/ambiance.webp" srcset="/site/ambiance-720.webp 720w, /site/ambiance.webp 1280w" sizes="(max-width:940px) 90vw, 480px" alt="Serveuse d’un snack-bar de Yaoundé qui prend une commande sur son téléphone, le soir" width="1280" height="720" fetchpriority="high"></figure>
       <div class="phone"><div class="scr">
         <img class="on" src="/site/serveuse.webp" alt="Écran de la serveuse dans GesCo Bar : ventes du jour, bouteilles en main, tickets en cours" width="390" height="844">
         <img src="/site/caisse.webp" alt="Écran de la caisse : argent à recevoir, reliquats, Mobile Money à vérifier" width="390" height="844">
@@ -374,6 +388,20 @@ footer{padding-bottom:110px}
 </section>
 
 <div class="marquee" aria-hidden="true"><div class="tr"><span>Snack-bars</span><span>Snack-restaurants</span><span>Lounges</span><span>Boîtes de nuit</span><span>Bars de quartier</span><span>Yaoundé</span><span>Douala</span><span>Bafoussam</span><span>Garoua</span><span>Kribi</span><span>Snack-bars</span><span>Snack-restaurants</span><span>Lounges</span><span>Boîtes de nuit</span><span>Bars de quartier</span><span>Yaoundé</span><span>Douala</span><span>Bafoussam</span><span>Garoua</span><span>Kribi</span></div></div>
+
+<section id="video" class="vid" aria-labelledby="vi">
+  <div class="wrap">
+    <div class="center rv"><span class="eyebrow">En 40 secondes</span><h2 id="vi">Voir GesCo Bar en action</h2>
+    <p class="sub">La serveuse, la caisse, la cuisine et le patron : tout le circuit d’un soir de service.</p></div>
+    <div class="player rv">
+      <video id="gvid" controls preload="none" playsinline poster="/site/video-16x9.jpg" width="1280" height="720" aria-label="Vidéo de présentation de GesCo Bar">
+        <source src="/site/gescobar-9x16.mp4" type="video/mp4" media="(max-width: 600px)">
+        <source src="/site/gescobar-16x9.mp4" type="video/mp4">
+      </video>
+      <button class="playbtn" id="gplay" aria-label="Lire la vidéo de présentation"><span class="pc"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg></span><span class="pl">Lire la vidéo · 41 s</span></button>
+    </div>
+  </div>
+</section>
 
 <section aria-labelledby="pb">
   <div class="wrap">
@@ -629,6 +657,12 @@ footer{padding-bottom:110px}
     q = D.map(function () { return 0; }); draw();
   });
   draw();
+  // Vidéo : affiche verticale sur téléphone, lecture au toucher
+  var gv = document.getElementById("gvid"), gp = document.getElementById("gplay"), pl = gv.parentNode;
+  if (matchMedia("(max-width: 600px)").matches) gv.poster = "/site/video-9x16.jpg";
+  gp.addEventListener("click", function () { pl.classList.add("playing"); var r = gv.play(); if (r && r.catch) r.catch(function () { pl.classList.remove("playing"); }); });
+  gv.addEventListener("play", function () { pl.classList.add("playing"); });
+  gv.addEventListener("ended", function () { pl.classList.remove("playing"); });
   // Retour en haut (avec l'avancement de la lecture) et bulle WhatsApp
   var tt = document.getElementById("toTop"), wa = document.getElementById("waFloat");
   var onScroll = function () { var h = document.documentElement.scrollHeight - innerHeight; tt.classList.toggle("show", scrollY > 600); tt.style.setProperty("--p", h > 0 ? Math.min(1, scrollY / h).toFixed(3) : 0); };

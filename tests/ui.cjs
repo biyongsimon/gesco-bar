@@ -663,6 +663,7 @@ async function tousLesOnglets(page) {
     ok(/Poulet DG prêt/.test(await page.textContent("#pings")) && /Brigitte prévenue/.test(await page.textContent("#kbox")), "démo cuisine : le plat prêt ne prévient pas la serveuse");
     ok(/wa\.me\/237673383951/.test(await page.getAttribute("#waFloat", "href")) && !!(await page.$("#toTop")), "bulle WhatsApp ou retour en haut absent");
     ok((await page.$$("#stage .scr img")).length === 4 && !!(await page.$("#cuisine .klist")), "écran qui change ou section cuisine absente");
+    ok((await page.$$("#gvid source")).length === 2 && ["gescobar-16x9.mp4", "gescobar-9x16.mp4", "video-16x9.jpg", "video-9x16.jpg"].every(f => fs.existsSync(path.resolve(__dirname, "../dist/web/site/" + f))), "vidéo de présentation absente");
     await page.evaluate(async () => { try { await B.logout(); } catch (e) {} }).catch(() => {});
     await page.goto("file://" + path.resolve(__dirname, "../dist/demo.html") + "?creer=1");
     await page.waitForFunction(() => typeof V !== "undefined" && V.screen === "login", null, { timeout: 8000 }).catch(() => {});

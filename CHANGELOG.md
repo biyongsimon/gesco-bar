@@ -2,6 +2,11 @@
 
 Les changements les plus récents en haut. Chaque entrée dit ce qui change pour l'utilisateur, puis les migrations et fonctions concernées.
 
+## v4.42 — Vidéo de présentation sur la page (18 décembre 2026)
+- **Section « Voir GesCo Bar en action »** : vidéo de 41 s (voix off, musique, vrais écrans de l'application), verticale sur téléphone et horizontale sur ordinateur. Elle ne se charge qu'au toucher de « Lire » pour ne pas consommer les données des visiteurs. Données structurées `VideoObject` pour Google.
+- Le bouton « Voir la vidéo (41 s) » de l'accroche mène à la vidéo.
+- Photo d'ambiance passée en 1280 px.
+
 ## v4.41 — Page de présentation : vraie ambiance, cuisine mise en avant, WhatsApp flottant (18 décembre 2026)
 - **Accroche** : photo d'ambiance d'un snack-bar de Yaoundé le soir (image générée, sans marque), avec léger mouvement ; le téléphone change d'écran tout seul (serveuse, caissière, cuisine, patron) et la notification suit.
 - **Section Cuisine** : bons à la couleur de la serveuse, « Prêt » qui prévient la bonne serveuse, courses du marché sur l'argent de la caisse, coût matière, écran mural ; vraie capture de l'écran du cuisinier ; formules concernées.
