@@ -33,7 +33,7 @@ function vMenu() {
       <div class="mu">${MSV.map(([k, l], i) => `<span class="${k === sv ? "mnow" : ""}">${l} dès ${hh(H[i])}</span>`).join(" · ")}</div></div>
       <span class="pill ok mpill">${ico("clock")} En cours : ${MSV_L[sv]}</span></div>
     ${its.length ? `<div class="kpis mk3"><div class="kpi"><span>Plats au menu</span><b class="v num">${its.length}</b></div><div class="kpi"><span>Portions restantes</span><b class="v num">${porN.length ? left : "∞"}</b></div><div class="kpi ${outN ? "bad" : ""}"><span>Épuisés</span><b class="v num">${outN}</b></div></div>` : ""}
-    <div class="row" style="flex-wrap:wrap">${its.some(i => !menuOut(i)) ? `<button class="btn" data-a="menuImg">${ico("share")} Partager le menu sur WhatsApp</button>` : ""}${cook || isPdg() ? `<button class="btn ghost sm" data-a="menuHrs">${ico("clock")} Heures des services</button>` : ""}</div></div>`;
+    <div class="row" style="flex-wrap:wrap">${its.some(i => !menuOut(i)) ? `<button class="btn mshare" data-a="menuImg">${ico("share")} Partager le menu sur WhatsApp</button>` : ""}${cook || isPdg() ? `<button class="btn ghost sm" data-a="menuHrs">${ico("clock")} Heures des services</button>` : ""}</div></div>`;
   return head + (cook ? menuCook(its, sv) : menuView(its, sv)) + (cook || isMgr() ? menuStats() : "");
 }
 // Vue de l'équipe : les plats par service, ce qui reste, ce qui est épuisé

@@ -38,3 +38,5 @@
 .pcard.off:active{transform:none}
 .pout{position:absolute;top:8px;left:50%;transform:translateX(-50%) rotate(-6deg);z-index:2;background:var(--bad);color:#fff;font:800 11px/1 Inter,sans-serif;font-style:normal;letter-spacing:.06em;text-transform:uppercase;padding:5px 8px;border-radius:7px;box-shadow:0 6px 14px -6px var(--bad)}
 .catm{font-weight:600;color:var(--brand);text-transform:none;letter-spacing:0}
+.mshare,.mhead .btn{white-space:normal;max-width:100%;text-align:left}
+.mli .grow{min-width:0}.mli b{overflow-wrap:anywhere}

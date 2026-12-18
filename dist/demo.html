@@ -783,6 +783,8 @@ body{background:radial-gradient(900px 420px at 100% -60px,var(--glow1),transpare
 .pcard.off:active{transform:none}
 .pout{position:absolute;top:8px;left:50%;transform:translateX(-50%) rotate(-6deg);z-index:2;background:var(--bad);color:#fff;font:800 11px/1 Inter,sans-serif;font-style:normal;letter-spacing:.06em;text-transform:uppercase;padding:5px 8px;border-radius:7px;box-shadow:0 6px 14px -6px var(--bad)}
 .catm{font-weight:600;color:var(--brand);text-transform:none;letter-spacing:0}
+.mshare,.mhead .btn{white-space:normal;max-width:100%;text-align:left}
+.mli .grow{min-width:0}.mli b{overflow-wrap:anywhere}
 </style>
 
 <div id="app"><div class="empty"><span class="spin"></span></div></div>
@@ -800,7 +802,7 @@ body{background:radial-gradient(900px 420px at 100% -60px,var(--glow1),transpare
     var C = window.GESCO_CONFIG; if (!C || C.mode !== "live" || !window.fetch) return;
     var tok = C.key; try { var a = JSON.parse(localStorage.getItem("gesco-auth") || "null"); if (a && a.access_token && a.expires_at * 1000 > Date.now()) tok = a.access_token; } catch (x) {}
     var body = JSON.stringify({ p_message: "DÉMARRAGE : GesCo ne s'est pas affiché" + (errs[0] ? " — " + errs[0].split("\n")[0] : " (délai dépassé)"), p_stack: errs.join("\n---\n") || null,
-      p_source: "app", p_url: location.pathname, p_tab: "démarrage", p_version: "82c94138", p_ua: navigator.userAgent.slice(0, 200) });
+      p_source: "app", p_url: location.pathname, p_tab: "démarrage", p_version: "f78515a1", p_ua: navigator.userAgent.slice(0, 200) });
     var go = function (t) { return fetch(C.url + "/rest/v1/rpc/gb_log_error", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", apikey: C.key, Authorization: "Bearer " + t }, body: body }); };
     go(tok).then(function (r) { if (!r.ok && tok !== C.key) go(C.key); }).catch(function () {
       try { var q = JSON.parse(localStorage.getItem("gesco-errq") || "[]"); q.push(JSON.parse(body)); localStorage.setItem("gesco-errq", JSON.stringify(q.slice(-20))); } catch (x) {} });
@@ -836,7 +838,7 @@ body{background:radial-gradient(900px 420px at 100% -60px,var(--glow1),transpare
 "use strict";
 /* ═══════════════ Outils ═══════════════ */
 const CFG = window.GESCO_CONFIG;
-const APP_BUILD = "82c94138";
+const APP_BUILD = "f78515a1";
 /* Remontée des erreurs inattendues vers la console éditeur (jamais les messages métier, réseau ou de session) */
 const ERR_SEEN = {};
 function reportErr(e, kind) {
@@ -5751,7 +5753,7 @@ function vMenu() {
       <div class="mu">${MSV.map(([k, l], i) => `<span class="${k === sv ? "mnow" : ""}">${l} dès ${hh(H[i])}</span>`).join(" · ")}</div></div>
       <span class="pill ok mpill">${ico("clock")} En cours : ${MSV_L[sv]}</span></div>
     ${its.length ? `<div class="kpis mk3"><div class="kpi"><span>Plats au menu</span><b class="v num">${its.length}</b></div><div class="kpi"><span>Portions restantes</span><b class="v num">${porN.length ? left : "∞"}</b></div><div class="kpi ${outN ? "bad" : ""}"><span>Épuisés</span><b class="v num">${outN}</b></div></div>` : ""}
-    <div class="row" style="flex-wrap:wrap">${its.some(i => !menuOut(i)) ? `<button class="btn" data-a="menuImg">${ico("share")} Partager le menu sur WhatsApp</button>` : ""}${cook || isPdg() ? `<button class="btn ghost sm" data-a="menuHrs">${ico("clock")} Heures des services</button>` : ""}</div></div>`;
+    <div class="row" style="flex-wrap:wrap">${its.some(i => !menuOut(i)) ? `<button class="btn mshare" data-a="menuImg">${ico("share")} Partager le menu sur WhatsApp</button>` : ""}${cook || isPdg() ? `<button class="btn ghost sm" data-a="menuHrs">${ico("clock")} Heures des services</button>` : ""}</div></div>`;
   return head + (cook ? menuCook(its, sv) : menuView(its, sv)) + (cook || isMgr() ? menuStats() : "");
 }
 // Vue de l'équipe : les plats par service, ce qui reste, ce qui est épuisé
