@@ -2,6 +2,12 @@
 
 Les changements les plus récents en haut. Chaque entrée dit ce qui change pour l'utilisateur, puis les migrations et fonctions concernées.
 
+## v4.43 — Vidéo en motion design, photos réelles de service, démo avec les photos des produits (18 décembre 2026)
+- **Nouvelle vidéo de présentation (52 s)** en motion design : chaque phrase de la voix off est montrée à l'écran avec les vrais écrans de l'application filmés (la serveuse touche les bouteilles et les plats puis envoie, le ticket part vers la caisse, la caissière valide le Mobile Money et le reliquat, la cuisine passe le plat « Prêt » et seule Brigitte est prévenue, le patron suit tout à 12 km, le service continue sans internet).
+- **Accroche** : photo de Florence, serveuse de snack-bar, avec l'interface GesCo incrustée sur sa tablette.
+- **Section Lounges** avec la photo de Marie-Claire : prix de nuit, réservations VIP, entrées payantes, bouteilles gardées.
+- **Démo de la page** : boissons et plats présentés avec leurs photos, comme dans l'application.
+
 ## v4.42 — Vidéo de présentation sur la page (18 décembre 2026)
 - **Section « Voir GesCo Bar en action »** : vidéo de 41 s (voix off, musique, vrais écrans de l'application), verticale sur téléphone et horizontale sur ordinateur. Elle ne se charge qu'au toucher de « Lire » pour ne pas consommer les données des visiteurs. Données structurées `VideoObject` pour Google.
 - Le bouton « Voir la vidéo (41 s) » de l'accroche mène à la vidéo.

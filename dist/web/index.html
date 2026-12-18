@@ -50,7 +50,7 @@
   "address":{"@type":"PostalAddress","addressLocality":"Yaoundé","addressRegion":"Centre","addressCountry":"CM"},
   "contactPoint":[{"@type":"ContactPoint","telephone":"+237691468175","contactType":"customer service","availableLanguage":"fr"},
                   {"@type":"ContactPoint","telephone":"+237673383951","contactType":"sales","availableLanguage":"fr"}]},
- {"@type":"VideoObject","name":"GesCo Bar en 40 secondes","description":"Présentation de GesCo Bar : la serveuse prend la commande sur son téléphone, la caissière encaisse (espèces, Orange Money, MTN MoMo), la cuisine reçoit les bons, le patron voit tout à distance.","thumbnailUrl":"https://gescobar-cm.pages.dev/site/video-16x9.jpg","contentUrl":"https://gescobar-cm.pages.dev/site/gescobar-16x9.mp4","uploadDate":"2026-12-18","duration":"PT41S","inLanguage":"fr","publisher":{"@id":"https://gescobar-cm.pages.dev/#bismo"}},
+ {"@type":"VideoObject","name":"GesCo Bar en moins d’une minute","description":"Présentation de GesCo Bar : la serveuse prend la commande sur son téléphone, la caissière encaisse (espèces, Orange Money, MTN MoMo), la cuisine reçoit les bons, le patron voit tout à distance.","thumbnailUrl":"https://gescobar-cm.pages.dev/site/video-16x9.jpg","contentUrl":"https://gescobar-cm.pages.dev/site/gescobar-16x9.mp4","uploadDate":"2026-12-18","duration":"PT52S","inLanguage":"fr","publisher":{"@id":"https://gescobar-cm.pages.dev/#bismo"}},
  {"@type":"FAQPage","mainEntity":[
   {"@type":"Question","name":"GesCo Bar fonctionne-t-il sans internet ?","acceptedAnswer":{"@type":"Answer","text":"Oui. La serveuse, la caisse et la cuisine continuent de travailler pendant une coupure ; tout se synchronise dès que le réseau revient, sans doublon."}},
   {"@type":"Question","name":"Quel téléphone faut-il ?","acceptedAnswer":{"@type":"Answer","text":"N’importe quel smartphone Android ou iPhone récent, une tablette ou un ordinateur. Chaque serveuse peut utiliser son propre téléphone."}},
@@ -141,23 +141,23 @@ header .acts{display:flex;gap:10px}header .btn{min-height:42px;padding:0 18px;fo
 /* Scène de l'accroche : vraie ambiance de bar + téléphone dont l'écran change tout seul */
 .stage{width:min(100%,560px);aspect-ratio:560/610;margin:0}
 .photo{position:absolute;right:0;top:0;width:86%;height:86%;margin:0;border-radius:30px;overflow:hidden;box-shadow:0 40px 80px -30px rgba(60,35,5,.6);background:#2a1c10}
-.photo img{width:100%;height:100%;object-fit:cover;object-position:66% 50%;transform:scale(1.05);animation:kb 16s ease-in-out infinite alternate}
-@keyframes kb{to{transform:scale(1.15) translate(-2.5%,-1%)}}
+.photo img{width:100%;height:100%;object-fit:cover;object-position:54% 40%;transform:scale(1.04);transform-origin:60% 60%;animation:kb 16s ease-in-out infinite alternate}
+@keyframes kb{to{transform:scale(1.12) translate(-1.5%,-1%)}}
 .photo::after{content:"";position:absolute;inset:0;background:linear-gradient(200deg,transparent 50%,rgba(15,107,69,.35))}
 .stage .phone{position:absolute;left:0;bottom:0;width:38%;padding:7px;border-radius:30px;aspect-ratio:390/800;animation:float 6s ease-in-out infinite;z-index:2}
 .stage .phone::before{width:52px;height:15px;margin-left:-26px;top:13px}
 .scr{position:relative;width:100%;height:100%;border-radius:23px;overflow:hidden;background:#f4f6f4}
 .scr img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;border-radius:0;opacity:0;transform:translateY(14px) scale(1.03);transition:opacity .7s ease,transform 1s cubic-bezier(.2,.8,.2,1)}
 .scr img.on{opacity:1;transform:none}
-.stage .toast{right:auto;left:22%;top:5%;animation:none;z-index:3;transition:opacity .25s,transform .25s}
+.stage .toast{left:auto;right:-6%;top:auto;bottom:5%;animation:none;z-index:3;transition:opacity .25s,transform .25s}
 .stage .toast.out{opacity:0;transform:translateY(-8px) scale(.96)}
 .stage .toast i{display:block;font-style:normal;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--amber-2)}
-.stage .receipt{left:auto;right:-2%;bottom:1%;width:36%;z-index:3}
+.stage .receipt{left:auto;right:-3%;top:4%;bottom:auto;width:27%;z-index:3;font-size:11.5px;padding:12px 13px 16px}.stage .receipt .amt{white-space:nowrap;font-size:19px}
 .dots{position:absolute;left:41%;bottom:2%;display:flex;gap:6px;z-index:3}
 .dots button{width:9px;height:9px;padding:0;border-radius:99px;border:0;background:var(--line);cursor:pointer;transition:width .3s,background .3s}
 .dots button.on{width:26px;background:var(--brand)}
 @media (max-width:940px){.hero{padding-block:36px 64px}.hero .wrap{grid-template-columns:1fr;gap:28px}.stage{width:min(100%,460px)}}
-@media (max-width:520px){.stage .toast{left:14%;padding:9px 12px;gap:9px;font-size:12.5px}.stage .toast b{font-size:13px}.stage .toast .ti{width:30px;height:30px;border-radius:9px}.stage .toast .ti svg{width:16px;height:16px}
+@media (max-width:520px){.stage .toast{right:-2%;padding:9px 12px;gap:9px;font-size:12.5px}.stage .toast b{font-size:13px}.stage .toast .ti{width:30px;height:30px;border-radius:9px}.stage .toast .ti svg{width:16px;height:16px}
   .stage .receipt{font-size:9.5px;padding:9px 10px 12px;width:40%;right:-1%}.stage .receipt b{font-size:10px}.stage .receipt .amt{font-size:15px}.stage .phone{border-radius:22px;padding:5px}.scr{border-radius:18px}.stage .phone::before{width:36px;height:10px;margin-left:-18px;top:9px}}
 /* Bandeau qui défile */
 .marquee{background:var(--brand);color:#fff;overflow:hidden;padding:16px 0;font:700 18px/1 var(--display);letter-spacing:-.01em}
@@ -184,12 +184,16 @@ section p.sub{color:var(--muted);font-size:18px;max-width:40em;margin:0 0 40px}
 .pane .ph{display:flex;align-items:center;gap:10px;margin-bottom:16px}
 .av{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:#fff;font:800 16px var(--display);background:var(--brand)}.av.c{background:var(--amber-2)}
 .pane .ph b{display:block;line-height:1.2}.pane .ph small{color:var(--muted)}
-.drinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.drink{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;border-radius:16px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer;font:inherit;text-align:left;transition:border-color .2s,transform .15s,background .2s}
+.drinks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}@media (max-width:1100px) and (min-width:881px),(max-width:420px){.drinks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.drink{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 8px 12px;border-radius:18px;border:1.5px solid var(--line);background:#fff;cursor:pointer;font:inherit;text-align:center;transition:border-color .2s,transform .15s,box-shadow .2s;min-width:0}
+.drink img{width:100%;max-width:96px;aspect-ratio:1;object-fit:contain;margin-bottom:6px;transition:transform .25s}
+.drink.plat img{object-fit:cover;border-radius:14px;max-width:110px}
+.drink:hover img{transform:translateY(-3px) scale(1.04)}
+.drink.on{border-color:var(--brand);box-shadow:0 10px 24px -14px rgba(15,107,69,.6);background:color-mix(in srgb,var(--mint) 45%,#fff)}
+.drink em{font-style:normal;font-weight:800;color:var(--brand);font-size:14.5px;margin-top:2px}
 .drink:hover{border-color:var(--brand)}.drink:active{transform:scale(.97)}
-.drink b{display:block;font-size:15px}.drink small{color:var(--muted)}
-.drink .q{min-width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:var(--mint);color:var(--brand);font-weight:800}
-.drink .q.z{background:var(--cream);color:var(--muted)}
+.drink b{display:block;font-size:14.5px;line-height:1.2}.drink small{color:var(--muted);font-size:12.5px}
+.drink .q{position:absolute;top:6px;right:6px;min-width:30px;height:30px;padding:0 6px;border-radius:99px;display:grid;place-items:center;background:var(--brand);color:#fff;font-weight:800;animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
 .tkt{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}
 .tkt .tot{font:800 26px/1 var(--display)}.tkt small{display:block;color:var(--muted);font-weight:500}
 .arrow{display:grid;place-items:center;color:var(--amber-2)}.arrow svg{width:38px;height:38px}
@@ -333,6 +337,13 @@ footer .by{display:flex;align-items:center;gap:10px}footer .by img{height:26px;w
 .to-top:hover svg{animation:nudgeup .6s}
 @keyframes nudgeup{50%{transform:translateY(-4px)}}
 footer{padding-bottom:110px}
+/* Lounge */
+.lounge{background:linear-gradient(180deg,var(--bg),#f3ece0)}
+.lgrid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);gap:56px;align-items:center}
+@media (max-width:900px){.lgrid{grid-template-columns:1fr;gap:30px}}
+.lphoto{margin:0;justify-self:center;width:min(100%,440px);aspect-ratio:3/4;border-radius:30px;overflow:hidden;box-shadow:0 40px 80px -36px rgba(60,35,5,.6);transform:rotate(-1.5deg)}
+.lphoto img{width:100%;height:100%;object-fit:cover;transition:transform 6s ease}
+.lphoto:hover img{transform:scale(1.06)}
 /* Vidéo de présentation : chargée seulement quand on appuie sur lecture */
 .vid{padding-bottom:30px}
 .player{position:relative;max-width:980px;margin:0 auto;aspect-ratio:16/9;border-radius:28px;overflow:hidden;background:#0b130f;box-shadow:0 40px 80px -40px rgba(15,60,40,.6)}
@@ -365,7 +376,7 @@ footer{padding-bottom:110px}
       <span class="badge"><span class="dot"></span><span>Logiciel de gestion de bar<span class="wide"> · Cameroun</span></span> <b>1 mois offert</b></span>
       <h1 id="titre">Chaque bière servie, chaque franc encaissé, <span class="hl">serveuse par serveuse.</span></h1>
       <p class="lead">GesCo Bar remplace le cahier et les calculs du soir dans votre snack-bar, restaurant ou lounge : chaque serveuse prend ses commandes sur son téléphone, la caissière encaisse, et vous voyez tout, même à distance.</p>
-      <div class="ctas"><a class="btn main" href="/app/?creer=1">Essayer gratuitement 1 mois</a><a class="btn line" href="#video">Voir la vidéo (41 s)</a></div>
+      <div class="ctas"><a class="btn main" href="/app/?creer=1">Essayer gratuitement 1 mois</a><a class="btn line" href="#video">Voir la vidéo (52 s)</a></div>
       <div class="trust">
         <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>Marche même sans internet</span>
         <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>Orange Money et MoMo</span>
@@ -373,7 +384,7 @@ footer{padding-bottom:110px}
       </div>
     </div>
     <div class="stage" id="stage">
-      <figure class="photo"><img src="/site/ambiance.webp" srcset="/site/ambiance-720.webp 720w, /site/ambiance.webp 1280w" sizes="(max-width:940px) 90vw, 480px" alt="Serveuse d’un snack-bar de Yaoundé qui prend une commande sur son téléphone, le soir" width="1280" height="720" fetchpriority="high"></figure>
+      <figure class="photo"><img src="/site/florence.webp" srcset="/site/florence-600.webp 600w, /site/florence.webp 900w" sizes="(max-width:940px) 90vw, 480px" alt="Serveuse souriante d’un snack-bar camerounais qui prend une commande sur sa tablette GesCo Bar" width="900" height="1200" fetchpriority="high"></figure>
       <div class="phone"><div class="scr">
         <img class="on" src="/site/serveuse.webp" alt="Écran de la serveuse dans GesCo Bar : ventes du jour, bouteilles en main, tickets en cours" width="390" height="844">
         <img src="/site/caisse.webp" alt="Écran de la caisse : argent à recevoir, reliquats, Mobile Money à vérifier" width="390" height="844">
@@ -391,14 +402,14 @@ footer{padding-bottom:110px}
 
 <section id="video" class="vid" aria-labelledby="vi">
   <div class="wrap">
-    <div class="center rv"><span class="eyebrow">En 40 secondes</span><h2 id="vi">Voir GesCo Bar en action</h2>
+    <div class="center rv"><span class="eyebrow">En moins d’une minute</span><h2 id="vi">Voir GesCo Bar en action</h2>
     <p class="sub">La serveuse, la caisse, la cuisine et le patron : tout le circuit d’un soir de service.</p></div>
     <div class="player rv">
       <video id="gvid" controls preload="none" playsinline poster="/site/video-16x9.jpg" width="1280" height="720" aria-label="Vidéo de présentation de GesCo Bar">
         <source src="/site/gescobar-9x16.mp4" type="video/mp4" media="(max-width: 600px)">
         <source src="/site/gescobar-16x9.mp4" type="video/mp4">
       </video>
-      <button class="playbtn" id="gplay" aria-label="Lire la vidéo de présentation"><span class="pc"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg></span><span class="pl">Lire la vidéo · 41 s</span></button>
+      <button class="playbtn" id="gplay" aria-label="Lire la vidéo de présentation"><span class="pc"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></svg></span><span class="pl">Lire la vidéo · 52 s</span></button>
     </div>
   </div>
 </section>
@@ -499,6 +510,23 @@ footer{padding-bottom:110px}
       <div class="role rv" style="--d:2"><div class="ic r"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6z"/><path d="M9 4v3M12 3v4M15 4v3"/></svg></div><b>Cuisinier</b><p>Les bons à préparer à l’écran, les courses du marché sur l’argent reçu de la caisse.</p></div>
       <div class="role rv" style="--d:3"><div class="ic g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg></div><b>Directeur</b><p>Supervision du service, présences, planning partagé sur WhatsApp, stock.</p></div>
       <div class="role rv" style="--d:4"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h16"/><path d="M6 15l4-4 3 3 5-6"/></svg></div><b>Patron</b><p>Ventes, stock, paie et bilan du lundi, même loin du bar.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="lounge" aria-labelledby="lo">
+  <div class="wrap lgrid">
+    <figure class="lphoto rv"><img src="/site/lounge.webp" srcset="/site/lounge-600.webp 600w, /site/lounge.webp 900w" sizes="(max-width:900px) 90vw, 440px" alt="Serveuse d’un lounge chic de Douala, tablette en main, devant le bar" width="900" height="1200" loading="lazy"></figure>
+    <div class="rv">
+      <span class="eyebrow">Lounges et boîtes de nuit</span>
+      <h2 id="lo">Le même contrôle, avec le service d’un lounge</h2>
+      <p class="sub">Plus de monde, plus de bouteilles, plus de risques d’écart : GesCo suit chaque table et chaque serveuse, même quand la salle est pleine.</p>
+      <ul class="klist">
+        <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 0 12 6 6 0 0 1 0-12z"/><path d="M19 15l2 2M5 15l-2 2"/></svg></span><span><b>Prix de nuit automatiques</b><span>Les tarifs changent tout seuls à l’heure que vous fixez.</span></span></li>
+        <li><span class="ic g"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg></span><span><b>Réservations VIP et entrées payantes</b><span>Tables réservées, acomptes et billets à la porte, au même endroit que les ventes.</span></span></li>
+        <li><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4v4l2 3v12a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9l2-3z"/><path d="M8 13h8"/></svg></span><span><b>Bouteilles gardées pour les clients</b><span>La bouteille entamée d’un habitué est notée à son nom.</span></span></li>
+      </ul>
+      <span class="tagplan">Formule <b>Lounge</b> · 35 000 FCFA / mois</span>
     </div>
   </div>
 </section>
@@ -612,13 +640,13 @@ footer{padding-bottom:110px}
   // Section cuisine : le minuteur du bon avance
   var km = document.getElementById("kmin"), kv = 6; setInterval(function () { if (!document.hidden) { kv = kv >= 14 ? 6 : kv + 1; km.textContent = kv; } }, 4000);
   // Démo : la serveuse compose un ticket ; la caisse reçoit le ticket, la cuisine reçoit les plats
-  var D = [["Castel", "65 cl", 650, "b"], ["33 Export", "65 cl", 650, "b"], ["Guinness", "33 cl", 800, "b"], ["Coca-Cola", "35 cl", 500, "b"],
-           ["Poulet DG", "assiette", 3500, "p"], ["Poisson braisé", "avec bâton", 4000, "p"], ["Ndolé", "plantain", 2500, "p"], ["Soya", "brochettes", 1000, "p"]];
+  var D = [["Castel", "65 cl", 650, "b", "castel"], ["33 Export", "65 cl", 650, "b", "33-export"], ["Guinness", "33 cl", 800, "b", "guinness-petite"], ["Coca-Cola", "1 L", 600, "b", "coca-cola"],
+           ["Poulet DG", "assiette", 3000, "p", "plat-poulet-dg"], ["Poisson braisé", "avec bâton", 3500, "p", "plat-poisson-braise"], ["Ndolé", "plantain", 3500, "p", "plat-ndole"], ["Soya", "brochettes", 1000, "p", "plat-soya"]];
   var q = D.map(function () { return 0; }), tab = "b", nbon = 0;
   var dr = document.getElementById("drinks"), tot = document.getElementById("tot"), send = document.getElementById("send"), inbox = document.getElementById("inbox"), kbox = document.getElementById("kbox"), pings = document.getElementById("pings");
   var sum = function () { return D.reduce(function (s, d, i) { return s + d[2] * q[i]; }, 0); };
   var draw = function () {
-    dr.innerHTML = D.map(function (d, i) { return d[3] !== tab ? "" : '<button class="drink" data-i="' + i + '" aria-label="Ajouter ' + d[0] + '"><span><b>' + d[0] + '</b><small>' + d[1] + ' · ' + fcfa(d[2]) + '</small></span><span class="q' + (q[i] ? "" : " z") + '">' + (q[i] || "+") + '</span></button>'; }).join("");
+    dr.innerHTML = D.map(function (d, i) { return d[3] !== tab ? "" : '<button class="drink' + (q[i] ? " on" : "") + (d[3] === "p" ? " plat" : "") + '" data-i="' + i + '" aria-label="Ajouter ' + d[0] + '"><img src="/produits/' + d[4] + '.webp" alt="" width="120" height="120" loading="lazy"><b>' + d[0] + '</b><small>' + d[1] + '</small><em>' + fcfa(d[2]) + '</em>' + (q[i] ? '<span class="q">' + q[i] + '</span>' : '') + '</button>'; }).join("");
     tot.textContent = fcfa(sum()); send.disabled = !sum();
   };
   document.querySelectorAll(".dtabs button").forEach(function (b) { b.addEventListener("click", function () { tab = b.dataset.t;
