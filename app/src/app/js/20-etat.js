@@ -66,7 +66,7 @@ const sum = (a, f) => a.reduce((x, y) => x + (f(y) || 0), 0);
 const dayT = () => S.tickets.filter(t => S.day && t.day_id === S.day.id);
 
 let toastTimer = null;
-function toast(msg, kind) { msg = String(msg || "").replace(/^ACCES_BLOQUE:\s*/, ""); V.toast = { msg, kind }; clearTimeout(toastTimer); toastTimer = setTimeout(() => { V.toast = null; render(); }, kind === "err" ? 5200 : 2600); render(); }
+function toast(msg, kind) { msg = String(msg || "").replace(/^ACCES_BLOQUE:\s*/, ""); V.toast = { msg, kind, t: Date.now() }; clearTimeout(toastTimer); toastTimer = setTimeout(() => { V.toast = null; render(); }, kind === "err" ? 5200 : 2600); render(); }
 
 /* File d'attente hors ligne : les gestes de service (serveuse, caisse, cuisine) sont appliqués tout de suite à l'écran,
    gardés sur l'appareil, puis envoyés dans l'ordre au retour du réseau. Chaque fonction serveur de cette liste accepte
@@ -112,7 +112,7 @@ function applyLocal(op) {
   if (op.n === "gb_ticket_set_qty") { if (!["draft", "sent"].includes(t.status)) return; const p = S.products.find(x => x.id === a.p_product); if (!p) return;
     let it = t.items.find(i => i.product_id === a.p_product); const cur = it ? it.qty : 0, d = a.p_qty - cur; if (!d) return;
     if (!a.p_qty) t.items = t.items.filter(i => i !== it); else if (!it) t.items.push({ product_id: p.id, qty: a.p_qty, unit_price: priceNow(p) }); else it.qty = a.p_qty;
-    if (isDishP(p)) {} else if (isCounter(t)) p.stock -= d;
+    if (isDishP(p)) { const mi = menuIt(p.id); if (mi) mi.used = Math.max(0, (mi.used || 0) + d); } else if (isCounter(t)) p.stock -= d;
     else { let h = S.holdings.find(x => x.waitress_id === t.waitress_id && x.product_id === p.id); if (!h) S.holdings.push(h = { waitress_id: t.waitress_id, product_id: p.id, qty: 0 }); h.qty -= d; }
     t.total = sum(t.items, i => i.qty * i.unit_price); }
   if (op.n === "gb_ticket_send" && t.status === "draft" && t.total > 0) t.status = "sent";

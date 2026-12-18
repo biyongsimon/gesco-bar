@@ -24,6 +24,7 @@ async function login(page, nom) {
 const rpc = (page, nom, args) => page.evaluate(async ([n, a]) => { try { const v = await B.rpc(n, a); await refresh(); return { ok: true, v }; } catch (e) { return { ok: false, e: e.message }; } }, [nom, args]);
 
 async function test(nom, fn, opts = {}) {
+  if (process.env.SEUL && !nom.includes(process.env.SEUL)) return;
   const ctx = await browser.newContext(opts.ctx || MOBILE), page = await ctx.newPage(), errs = [];
   page.on("pageerror", e => errs.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
@@ -248,6 +249,34 @@ async function tousLesOnglets(page) {
     const st = await page.evaluate(() => V.ks[0]); ok(st.courses >= 2100 && st.montant >= 2 * 3500 && st.sortis >= 2, "statistiques du jour fausses : " + JSON.stringify(st));
   });
 
+  await test("Menu du jour : le cuisinier le compose, la serveuse ne voit que ses plats, épuisé bloqué, image à partager", async page => {
+    await login(page, "Paul");
+    ok(await page.evaluate(() => navFor().includes("menu")), "rubrique Menu du jour absente pour le cuisinier");
+    await page.evaluate(() => A.go({ v: "menu" })); await page.waitForTimeout(250);
+    ok(await page.evaluate(() => document.querySelectorAll(".mrow").length) === 9 && await page.evaluate(() => document.querySelectorAll('[data-a="menuAdd"]').length) > 0, "éditeur du menu incomplet");
+    const P = n => page.evaluate(n => S.products.find(p => p.name === n).id, n), eru = await P("Eru"), spa = await P("Spaghetti bolognaise"), nd = await P("Ndolé");
+    ok((await rpc(page, "gb_menu_set", { p_product: eru, p_services: ["midi"], p_portions: 8, p_epuise: true })).ok, "le cuisinier ne peut pas marquer un plat épuisé");
+    await page.evaluate(nd => A.menuPorEd({ p: nd }), nd); await page.fill("#mpor", "3"); await page.click('[data-a="menuPorGo"]:not([data-v])'); await page.waitForTimeout(300);
+    ok(await page.evaluate(nd => S.menu.items.find(i => i.product_id === nd).portions, nd) === 3, "portions non enregistrées");
+    await page.evaluate(() => A.menuImg()); await page.waitForFunction(() => V.modal && V.modal.type === "menuimg", null, { timeout: 4000 }).catch(async () => { throw new Error("image du menu : " + await page.evaluate(() => JSON.stringify([V.modal, V.toast, typeof document.fonts]))); });
+    ok(await page.evaluate(() => /^data:image\/png/.test(V.modal.url) && !/Eru/.test(menuText()) && /Ndolé/.test(menuText())), "image ou texte du menu incorrect (plat épuisé affiché ?)");
+    await page.evaluate(() => { V.modal = null; render(); });
+    await login(page, "Brigitte");
+    const id = await page.evaluate(() => crypto.randomUUID()); await rpc(page, "gb_ticket_create", { p_id: id, p_client: "Table menu" });
+    let r = await rpc(page, "gb_ticket_set_qty", { p_ticket: id, p_product: eru, p_qty: 1 }); ok(!r.ok && /épuisé/.test(r.e), "un plat épuisé a pu être commandé");
+    r = await rpc(page, "gb_ticket_set_qty", { p_ticket: id, p_product: spa, p_qty: 1 }); ok(!r.ok && /pas au menu du jour/.test(r.e), "un plat hors menu a pu être commandé");
+    r = await rpc(page, "gb_ticket_set_qty", { p_ticket: id, p_product: nd, p_qty: 4 }); ok(!r.ok && /Il ne reste que 3/.test(r.e), "plus de portions que prévu commandées");
+    ok((await rpc(page, "gb_ticket_set_qty", { p_ticket: id, p_product: nd, p_qty: 3 })).ok, "les 3 portions de Ndolé refusées");
+    await page.evaluate(id => { V.open[id] = true; render(); }, id); await page.waitForTimeout(200);
+    ok(await page.evaluate(([id, eru, spa]) => !!document.querySelector(`.pcard.off[data-t="${id}"][data-p="${eru}"]`) && !document.querySelector(`.pcard[data-t="${id}"][data-p="${spa}"]`), [id, eru, spa]),
+      "catalogue de la serveuse : plat épuisé non grisé ou plat hors menu visible");
+    await page.evaluate(id => document.querySelector(`.pcard[data-t="${id}"][data-p]`) && A.qty({ t: id, p: S.products.find(p => p.name === "Ndolé").id, d: "1" }), id); await page.waitForTimeout(150);
+    ok(/épuisé|plus aucune/.test(await page.textContent(".toast")), "aucun message quand la serveuse touche un plat épuisé");
+    await login(page, "Paul"); ok((await rpc(page, "gb_menu_clear", {})).ok, "vider le menu");
+    await login(page, "Brigitte"); ok((await rpc(page, "gb_ticket_set_qty", { p_ticket: id, p_product: spa, p_qty: 1 })).ok, "menu vidé : le plat de la carte reste bloqué");
+    await login(page, "Marcel"); await page.evaluate(() => A.go({ v: "menu" })); await page.waitForFunction(() => /Bilan du menu/.test(document.body.textContent), null, { timeout: 4000 });
+  });
+
   await test("Ardoise : la serveuse demande, la caisse valide, plafond, remboursement dans le tiroir", async page => {
     const nouveau = async (cl, q) => { const id = await page.evaluate(() => crypto.randomUUID()), p = await page.evaluate(() => S.products.find(p => p.name.startsWith("Castel")).id);
       await rpc(page, "gb_ticket_create", { p_id: id, p_client: cl }); await rpc(page, "gb_ticket_set_qty", { p_ticket: id, p_product: p, p_qty: q }); await rpc(page, "gb_ticket_send", { p_ticket: id }); return id; };
@@ -366,7 +395,7 @@ async function tousLesOnglets(page) {
 
   await test("Formules : Snack-Bar sans cuisine ni paie, options Lounge verrouillées", async page => {
     await login(page, "Marcel");
-    const setPlan = pl => page.evaluate(async pl => { const k = "gesco-demo-v19", d = JSON.parse(localStorage.getItem(k)); Object.assign(d.bar, { plan: pl, plan_until: "2099-01-01", plan_trial_until: null, trial_plan: null });
+    const setPlan = pl => page.evaluate(async pl => { const k = "gesco-demo-v20", d = JSON.parse(localStorage.getItem(k)); Object.assign(d.bar, { plan: pl, plan_until: "2099-01-01", plan_trial_until: null, trial_plan: null });
       localStorage.setItem(k, JSON.stringify(d)); await B.rpc("gb_bar_opts", { p_patch: {} }); await refresh(); }, pl);
     await setPlan("bar");
     ok(await page.evaluate(() => tier() === 1 && !S.bar.kitchen_on && !navFor().includes("kitchen")), "Snack-Bar : le module Cuisine reste visible");
@@ -555,7 +584,7 @@ async function tousLesOnglets(page) {
       ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `le bilan déborde en largeur à ${w} px`);
     }
     await page.setViewportSize({ width: 360, height: 780 });
-    await page.evaluate(async () => { const k = "gesco-demo-v19", d = JSON.parse(localStorage.getItem(k)); Object.assign(d.bar, { plan: "bar", plan_until: "2099-01-01", plan_trial_until: null, trial_plan: null });
+    await page.evaluate(async () => { const k = "gesco-demo-v20", d = JSON.parse(localStorage.getItem(k)); Object.assign(d.bar, { plan: "bar", plan_until: "2099-01-01", plan_trial_until: null, trial_plan: null });
       localStorage.setItem(k, JSON.stringify(d)); await B.rpc("gb_bar_opts", { p_patch: {} }); await refresh(); A.go({ v: "bilan" }); });
     await page.waitForTimeout(150);
     ok(!!(await page.$(".lockc")) && /Snack-Restaurant/.test(await page.textContent("#app")), "Snack-Bar : le bilan n'est pas verrouillé");

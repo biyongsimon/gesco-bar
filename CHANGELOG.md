@@ -2,6 +2,15 @@
 
 Les changements les plus récents en haut. Chaque entrée dit ce qui change pour l'utilisateur, puis les migrations et fonctions concernées.
 
+## v4.45 — Menu du jour, et l'application aux couleurs de la page de présentation (18 décembre 2026)
+- **Menu du jour** (Snack-Restaurant et plus, nouvelle rubrique) : le cuisinier, seul, compose chaque jour le menu du petit-déjeuner, du déjeuner et du soir en touchant les plats préparés. Portions facultatives (∞ = sans limite) : chaque plat commandé décompte une portion, à zéro le plat passe « Épuisé » tout seul. Boutons « Épuisé », « Remettre en vente », « Ajouter des portions », « Reprendre le menu d'hier » (ou du même jour la semaine dernière), « Vider le menu », heures des services (6 h, 11 h, 17 h par défaut, réglables par le cuisinier ou le PDG).
+- **Chez la serveuse** : à la prise de commande, seuls les plats du service en cours s'affichent, avec les portions restantes ; un plat épuisé est grisé et ne se commande plus ; elle et la caisse sont prévenues quand le menu est publié et quand un plat s'épuise. Sans menu posé, tout fonctionne comme avant.
+- **Partager le menu sur WhatsApp** : image soignée (logo, plats disponibles et prix par service) ou texte, pour le statut, un client ou un groupe.
+- **Bilan du menu** (cuisinier, directeur, PDG) : sur 7 jours, plats épuisés trop tôt (avec l'heure moyenne) et portions invendues, avec le conseil « préparez-en plus / moins ».
+- Catalogue de plats : nouvelle famille « Petit-déjeuner » (omelette spaghetti, beignets haricots bouillie, bouillie, café au lait…).
+- **Nouveau style de l'application**, harmonisé avec la page de présentation : fond crème, vert GesCo et ambre, cartes et boutons en dégradé, titres soulignés, apparitions en cascade, chiffres qui défilent, notifications animées ; thème sombre adapté.
+- Base : migration 047 (`daily_menu`, `gb_menu_today`, `gb_menu_set`, `gb_menu_copy`, `gb_menu_clear`, `gb_menu_hours`, `gb_menu_stats`, contrôle dans `gb_ticket_set_qty`). Tests serveur du menu (une vingtaine de vérifications) et test d’interface (41 au total).
+
 ## v4.44 — Assistant mieux formaté et plus complet, clavier qui ne surgit plus, page protégée (18 décembre 2026)
 - **Assistant IA** : réponses en texte simple (plus d'astérisques) ; l'application affiche proprement le gras et les listes si besoin. Réponses plus longues possibles (plus de réponse coupée au milieu d'une phrase). Base de connaissances déployée avec une rubrique « Suivre l'activité de chaque serveuse » (Supervision, Contrôle, rapport par serveuse, Présences), les nouvelles formules et la nouvelle adresse.
 - **Clavier** : après une réponse de l'assistant, le curseur ne revient plus dans la saisie sur téléphone (le clavier s'ouvrait tout seul) ; il y revient seulement sur ordinateur.

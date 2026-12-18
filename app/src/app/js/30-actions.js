@@ -102,7 +102,9 @@ A.togSales = d => { V.salesOpen[d.id] = !V.salesOpen[d.id]; render(); };
 A.newT = () => { const c = (V.f.client || "").trim(); if (!c) return toast("Indiquez le nom du client ou un repère de table.", "err");
   const id = uuid(); V.f.client = ""; V.open[id] = true; V.wf = "open"; call("gb_ticket_create", { p_id: id, p_client: c }); };
 A.qty = d => { const t = S.tickets.find(x => x.id === d.t); if (!t) return; const cur = (t.items.find(i => i.product_id === d.p) || { qty: 0 }).qty;
-  if (cur + (+d.d) < 0) return; V.bump = { t: d.t, p: d.p, d: +d.d, at: Date.now() }; try { navigator.vibrate && navigator.vibrate(+d.d > 0 ? 12 : [8, 30, 8]); } catch (e) {}
+  if (cur + (+d.d) < 0) return; if (+d.d > 0) { const p = S.products.find(x => x.id === d.p), av = p && dishAvail(p);
+    if (av && (!av.ok || (av.left != null && av.left < +d.d))) return toast(av.ok ? `${p.name} : plus aucune portion disponible.` : av.why, "err"); }
+  V.bump = { t: d.t, p: d.p, d: +d.d, at: Date.now() }; try { navigator.vibrate && navigator.vibrate(+d.d > 0 ? 12 : [8, 30, 8]); } catch (e) {}
   call("gb_ticket_set_qty", { p_ticket: d.t, p_product: d.p, p_qty: Math.max(0, cur + (+d.d)) }); };
 A.send = d => { V.open[d.t] = false; call("gb_ticket_send", { p_ticket: d.t }); toast("Commande envoyée à la caisse."); };
 A.bill = d => { V.f["rcv_" + d.t] = d.v; render(); };

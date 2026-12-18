@@ -433,6 +433,92 @@ begin
   perform pg_temp.ok(total = 1, 'chaque compte ne voit que son propre bar (règles d''accès de la base)');
 end $$;
 
+-- Menu du jour : composé par le cuisinier seul, portions décomptées, plat épuisé bloqué
+do $$
+declare
+  u_pdg uuid := gen_random_uuid(); u_srv uuid := gen_random_uuid(); u_cui uuid := gen_random_uuid();
+  bar uuid; s_srv uuid; s_cui uuid; nd uuid; om uuid; pz uuid; t1 uuid := gen_random_uuid(); t2 uuid := gen_random_uuid(); e text; r jsonb; n int;
+begin
+  insert into auth.users(id, email, aud, role) values (u_pdg, u_pdg || '@test.gesco', 'authenticated', 'authenticated'),
+    (u_srv, u_srv || '@test.gesco', 'authenticated', 'authenticated'), (u_cui, u_cui || '@test.gesco', 'authenticated', 'authenticated');
+  perform public.gb_admin_create_bar(u_pdg, 'Bar du menu', 'Douala', 'PDG Menu', '1234');
+  select s.bar_id into bar from public.staff s where s.user_id = u_pdg;
+  update public.bars set plan = 'resto', plan_until = current_date + 30, kitchen_on = true, suspended = false where id = bar;
+  s_srv := public.gb_admin_add_staff(u_pdg, u_srv, 'Serveuse Menu', 'serveuse', '1111');
+  s_cui := public.gb_admin_add_staff(u_pdg, u_cui, 'Cuisine Menu', 'cuisine', '3333');
+  insert into public.products(bar_id, name, category, price, stock, unit) values (bar, 'Ndolé', 'Cuisine', 3500, 0, 'plat') returning id into nd;
+  insert into public.products(bar_id, name, category, price, stock, unit) values (bar, 'Omelette spaghetti', 'Cuisine', 1000, 0, 'plat') returning id into om;
+  insert into public.products(bar_id, name, category, price, stock, unit) values (bar, 'Pizza', 'Cuisine', 5000, 0, 'plat') returning id into pz;
+
+  -- Sans menu posé : tout plat se commande comme avant
+  perform pg_temp.as_user(u_srv);
+  perform public.gb_ticket_create(t1, 'Table menu');
+  perform public.gb_ticket_set_qty(t1, pz, 1);
+  perform pg_temp.ok((select qty from public.ticket_items where ticket_id = t1 and product_id = pz) = 1, 'sans menu du jour, tous les plats restent commandables');
+  e := pg_temp.err(format('select public.gb_menu_set(%L, %L, 3, false)', nd, '{midi}'));
+  perform pg_temp.ok(e like '%Seul le cuisinier%', 'une serveuse ne peut pas composer le menu du jour');
+  perform pg_temp.as_user(u_pdg);
+  e := pg_temp.err(format('select public.gb_menu_set(%L, %L, 3, false)', nd, '{midi}'));
+  perform pg_temp.ok(e like '%Seul le cuisinier%', 'le PDG ne compose pas le menu : c''est le cuisinier');
+
+  -- Le cuisinier pose le menu : Ndolé 3 portions (midi, soir), omelette sans limite (matin)
+  perform pg_temp.as_user(u_cui);
+  perform public.gb_menu_set(nd, '{soir,midi,midi}', 3, false);
+  perform public.gb_menu_set(om, '{matin}', null, false);
+  select services into r from (select to_jsonb(services) services from public.daily_menu where product_id = nd) x;
+  perform pg_temp.ok(r = '["midi", "soir"]'::jsonb, 'services du plat rangés et sans doublon');
+  e := pg_temp.err(format('select public.gb_menu_set(%L, %L, null, false)', gen_random_uuid(), '{midi}'));
+  perform pg_temp.ok(e like '%introuvable%', 'un plat d''un autre bar ou inexistant est refusé');
+
+  perform pg_temp.as_user(u_srv);
+  e := pg_temp.err(format('select public.gb_ticket_set_qty(%L, %L, 2)', t1, pz));
+  perform pg_temp.ok(e like '%pas au menu du jour%', 'un plat absent du menu du jour ne se commande plus');
+  perform public.gb_ticket_set_qty(t1, nd, 2);
+  e := pg_temp.err(format('select public.gb_ticket_set_qty(%L, %L, 4)', t1, nd));
+  perform pg_temp.ok(e like '%Il ne reste que 1 portion(s)%', 'on ne commande pas plus de portions qu''il n''en reste');
+  perform public.gb_ticket_create(t2, 'Table 2');
+  perform public.gb_ticket_set_qty(t2, nd, 1);
+  r := public.gb_menu_today();
+  perform pg_temp.ok((select (x ->> 'used')::int from jsonb_array_elements(r -> 'items') x where x ->> 'product_id' = nd::text) = 3, 'les portions commandées sont décomptées');
+  perform pg_temp.ok((select sold_out_at is not null from public.daily_menu where product_id = nd), 'l''heure d''épuisement est notée à la dernière portion');
+  perform public.gb_ticket_set_qty(t2, nd, 0);
+  perform public.gb_ticket_set_qty(t2, nd, 1);
+  e := pg_temp.err(format('select public.gb_ticket_set_qty(%L, %L, 2)', t2, nd));
+  perform pg_temp.ok(e like '%épuisé%', 'plat épuisé : plus aucune portion ne se commande');
+  perform public.gb_ticket_set_qty(t1, om, 5);
+  perform pg_temp.ok((select qty from public.ticket_items where ticket_id = t1 and product_id = om) = 5, 'sans nombre de portions, le plat se commande sans limite');
+
+  -- Épuisé à la main puis remis en vente ; le journal garde la trace
+  perform pg_temp.as_user(u_cui);
+  perform public.gb_menu_set(om, '{matin}', null, true);
+  perform pg_temp.as_user(u_srv);
+  e := pg_temp.err(format('select public.gb_ticket_set_qty(%L, %L, 6)', t1, om));
+  perform pg_temp.ok(e like '%épuisé%', 'un plat marqué épuisé par la cuisine est bloqué');
+  perform pg_temp.as_user(u_cui);
+  perform public.gb_menu_set(om, '{matin}', null, false);
+  perform public.gb_menu_set(nd, '{midi,soir}', 5, false);
+  perform pg_temp.ok((select sold_out_at is null from public.daily_menu where product_id = nd), 'des portions ajoutées remettent le plat en vente');
+  perform pg_temp.ok((select count(*) from public.audit_log where bar_id = bar and action in ('menu_epuise', 'menu_remis')) = 2, 'épuisé et remis en vente sont notés au journal');
+
+  -- Heures des services, bilan, reprise d'un jour précédent, retrait et vidage
+  e := pg_temp.err('select public.gb_menu_hours(12, 11, 17)');
+  perform pg_temp.ok(e like '%Heures invalides%', 'heures des services incohérentes refusées');
+  perform public.gb_menu_hours(7, 12, 18);
+  perform pg_temp.ok((public.gb_menu_today() -> 'hours') = '[7, 12, 18]'::jsonb, 'heures des services enregistrées');
+  perform pg_temp.ok(jsonb_array_length(public.gb_menu_stats(7)) = 2, 'bilan du menu lisible par la cuisine');
+  update public.daily_menu set day = day - 1 where bar_id = bar;
+  n := public.gb_menu_copy(gb_private.biz_date() - 1);
+  perform pg_temp.ok(n = 2 and (select count(*) from public.daily_menu where bar_id = bar and day = gb_private.biz_date()) = 2, 'le menu d''hier se reprend en un geste');
+  perform public.gb_menu_set(om, '{}', null, false);
+  perform pg_temp.ok(not exists (select 1 from public.daily_menu where product_id = om and day = gb_private.biz_date()), 'un plat sans service est retiré du menu');
+  perform public.gb_menu_clear();
+  perform pg_temp.as_user(u_srv);
+  perform public.gb_ticket_set_qty(t1, pz, 2);
+  perform pg_temp.ok((select qty from public.ticket_items where ticket_id = t1 and product_id = pz) = 2, 'menu vidé : tous les plats redeviennent commandables');
+  e := pg_temp.err('select public.gb_menu_stats(7)');
+  perform pg_temp.ok(e like '%Réservé%', 'le bilan du menu est réservé à la cuisine et à la direction');
+end $$;
+
 -- Droits du visiteur non connecté (rôle anon) : aucune table, aucune fonction sauf le signalement d'erreur
 do $$
 declare n int;

@@ -1,0 +1,106 @@
+/* ═══════════ Style GesCo 2026 : les couleurs et le mouvement de la page de présentation ═══════════
+   Crème, vert bouteille, ambre bière. Les animations sont courtes (≤ 0,5 s) et ne se rejouent pas à chaque
+   rafraîchissement : elles se calent sur --el (temps écoulé depuis l'ouverture de la rubrique). */
+:root,:root[data-theme="light"]{
+  --bg:#fbf8f1; --surface:#ffffff; --sunk:#f4efe3; --ink:#10201a; --muted:#5d685f; --line:#e9e2d1;
+  --brand:#0f6b45; --brand-2:#0a4b30; --brand-ink:#ffffff; --amber:#e9a21a; --amber-2:#c98a12; --amber-soft:#fdf0d2; --mint:#d9f2e4;
+  --grad:linear-gradient(135deg,#13834f,#0a4b30); --grad-amber:linear-gradient(135deg,#f5b83a,#c98a12);
+  --shadow:0 1px 2px rgba(60,45,10,.05),0 12px 28px -16px rgba(60,45,10,.28); --r:18px;
+  --glow1:rgba(233,162,26,.14); --glow2:rgba(15,107,69,.09);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0b1310; --surface:#131d18; --sunk:#0f1814; --line:#24312a; --brand-2:#1f8f5c; --mint:#123222; --amber-2:#d99a22;
+  --grad:linear-gradient(135deg,#2fae6e,#17784b); --grad-amber:linear-gradient(135deg,#f5c25a,#d99a22);
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 14px 30px -18px rgba(0,0,0,.7); --glow1:rgba(240,180,60,.07); --glow2:rgba(56,184,122,.06)}}
+:root[data-theme="dark"]{
+  --bg:#0b1310; --surface:#131d18; --sunk:#0f1814; --line:#24312a; --brand-2:#1f8f5c; --mint:#123222; --amber-2:#d99a22;
+  --grad:linear-gradient(135deg,#2fae6e,#17784b); --grad-amber:linear-gradient(135deg,#f5c25a,#d99a22);
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 14px 30px -18px rgba(0,0,0,.7); --glow1:rgba(240,180,60,.07); --glow2:rgba(56,184,122,.06)}
+
+/* En sombre, le bandeau vert reste profond pour ne pas éblouir la nuit */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) :is(.shb,.shb.morning,.shb.afternoon){background:linear-gradient(135deg,#1c7a4e,#0d4430)}}
+:root[data-theme="dark"] :is(.shb,.shb.morning,.shb.afternoon){background:linear-gradient(135deg,#1c7a4e,#0d4430)}
+
+/* Fond : la lumière chaude de la page de présentation */
+body{background:radial-gradient(900px 420px at 100% -60px,var(--glow1),transparent 70%),radial-gradient(760px 520px at -12% 108%,var(--glow2),transparent 70%),var(--bg);background-attachment:fixed}
+
+/* En-tête : avatar en dégradé, boutons ronds */
+.avatar{border-radius:15px;background:var(--grad);box-shadow:0 8px 16px -8px rgba(15,107,69,.75),inset 0 1px 0 rgba(255,255,255,.18)}
+.ib{transition:transform .15s,background .2s,border-color .2s}
+.ib:active{transform:scale(.92)}
+
+/* Titre de rubrique : trait ambre qui se dessine */
+.ptitle h1{font-size:30px;letter-spacing:-.03em}
+.ptitle h1::after{content:"";display:block;width:46px;height:5px;margin-top:8px;border-radius:99px;background:var(--grad-amber);transform-origin:left;animation:growX .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(120ms - var(--el,0ms))}
+
+/* Cartes : arrondies, ombre chaude, apparition en cascade à l'ouverture de la rubrique */
+.card,.tk,.kpi,.shb{border-radius:var(--r)}
+.card{border-color:color-mix(in srgb,var(--line) 80%,transparent)}
+.sec>.stack>*,.sec>.grid>*,.sec>.card,.sec>.kpis>.kpi,.sec .stack>.card,.sec .grid>.card{animation:rise .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--ci,0) * 55ms + 60ms - var(--el,0ms))}
+.sec :is(.stack,.grid,.kpis)>:nth-child(2){--ci:1}.sec :is(.stack,.grid,.kpis)>:nth-child(3){--ci:2}.sec :is(.stack,.grid,.kpis)>:nth-child(4){--ci:3}
+.sec :is(.stack,.grid,.kpis)>:nth-child(5){--ci:4}.sec :is(.stack,.grid,.kpis)>:nth-child(6){--ci:5}.sec :is(.stack,.grid,.kpis)>:nth-child(n+7){--ci:6}
+@media (hover:hover) and (pointer:fine){.card,.kpi{transition:transform .25s,box-shadow .25s}.kpi:hover{transform:translateY(-3px);box-shadow:var(--shadow)}}
+
+/* Chiffres clés */
+.kpi{position:relative;overflow:hidden;box-shadow:var(--shadow);padding:13px 14px}
+.kpi::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:4px;border-radius:0 4px 4px 0;background:var(--grad);opacity:.9}
+.kpi .v{font-size:23px;letter-spacing:-.02em}
+.kpi.hl{background:linear-gradient(135deg,var(--amber-soft),var(--surface) 85%)}.kpi.hl::before{background:var(--grad-amber)}
+.kpi.alert{background:linear-gradient(135deg,var(--bad-soft),var(--surface) 85%)}.kpi.alert::before{background:var(--bad)}
+
+/* Bandeau du service : la grande carte verte de la page */
+.shb,.shb.morning,.shb.afternoon,.shb.night{position:relative;overflow:hidden;border:0;color:#fff;background:var(--grad);box-shadow:0 20px 36px -22px rgba(15,107,69,.85)}
+.shb.morning{background:linear-gradient(135deg,#1a8a55,#0f6b45 55%,#8a6a12 160%)}
+.shb.night{background:linear-gradient(135deg,#17513a,#0a2a1e)}
+.shb::after{content:"";position:absolute;right:-40px;top:-50px;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,rgba(245,194,90,.35),transparent 65%);pointer-events:none;animation:shbg 7s ease-in-out infinite alternate}
+@keyframes shbg{to{transform:translate(-22px,14px) scale(1.12)}}
+.shb>*{position:relative;z-index:1}
+.shb b{color:#fff}.shb .grow>span{color:rgba(255,255,255,.82)}
+.shb .pill{background:rgba(255,255,255,.16);color:#fff}.shb .pill.warn{background:#f5c25a;color:#2a1700}.shb .pill.ok{background:rgba(217,242,228,.95);color:#0a4b30}
+.shb .btn.ghost{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.32);color:#fff;box-shadow:none}
+.shb .btn.amber{box-shadow:0 8px 18px -10px rgba(0,0,0,.5)}
+.shb .lnk{color:#f5c25a}
+
+/* Boutons : dégradés, enfoncement au toucher */
+.btn{border-radius:14px;transition:transform .14s cubic-bezier(.2,.8,.2,1),box-shadow .2s,filter .2s}
+.btn:not(.ghost):not(.soft):not(.bad):not(.amber){background:var(--grad);box-shadow:0 10px 20px -12px rgba(15,107,69,.8)}
+.btn.amber{background:var(--grad-amber);color:#2a1700;box-shadow:0 10px 20px -12px rgba(201,138,18,.85)}
+.btn:active:not([disabled]){transform:scale(.965);filter:brightness(.97)}
+.btn[disabled]{box-shadow:none!important}
+.btn.soft{background:var(--sunk)}.btn.ghost{background:var(--surface)}
+
+/* Tickets */
+.tk{box-shadow:var(--shadow)}
+.tk.open{border-color:color-mix(in srgb,var(--brand) 55%,var(--line));box-shadow:0 18px 36px -22px rgba(15,107,69,.55)}
+.tk.open>.tk-h{background:linear-gradient(180deg,color-mix(in srgb,var(--mint) 70%,transparent),transparent)}
+.tk-h .tt{color:var(--brand)}
+
+/* Catalogue produits : cartes plus vivantes */
+.pcard{border-radius:20px;border-color:color-mix(in srgb,var(--line) 85%,transparent);box-shadow:0 1px 2px rgba(60,45,10,.04),0 8px 18px -14px rgba(60,45,10,.3);transition:transform .2s,box-shadow .2s,border-color .2s}
+.pcard.on{background:linear-gradient(180deg,color-mix(in srgb,var(--mint) 75%,var(--surface)),var(--surface))}
+@media (hover:hover) and (pointer:fine){.pcard:hover{transform:translateY(-3px);box-shadow:0 16px 26px -16px rgba(60,45,10,.45)}.pcard:hover .pi img{transform:translateY(-3px) scale(1.04)}}
+.catsc button{transition:transform .15s,background .2s,color .2s,box-shadow .2s}
+.catsc button.on{background:var(--grad);border-color:transparent;box-shadow:0 8px 16px -10px rgba(15,107,69,.8)}
+
+/* Pastilles, notes, puces */
+.note{border-radius:14px}
+.chip{border-radius:99px}
+.pill.brand{background:var(--mint);color:var(--brand-2)}
+
+/* Barre du bas : l'onglet actif rebondit */
+.bnav button.on::before{background:var(--mint)}
+.bnav button.on .ico{animation:navb .5s cubic-bezier(.3,1.6,.5,1) both;animation-delay:calc(0ms - var(--el,0ms))}
+@keyframes navb{0%{transform:translateY(0) scale(1)}40%{transform:translateY(-4px) scale(1.15)}100%{transform:none}}
+.bnav .bd,.ib .bd{animation:pop .4s cubic-bezier(.3,1.8,.5,1) both}
+
+/* Notification du bas : glisse et rebondit ; coche verte pour une réussite */
+.toast{display:flex;align-items:center;gap:10px;border-radius:16px;padding:11px 16px 11px 11px;box-shadow:0 18px 40px -16px rgba(0,0,0,.55);animation:toastIn .45s cubic-bezier(.2,1.35,.4,1) both;animation-delay:calc(0ms - var(--el,0ms))}
+.toast .tic{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#1aa564;color:#fff;font:800 15px/1 var(--display);animation:pop .45s cubic-bezier(.3,1.8,.5,1) both;animation-delay:calc(120ms - var(--el,0ms))}
+.toast.err .tic{background:rgba(255,255,255,.25)}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,24px) scale(.94)}to{opacity:1;transform:translate(-50%,0)}}
+
+/* Connexion et verrouillage : carte claire sur fond chaud */
+.login{border-radius:24px}
+
+/* Respect du réglage « Supprimer les animations » : on garde les apparitions douces, on coupe ce qui bouge en continu */
+@media (prefers-reduced-motion:reduce){.shb::after{animation:none}}

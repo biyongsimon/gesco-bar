@@ -70,6 +70,7 @@ function vModal() {
   if (m.type === "depart") c = vDepart();
   if (m.type === "hov") c = vHov(m);
   if (m.type === "kloss") c = vKloss();
+  if (m.type === "menupor") c = vMenuPor(); if (m.type === "menuh") c = vMenuHrs(); if (m.type === "menuimg") c = vMenuImg();
   if (m.type === "plan") c = `<h2>Planning de la semaine</h2>${m.url ? `<img class="planimg" src="${m.url}" alt="Planning de la semaine du ${dfr(wkStart(), { day: "numeric", month: "long" })}">` : `<div class="note bad">Image indisponible sur cet appareil.</div>`}
       <div class="row">${m.url ? `<button class="btn grow" data-a="planShare">${ico("share")} Partager l’image</button><button class="btn soft grow" data-a="planDl">${ico("dl")} Télécharger</button>` : ""}</div>
       <a class="btn soft wide" href="https://wa.me/?text=${encodeURIComponent(planText())}" target="_blank" rel="noopener">Envoyer le planning en texte sur WhatsApp</a>

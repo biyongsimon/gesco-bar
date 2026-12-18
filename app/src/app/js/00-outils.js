@@ -92,6 +92,8 @@ function notifyNew() { // chacun est prévenu de ce qui le concerne, avec un gé
     if (t.change_status === "given") K.set("g:" + t.id, ["ok", "Monnaie prête à la caisse", `${t.client_label} · ${F(t.change_due)} à rendre au client`]);
     if (t.change_status === "voucher") K.set("v:" + t.id, ["ok", "Bon de reliquat émis", `${t.client_label} · ${F(t.change_due)}`]);
     if (t.status === "cancelled") K.set("c:" + t.id, ["info", "Ticket annulé par la caisse", t.client_label]); });
+  if (["serveuse", "caisse"].includes(r) && menuOn()) { const md = S.menu.day; K.set("mn:" + md, ["info", "Menu du jour publié par la cuisine", `${menuItems().length} plat(s) au menu · en cours : ${MSV_L[menuSvc()].toLowerCase()}`]);
+    menuItems().filter(menuOut).forEach(i => K.set(`mo:${md}:${i.product_id}`, ["info", "Plat épuisé", `${prodName(i.product_id)} n’est plus disponible aujourd’hui.`])); }
   if (r === "directeur" || r === "pdg") leavesToDecide().filter(l => r === "directeur" || (S.staff.find(x => x.id === l.staff_id) || {}).role === "directeur").forEach(l => K.set("l:" + l.id, ["staff", "Demande de permission", `${staffName(l.staff_id)} · ${dfr(l.day_from)}${l.day_to !== l.day_from ? " → " + dfr(l.day_to) : ""}`]));
   if (r === "directeur") (S.attendance || []).filter(a => a.day === td && a.staff_id !== me && a.recorded_by !== me).forEach(a => {
     if (a.arrived_at) K.set("a:" + a.staff_id, ["staff", "Pointage d’arrivée", `${staffName(a.staff_id)} est arrivé(e) à ${hm(a.arrived_at)}${a.status === "retard" ? ` · retard de ${a.late_minutes} min` : ""}`]);

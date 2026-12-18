@@ -86,7 +86,7 @@ A.mkClose = d => run(async () => { const raw = V.f["mkr_" + d.id], r = raw === u
   toast(x.ecart < 0 ? `Monnaie reçue. Il manque ${F(-x.ecart)} : voyez-le avec le cuisinier.` : "Monnaie reçue : le compte est juste.", x.ecart < 0 ? "err" : undefined); });
 
 /* Catalogue de plats */
-const DISHES = [["Plats camerounais", ["Poulet DG", "Ndolé", "Eru", "Mbongo tchobi", "Koki", "Okok", "Taro sauce jaune", "Poisson braisé", "Bar braisé", "Poisson frit", "Porc braisé", "Poulet braisé", "Soya (brochettes)", "Kondre", "Sauce arachide"]],
+const DISHES = [["Petit-déjeuner", ["Omelette spaghetti", "Omelette nature", "Beignets haricots bouillie", "Beignets de farine", "Bouillie de maïs", "Pain omelette", "Spaghetti sautés", "Café au lait", "Thé au lait", "Chocolat chaud"]], ["Plats camerounais", ["Poulet DG", "Ndolé", "Eru", "Mbongo tchobi", "Koki", "Okok", "Taro sauce jaune", "Poisson braisé", "Bar braisé", "Poisson frit", "Porc braisé", "Poulet braisé", "Soya (brochettes)", "Kondre", "Sauce arachide"]],
   ["Restaurant", ["Spaghetti bolognaise", "Tagliatelles à la carbonara", "Tranches de gigot d’agneau", "Côtelettes d’agneau", "Steak frites", "Brochettes de bœuf", "Émincé de bœuf", "Ailes de poulet", "Escalope de poulet panée", "Burger maison", "Salade composée", "Omelette garnie"]],
   ["Accompagnements", ["Riz blanc", "Riz sauté", "Frites de pommes", "Frites de plantain", "Plantain mûr frit", "Bâton de manioc", "Miondo", "Pilé pommes", "Haricots"]]];
 function dishCatalog() {

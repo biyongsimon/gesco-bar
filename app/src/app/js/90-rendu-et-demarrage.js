@@ -1,4 +1,9 @@
 /* ═══════════════ Rendu principal et événements ═══════════════ */
+// Les chiffres clés défilent jusqu'à leur valeur quand on ouvre une rubrique (une seule fois, pas à chaque rafraîchissement)
+function countUp() { const els = document.querySelectorAll(".sec .kpi .v"); els.forEach(el => { const txt = el.textContent, m = txt.match(/^(\D*)([\d\u202f\u00a0 ]{1,15}\d)(\D*)$/); if (!m) return;
+  const end = +m[2].replace(/\D/g, ""); if (!end || end < 10) return; const t0 = performance.now(), dur = 650, fmt = n => m[1] + Math.round(n).toLocaleString("fr-FR").replace(/\u202f|\u00a0/g, " ") + m[3];
+  const step = now => { if (!el.isConnected) return; const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = k < 1 ? fmt(end * e) : txt; if (k < 1) requestAnimationFrame(step); };
+  el.textContent = fmt(0); requestAnimationFrame(step); }); }
 function render() {
   try { document.body.classList.toggle("kds-on", kdsActive()); } catch (e) {}
   const ae = document.activeElement, fid = ae && ae.id, ss = ae && ae.selectionStart, se = ae && ae.selectionEnd;
@@ -11,7 +16,8 @@ function render() {
   const nt = V.screen === "app" && V.ntf ? `<div class="ntf ${V.ntf.kind}" role="alert" data-a="ntfClose"><span class="ntf-i">${ico({ order: "orders", ok: "check", staff: "clock" }[V.ntf.kind] || "alert")}</span><span class="grow"><b>${esc(V.ntf.title)}</b><small>${esc(V.ntf.body)}</small></span></div>` : "";
   if (!window.__gescoOK) { window.__gescoOK = true; const rs = document.getElementById("gesco-rescue"); if (rs) rs.remove(); }
   document.body.classList.toggle("has-nav", V.screen === "app" && !!S && !V.locked); // la colonne de navigation (ordinateur) n'existe que dans l'application
-  $app.innerHTML = html + nt + vModal() + (V.toast ? `<div class="toast ${V.toast.kind || ""}" role="status">${esc(V.toast.msg)}</div>` : "");
+  $app.innerHTML = html + nt + vModal() + (V.toast ? `<div class="toast ${V.toast.kind || ""}" role="status" style="--el:${Date.now() - (V.toast.t || 0)}ms"><span class="tic" aria-hidden="true">${V.toast.kind === "err" ? "!" : "✓"}</span><span>${esc(V.toast.msg)}</span></div>` : "");
+  if (Date.now() - V.secT < 350) countUp();
   if (fid) { const el = document.getElementById(fid); if (el && el !== document.activeElement) { el.focus({ preventScroll: true }); try { if (ss != null) el.setSelectionRange(ss, se); else if (el.type === "number") { const n = el.value.length; el.type = "text"; el.setSelectionRange(n, n); el.type = "number"; } } catch (e) {} } }
 }
 document.addEventListener("click", e => {

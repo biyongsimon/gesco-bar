@@ -43,6 +43,7 @@ Chaque bar construit sa propre carte (onglet Stock) : bières, vins rouges, blan
 - Toute correction après envoi, suppression, réouverture, versement, bon et réglage est écrite dans le journal d'audit.
 - Journée de service : les ventes après minuit comptent sur la veille jusqu'à 6 h (heure de Douala).
 - Connexion PIN : 5 erreurs bloquent le compte 5 minutes.
+- Menu du jour (`daily_menu`, migration 047) : composé par le cuisinier seul (`gb_menu_set`, `gb_menu_copy`, `gb_menu_clear`). Sans menu posé pour la journée, tous les plats se commandent. Avec un menu : `gb_ticket_set_qty` refuse un plat absent, épuisé, ou au-delà des portions restantes (portions commandées = plats des tickets non annulés de la journée, verrou sur la ligne du menu). Le service en cours (heures `bars.opts.menu_h`) ne filtre que l'affichage.
 - Vente au comptoir : la caisse peut servir un client elle-même ; le stock général et la caisse sont mis à jour tout de suite, sans versement.
 - Hors ligne : l'application s'ouvre avec les dernières données connues ; les gestes de la serveuse (ticket, quantités, envoi, encaissement) sont mis en file et envoyés au retour du réseau, sans doublon.
 

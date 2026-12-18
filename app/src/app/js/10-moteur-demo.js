@@ -1,6 +1,6 @@
 /* ═══════════════ Moteur DÉMO (données locales, mêmes règles que le serveur) ═══════════════ */
 function DemoBackend() {
-  const KEY = "gesco-demo-v19";
+  const KEY = "gesco-demo-v20";
   let db = LS.get(KEY), sess = LS.get(KEY + "-sess");
   const listeners = [];
   const save = () => LS.set(KEY, db);
@@ -79,6 +79,17 @@ function DemoBackend() {
     const opened = db.moves.filter(m => m.kind === "ouverture" && m.qty < 0 && pids.has(m.product_id) && m.created_at > t0).reduce((a, m) => a - m.qty, 0);
     return (lc ? lc.qty : 0) + sold + opened - M.filter(m => ["retour", "casse"].includes(m.kind) && m.at > t0).reduce((a, m) => a + m.qty, 0); };
   const isDish = p => !!(db.bar.kitchen_on && p && (p.category === "Cuisine" || ["plat", "portion"].includes(p.unit)));
+  // Menu du jour : portions commandées = plats des tickets non annulés de la journée (06:00 → 06:00)
+  const dayOf = iso => new Date(new Date(iso).getTime() - 6 * 3600e3).toLocaleDateString("sv-SE");
+  const mUsed = (pid, day) => db.tickets.filter(t => t.status !== "cancelled" && t.created_at && dayOf(t.created_at) === day).reduce((n, t) => n + t.items.filter(i => i.product_id === pid).reduce((a, i) => a + i.qty, 0), 0);
+  const mRow = (pid, day) => (db.menu || []).find(m => m.product_id === pid && m.day === day);
+  const mCheck = (p, add) => { const d0 = bizDate(); if (add <= 0 || !(db.menu || []).some(m => m.day === d0)) return; const m = mRow(p.id, d0);
+    if (!m) E(`${p.name} n’est pas au menu du jour. La cuisine peut l’ajouter dans « Menu du jour ».`); if (m.epuise) E(`${p.name} est épuisé pour aujourd’hui.`); if (m.portions == null) return;
+    const u = mUsed(p.id, d0); if (u >= m.portions) E(`${p.name} est épuisé pour aujourd’hui.`); if (u + add > m.portions) E(`Il ne reste que ${m.portions - u} portion(s) de ${p.name}.`);
+    if (u + add === m.portions) m.sold_out_at = m.sold_out_at || now(); };
+  const mCook = c => { if (c.role !== "cuisine") E("Seul le cuisinier compose le menu du jour."); demoTier(db.bar, 2, "Le menu du jour"); };
+  const menuToday = () => { const d0 = bizDate(); return { day: d0, hours: (db.bar.opts && db.bar.opts.menu_h) || [6, 11, 17],
+    items: (db.menu || []).filter(m => m.day === d0).map(m => ({ product_id: m.product_id, services: m.services, portions: m.portions, epuise: !!m.epuise, sold_out_at: m.sold_out_at || null, used: mUsed(m.product_id, d0), updated_at: m.updated_at })) }; };
   const kTake = (t, pid, q, c) => { if (q <= 0) return; db.kitchen = db.kitchen || []; db.bar.next_bon = db.bar.next_bon || 1;
     db.kitchen.push({ id: uuid(), ticket_id: t.id, product_id: pid, waitress_id: t.waitress_id, label: t.client_label, ticket_no: t.number, bon: db.bar.next_bon++, qty: q, status: "attente", created_at: now(), started_at: null, ready_at: null, served_at: null });
     (db.recipes || []).filter(r => r.dish_id === pid).forEach(r => { const n = Math.ceil(r.qty * q); prod(r.ingredient_id).stock -= n; move(c, r.ingredient_id, null, -n, "cuisine"); }); };
@@ -110,7 +121,7 @@ function DemoBackend() {
       const p = prod(p_product); p_qty = Math.max(0, Math.floor(+p_qty || 0)); if (p_qty > 200) E("Quantité trop élevée.");
       let it = t.items.find(i => i.product_id === p_product); const cur = it ? it.qty : 0, d = p_qty - cur; if (!d) return;
       if (!cur && !p.active) E("Ce produit n’est plus disponible.");
-      const dish = isDish(p); if (dish && t.status === "sent" && d < 0) kReduce(t, p_product, -d, c);
+      const dish = isDish(p); if (dish && d > 0) mCheck(p, d); if (dish && t.status === "sent" && d < 0) kReduce(t, p_product, -d, c);
       if (!p_qty) t.items = t.items.filter(i => i !== it); else if (!it) t.items.push({ product_id: p_product, qty: p_qty, unit_price: p.night_price != null && nightOn(db.bar.opts) ? p.night_price : p.price }); else it.qty = p_qty;
       if (dish) { if (t.status === "sent" && d > 0) kTake(t, p_product, d, c); } else if (counter(t)) p.stock -= d; else hold(t.waitress_id, p_product, -d); recalc(t);
       if (t.status === "sent") { if (d < 0) t.corrections++; log(c, "ticket_modifie", { ticket: t.number, client: t.client_label, produit: p.name, variation: d }); }
@@ -445,6 +456,27 @@ function DemoBackend() {
     gb_keep_close({ p_id, p_status }) { const c = ctx(); caisse(c); const k = (db.kept || []).find(x => x.id === p_id && x.status === "gardee") || E("Bouteille introuvable ou déjà rendue."); Object.assign(k, { status: p_status, closed_at: now(), closed_by: c.id }); log(c, "bouteille_" + p_status, { client: k.client }); },
     gb_bar_logo({ p_path }) { const c = ctx(); if (c.role !== "pdg") E("Seul le PDG change le logo."); if (p_path && !/^data:image\/png;base64,/.test(p_path)) E("Fichier non valide."); db.bar.logo_path = p_path || null; log(c, "reglages_modifies", { logo: !!p_path }); },
     gb_kitchen_toggle({ p_on }) { const c = ctx(); if (c.role !== "pdg") E("Seul le PDG active le module Cuisine."); if (p_on) demoTier(db.bar, 2, "Le module Cuisine"); db.bar.kitchen_on = !!p_on; log(c, "module_cuisine", { actif: !!p_on }); },
+    gb_menu_today() { ctx(); return menuToday(); },
+    gb_menu_set({ p_product, p_services, p_portions, p_epuise }) { const c = ctx(); mCook(c); const p = prod(p_product); if (!isDish(p)) E(`${p.name} n’est pas un plat de la cuisine.`);
+      const d0 = bizDate(), sv = ["matin", "midi", "soir"].filter(k => (p_services || []).includes(k)); db.menu = db.menu || []; const old = mRow(p.id, d0);
+      if (!sv.length) { db.menu = db.menu.filter(m => m !== old); return; } if (!p.active) E(`${p.name} est désactivé dans la carte.`);
+      const por = p_portions == null || p_portions === "" ? null : Math.floor(+p_portions); if (por != null && !(por >= 0 && por <= 2000)) E("Nombre de portions invalide.");
+      const u = mUsed(p.id, d0), out = !!p_epuise || (por != null && u >= por), m = old || { day: d0, product_id: p.id }; if (!old) db.menu.push(m);
+      if (!!p_epuise !== !!(old && old.epuise)) log(c, p_epuise ? "menu_epuise" : "menu_remis", { plat: p.name });
+      Object.assign(m, { services: sv, portions: por, epuise: !!p_epuise, sold_out_at: out ? (m.sold_out_at || now()) : null, updated_at: now() }); },
+    gb_menu_copy({ p_from }) { const c = ctx(); mCook(c); const d0 = bizDate(); if (!p_from || p_from >= d0) E("Jour à reprendre invalide.");
+      const src = (db.menu || []).filter(m => m.day === p_from && db.products.some(p => p.id === m.product_id && p.active && isDish(p))); if (!src.length) return 0;
+      db.menu = db.menu.filter(m => m.day !== d0).concat(src.map(m => ({ day: d0, product_id: m.product_id, services: [...m.services], portions: m.portions, epuise: false, sold_out_at: null, updated_at: now() })));
+      log(c, "menu_repris", { du: p_from, plats: src.length }); return src.length; },
+    gb_menu_clear() { const c = ctx(); if (c.role !== "cuisine") E("Seul le cuisinier compose le menu du jour."); const d0 = bizDate(); db.menu = (db.menu || []).filter(m => m.day !== d0); },
+    gb_menu_hours({ p_matin, p_midi, p_soir }) { const c = ctx(); if (!["cuisine", "pdg"].includes(c.role)) E("Seuls le cuisinier et le PDG règlent les heures du menu.");
+      const h = [p_matin, p_midi, p_soir].map(x => Math.floor(+x)); if (h.some(x => !(x >= 0 && x <= 23)) || !(h[0] < h[1] && h[1] < h[2])) E("Heures invalides : le petit-déjeuner commence avant le déjeuner, et le déjeuner avant le soir.");
+      db.bar.opts = { ...(db.bar.opts || {}), menu_h: h }; },
+    gb_menu_stats({ p_days } = {}) { const c = ctx(); if (!["cuisine", "pdg", "directeur"].includes(c.role)) E("Réservé à la cuisine et à la direction.");
+      const d0 = bizDate(), n = Math.min(31, Math.max(1, +p_days || 7)), from = plusJ(d0, -n);
+      return (db.menu || []).filter(m => m.day > from && m.day <= d0).map(m => { const p = db.products.find(x => x.id === m.product_id) || {};
+        return { day: m.day, product_id: m.product_id, name: p.name || "Plat", portions: m.portions, epuise: !!m.epuise, sold_out_at: m.sold_out_at || null, used: m.day === d0 || m.used_demo == null ? mUsed(m.product_id, m.day) : m.used_demo, price: p.price || 0 }; })
+        .sort((a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : (a.name < b.name ? -1 : 1)); },
     gb_recipe_set({ p_dish, p_items }) { const c = ctx(); stockR(c); const d = prod(p_dish); db.recipes = (db.recipes || []).filter(r => r.dish_id !== p_dish);
       (p_items || []).forEach(i => { const q = +i.q; if (!(q > 0)) return; if (i.i === p_dish) E("Un plat ne peut pas être son propre ingrédient."); prod(i.i); db.recipes.push({ dish_id: p_dish, ingredient_id: i.i, qty: q }); });
       const tot = Math.round(db.recipes.filter(r => r.dish_id === p_dish).reduce((x, r) => x + r.qty * (prod(r.ingredient_id).cost || 0), 0)); if (tot > 0) d.cost = tot;
@@ -748,10 +780,20 @@ function DemoBackend() {
     [["Poisson braisé", 3500, [["Poisson (bar)", 1], ["Épices et piment", 20], ["Huile de palme", 30]]], ["Poulet DG", 3000, [["Poulet (morceaux)", 2], ["Plantain mûr", 2], ["Huile de palme", 50]]],
      ["Soya (brochettes)", 1000, [["Viande de bœuf", 150], ["Épices et piment", 10]]], ["Frites de plantain", 500, [["Plantain mûr", 2], ["Huile de palme", 40]]],
      ["Ndolé", 3500, [["Viande de bœuf", 150], ["Huile de palme", 30]]], ["Eru", 3000, [["Viande de bœuf", 150], ["Huile de palme", 60]]], ["Plantain mûr frit", 500, [["Plantain mûr", 2], ["Huile de palme", 40]]],
-     ["Spaghetti bolognaise", 3500, [["Viande de bœuf", 150]]], ["Steak frites", 5000, [["Viande de bœuf", 250], ["Huile de palme", 40]]], ["Burger maison", 3000, [["Viande de bœuf", 150]]]]
+     ["Spaghetti bolognaise", 3500, [["Viande de bœuf", 150]]], ["Steak frites", 5000, [["Viande de bœuf", 250], ["Huile de palme", 40]]], ["Burger maison", 3000, [["Viande de bœuf", 150]]],
+     ["Omelette spaghetti", 1000, [["Huile de palme", 20]]], ["Beignets haricots bouillie", 500, [["Huile de palme", 30]]]]
       .forEach(([name, price, rec]) => { const id = uuid(); db.products.push({ id, name, category: "Cuisine", price, stock: 0, active: true, sort: db.products.length + 1, unit: "plat", parent_id: null, doses: null, cost: 0 });
         rec.forEach(([ing, q]) => db.recipes.push({ dish_id: id, ingredient_id: db.products.find(p => p.name === ing).id, qty: q }));
         db.products.find(p => p.id === id).cost = Math.round(rec.reduce((x, [ing, q]) => x + q * db.products.find(p => p.name === ing).cost, 0)); });
+    // Menu du jour d'exemple (aujourd'hui) et menus des jours passés, pour le bilan
+    { const D = n => db.products.find(p => p.name === n).id, td = bizDate(), all = ["matin", "midi", "soir"];
+      const day = [["Omelette spaghetti", ["matin"], null], ["Beignets haricots bouillie", ["matin"], 40], ["Ndolé", ["midi", "soir"], null], ["Poulet DG", ["midi", "soir"], 12], ["Eru", ["midi"], 8],
+        ["Poisson braisé", ["soir"], 10], ["Soya (brochettes)", ["soir"], null], ["Frites de plantain", all, null], ["Plantain mûr frit", all, null]];
+      db.menu = day.map(([n, services, portions]) => ({ day: td, product_id: D(n), services, portions, epuise: false, sold_out_at: null, updated_at: now() }));
+      const past = [["Ndolé", ["midi", "soir"], 20, [20, 18, 20, 20, 17, 20], [13.4, null, 14.1, 13, null, 12.7]], ["Poulet DG", ["midi", "soir"], 12, [12, 12, 9, 12, 12, 11], [20.5, 21.2, null, 19.8, 20.9, null]],
+        ["Eru", ["midi"], 10, [6, 4, 7, 5, 6, 3], []], ["Poisson braisé", ["soir"], 10, [10, 8, 10, 9, 10, 10], [21.5, null, 22, null, 21, 20.6]], ["Beignets haricots bouillie", ["matin"], 40, [40, 36, 40, 33, 40, 38], [9.2, null, 9.5, null, 8.9, null]]];
+      for (let i = 1; i <= 6; i++) { const d = plusJ(td, -i); past.forEach(([n, services, portions, used, at]) => { const h = at[i - 1];
+        db.menu.push({ day: d, product_id: D(n), services, portions, epuise: false, used_demo: used[i - 1], sold_out_at: h ? new Date(d + "T" + String(Math.floor(h)).padStart(2, "0") + ":" + String(Math.round(h % 1 * 60)).padStart(2, "0") + ":00").toISOString() : null, updated_at: now() }); }); } }
     db.expenses = [];
     const ex = (dAgo, category, label, amount, method) => db.expenses.push({ id: uuid(), day: new Date(Date.now() - 6 * 3600e3 - dAgo * 86400e3).toLocaleDateString("sv-SE"), category, label, amount, method });
     ex(14, "Loyer", "Loyer du local", 80000, "cash"); ex(10, "Électricité et eau", "Facture ENEO", 32000, "momo"); ex(2, "Transport", "Livraison casiers", 6000, "cash");
@@ -834,7 +876,7 @@ function DemoBackend() {
       const me = ctx(), cs = me.role !== "serveuse", mg = ["directeur", "pdg"].includes(me.role), pg = me.role === "pdg";
       const day = db.days.find(d => d.status === "open") || null, mine = x => cs || !!me.head || x.waitress_id === me.id, own = x => x.staff_id === me.id;
       const clone = o => JSON.parse(JSON.stringify(o));
-      return clone({ bar: db.bar, me: pub(me), staff: db.staff.map(pub), products: [...db.products].sort((a, b) => a.sort - b.sort), day,
+      return clone({ bar: db.bar, menu: menuToday(), me: pub(me), staff: db.staff.map(pub), products: [...db.products].sort((a, b) => a.sort - b.sort), day,
         tickets: db.tickets.filter(t => mine(t) && (["draft", "sent", "cashed"].includes(t.status) || t.change_status === "pending" || (day && t.day_id === day.id))),
         holdings: db.holdings.filter(mine), vouchers: db.vouchers.filter(mine).slice(0, 200), remits: db.remits.filter(r => mine(r) && day && r.day_id === day.id),
         audit: cs ? db.audit.slice(0, 200) : [], moves: cs ? db.moves.slice(0, 150) : [],

@@ -63,8 +63,9 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `044b_whatsapp_interrupteur.sql` | 044b · Interrupteur de l'agent WhatsApp : « Relier mon WhatsApp » n'apparaît dans GesCo qu'une fois le numéro branché |
 | `045_roles_formules_marche.sql` | 045 · Chaque outil chez la bonne personne, chaque fonction dans la bonne formule (v4.37) |
 | `046_console_sante_ia.sql` | 046 · Console éditeur (v4.38) : état de l'IA, répartition par formule et conversion des essais, santé de chaque bar |
+| `047_menu_du_jour.sql` | 047 · Menu du jour |
 
-## Tables (57)
+## Tables (58)
 
 | Table | Créée dans | Dernière modification de la définition |
 |---|---|---|
@@ -87,6 +88,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.client_errors` | 026_remontee_erreurs | 026_remontee_erreurs |
 | `public.credit_clients` | 032_ardoise | 032_ardoise |
 | `public.credit_moves` | 032_ardoise | 032_ardoise |
+| `public.daily_menu` | 047_menu_du_jour | 047_menu_du_jour |
 | `public.delivery_scans` | 041_bon_livraison_photo | 041_bon_livraison_photo |
 | `public.door_entries` | 034_lounge | 034_lounge |
 | `public.feedback` | 012_avis | 012_avis |
@@ -126,9 +128,9 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.wa_outbox` | 044_whatsapp | 044_whatsapp |
 | `public.weekly_reports` | 040_bilan_semaine | 040_bilan_semaine |
 
-## Fonctions (244)
+## Fonctions (252)
 
-### API de l'application (appelées par B.rpc, contrôle du rôle à l'intérieur) (95)
+### API de l'application (appelées par B.rpc, contrôle du rôle à l'intérieur) (101)
 
 | Fonction | Créée dans | Dernière version dans |
 |---|---|---|
@@ -173,6 +175,12 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_market_advance_close` | 045_roles_formules_marche | 045_roles_formules_marche |
 | `public.gb_market_delete` | 020_cheffe_releve_cuisine_marche | 045_roles_formules_marche |
 | `public.gb_market_list` | 020_cheffe_releve_cuisine_marche | 045_roles_formules_marche |
+| `public.gb_menu_clear` | 047_menu_du_jour | 047_menu_du_jour |
+| `public.gb_menu_copy` | 047_menu_du_jour | 047_menu_du_jour |
+| `public.gb_menu_hours` | 047_menu_du_jour | 047_menu_du_jour |
+| `public.gb_menu_set` | 047_menu_du_jour | 047_menu_du_jour |
+| `public.gb_menu_stats` | 047_menu_du_jour | 047_menu_du_jour |
+| `public.gb_menu_today` | 047_menu_du_jour | 047_menu_du_jour |
 | `public.gb_momo_confirm` | 001_gesco_bar | 001_gesco_bar |
 | `public.gb_open_bottle` | 002_carte_comptoir | 002_carte_comptoir |
 | `public.gb_pack_move` | 033_emballages | 033_emballages |
@@ -218,7 +226,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_ticket_reopen` | 001_gesco_bar | 023_roles_cuisine_commande_close |
 | `public.gb_ticket_send` | 001_gesco_bar | 018_module_cuisine |
 | `public.gb_ticket_served` | 006_roles_planning_presence_paie | 006_roles_planning_presence_paie |
-| `public.gb_ticket_set_qty` | 001_gesco_bar | 034_lounge |
+| `public.gb_ticket_set_qty` | 001_gesco_bar | 047_menu_du_jour |
 | `public.gb_ticket_transfer` | 020_cheffe_releve_cuisine_marche | 020_cheffe_releve_cuisine_marche |
 | `public.gb_vigilance` | 042_vigilance | 042_vigilance |
 | `public.gb_voucher_check` | 001_gesco_bar | 001_gesco_bar |
@@ -308,7 +316,7 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `public.gb_admin_wa_sent` | 044_whatsapp | 044_whatsapp |
 | `public.gb_admin_wa_snapshot` | 044_whatsapp | 044_whatsapp |
 
-### Fonctions internes (gb_private) : contrôles, déclencheurs, tâches planifiées (79)
+### Fonctions internes (gb_private) : contrôles, déclencheurs, tâches planifiées (81)
 
 | Fonction | Créée dans | Dernière version dans |
 |---|---|---|
@@ -346,6 +354,8 @@ au lieu de le réécrire en entier) : le texte exact se lit alors dans la base.
 | `gb_private.kitchen_take` | 018_module_cuisine | 021_cuisine_plat_garde_au_choix |
 | `gb_private.log` | 001_gesco_bar | 001_gesco_bar |
 | `gb_private.me` | 001_gesco_bar | 001_gesco_bar |
+| `gb_private.menu_check` | 047_menu_du_jour | 047_menu_du_jour |
+| `gb_private.menu_used` | 047_menu_du_jour | 047_menu_du_jour |
 | `gb_private.my_role` | 018_module_cuisine | 018_module_cuisine |
 | `gb_private.need_admin` | 009_espace_editeur | 009_espace_editeur |
 | `gb_private.need_caisse` | 001_gesco_bar | 045_roles_formules_marche * |

@@ -123,12 +123,14 @@ function pImg(p) { const v = pVis(p);
 function editor(t) {
   const inT = new Map(t.items.map(i => [i.product_id, i.qty])), hmap = new Map(S.holdings.filter(h => h.waitress_id === t.waitress_id).map(h => [h.product_id, h.qty]));
   const q = (V.f["q_" + t.id] || "").toLowerCase().trim(), cat = V.f["cat_" + t.id] || "", counter = isCounter(t);
-  const avail = S.products.filter(p => (p.active || inT.has(p.id)) && p.category !== "Ingrédients"), allCats = [...new Set(avail.map(p => p.category))];
-  const ps = avail.filter(p => (!q || nrm(p.name).includes(nrm(q).trim())) && (!cat || p.category === cat));
+  const AV = new Map(S.products.map(p => [p.id, dishAvail(p)]));
+  const avail = S.products.filter(p => (p.active || inT.has(p.id)) && p.category !== "Ingrédients" && !(AV.get(p.id) && AV.get(p.id).hide && !inT.has(p.id))), allCats = [...new Set(avail.map(p => p.category))];
+  const ps = avail.filter(p => (!q || nrm(p.name).includes(nrm(q).trim())) && (!cat || p.category === cat)).sort((a, b) => (AV.get(a.id) && !AV.get(a.id).ok ? 1 : 0) - (AV.get(b.id) && !AV.get(b.id).ok ? 1 : 0));
   const bump = V.bump && V.bump.t === t.id && Date.now() - V.bump.at < 700 ? V.bump : null;
   const card = p => { const n = inT.get(p.id) || 0, h = hmap.get(p.id) || 0, u = unitOf(p), b = bump && bump.p === p.id;
-    const info = isDishP(p) ? "préparé en cuisine" : counter ? `stock ${p.stock}` : h > 0 ? `${h} en main` : h < 0 ? `<span class="warn-t">${-h} à prendre</span>` : "à prendre en caisse";
-    return `<div class="pcw"><button type="button" class="pcard ${n ? "on" : ""} ${b && bump.d > 0 ? "bump" : ""} ${b && bump.d < 0 ? "dip" : ""}" data-a="qty" data-t="${t.id}" data-p="${p.id}" data-d="1" aria-label="Ajouter ${esc(p.name)}${n ? `, ${n} dans le ticket` : ""}">
+    const av = AV.get(p.id), off = !!(av && !av.ok);
+    const info = off ? `<span class="bad-t">${av.hide ? "hors service" : "épuisé"}</span>` : av ? menuDishInfo(av) : isDishP(p) ? "préparé en cuisine" : counter ? `stock ${p.stock}` : h > 0 ? `${h} en main` : h < 0 ? `<span class="warn-t">${-h} à prendre</span>` : "à prendre en caisse";
+    return `<div class="pcw"><button type="button" class="pcard ${n ? "on" : ""} ${off ? "off" : ""} ${b && bump.d > 0 ? "bump" : ""} ${b && bump.d < 0 ? "dip" : ""}" data-a="qty" data-t="${t.id}" data-p="${p.id}" data-d="1" ${off ? `aria-disabled="true" aria-label="${esc(av.why)}"` : `aria-label="Ajouter ${esc(p.name)}${n ? `, ${n} dans le ticket` : ""}"`}>${off && !av.hide ? `<i class="pout">Épuisé</i>` : ""}
       <span class="pi">${pImg(p)}</span>${n ? `<i class="pn num">${n}</i>` : ""}${b && bump.d > 0 ? `<i class="fly">+1</i>` : ""}
       <b>${esc(p.name)}</b><span class="pp num">${priceNow(p) !== p.price ? "🌙 " : ""}${F(priceNow(p))}${u ? `<small> / ${esc(u)}</small>` : ""}</span><span class="ps">${info}</span></button>
       ${n ? `<button type="button" class="pcm" data-a="qty" data-t="${t.id}" data-p="${p.id}" data-d="-1" aria-label="Retirer une ${esc(p.name)}">−</button>` : ""}</div>`; };
@@ -137,7 +139,7 @@ function editor(t) {
   return `<div class="pfind">${avail.length > 8 ? `<label class="psearch">${ico("search")}<input id="q_${t.id}" data-k="q_${t.id}" value="${val("q_" + t.id)}" placeholder="Chercher : castel, top, eau…" autocomplete="off" enterkeyhint="search" aria-label="Chercher une boisson"></label>` : ""}
     ${allCats.length > 1 ? `<div class="catsc" role="group" aria-label="Catégories">${[["", "Tout"], ...allCats.map(c => [c, c])].map(([v, l]) => `<button type="button" data-a="cat" data-t="${t.id}" data-v="${esc(v)}" class="${cat === v ? "on" : ""}" aria-pressed="${cat === v}">${esc(l)}${v && avail.some(p => p.category === v && inT.has(p.id)) ? "<i></i>" : ""}</button>`).join("")}</div>` : ""}</div>
     ${chosen.length ? `<div class="pchosen">${chosen.map(p => `<span class="pch"><span class="pci">${pImg(p)}</span><b class="num">${inT.get(p.id)}×</b> ${esc(p.name)}</span>`).join("")}</div>` : ""}
-    ${groups.map(([c, l]) => `${!cat && !q ? `<div class="cat">${esc(c)}</div>` : ""}<div class="pgrid">${l.map(card).join("")}</div>`).join("")}
+    ${groups.map(([c, l]) => `${!cat && !q ? `<div class="cat">${esc(c)}${menuOn() && l.some(isDishP) ? ` <span class="catm">· menu du ${esc(MSV_L[menuSvc()].toLowerCase())}</span>` : ""}</div>` : ""}<div class="pgrid">${l.map(card).join("")}</div>`).join("")}
     ${!ps.length ? `<div class="empty">Aucun produit ne correspond.${q ? ` <button class="btn ghost sm" data-a="clrQ" data-t="${t.id}">Effacer la recherche</button>` : ""}</div>` : ""}`;
 }
 A.clrQ = d => { V.f["q_" + d.t] = ""; render(); };
