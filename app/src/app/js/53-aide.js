@@ -14,13 +14,17 @@ A.helpSend = async d => { const h = V.help; if (!h || h.sending) return; const m
   V.f.hq = ""; h.sending = true; h.msgs = [...h.msgs, { sender: "client", body: m, created_at: new Date().toISOString() }]; render(); helpScroll();
   try { const r = await B.assist(m, h.thread, helpTok()); h.thread = r.thread; h.status = r.status; h.msgs = r.messages; helpSave(r); if (r.status === "transmis") helpPoll(); }
   catch (e) { h.msgs = [...h.msgs, { sender: "ia", body: "⚠ " + (e.message || "Assistant indisponible."), created_at: new Date().toISOString(), err: 1 }]; }
-  h.sending = false; render(); helpScroll(); const i = document.getElementById("hq"); if (i) i.focus(); };
+  h.sending = false; render(); helpScroll();
+  // le curseur ne revient dans la saisie que sur ordinateur : sur téléphone, il ferait surgir le clavier tout seul
+  if (matchMedia("(hover: hover) and (pointer: fine)").matches) { const i = document.getElementById("hq"); if (i) i.focus({ preventScroll: true }); } };
 A.helpNew = () => { LS.del(helpKey()); LS.del(helpKey() + "-st"); LS.del(helpKey() + "-cache"); V.help = { msgs: [], thread: null, status: null, sending: false }; render(); };
+// Réponse de l'assistant : texte échappé, puis gras **…**, listes « - » / « 1. » et retours à la ligne (rien d'autre n'est interprété)
+const helpMd = b => esc(String(b || "")).replace(/\*\*([^*\n]{1,120})\*\*/g, "<b>$1</b>").replace(/(^|\n)\s*[-*•]\s+/g, "$1• ").replace(/(^|\n)#{1,4}\s*/g, "$1").replace(/\*\*/g, "").replace(/\n{3,}/g, "\n\n").replace(/\n/g, "<br>");
 function vHelp() { const h = V.help || { msgs: [] }, sug = HELP_SUG[S && S.me ? ROLE() : "anon"] || HELP_SUG.anon;
   const who = { client: "", ia: "Assistant GesCo", bismo: "BISMO Agency" };
   return `<div class="helpbox"><div class="between hhead"><div class="row" style="gap:10px;flex-wrap:nowrap;min-width:0"><span class="hav">${ico("help")}</span><div><h2 style="margin:0">Aide GesCo Bar</h2><span class="mu">${h.status === "transmis" ? "Transmis à BISMO Agency · réponse ici même" : "Assistant disponible 24 h/24"}</span></div></div><button class="ib" data-a="close" aria-label="Fermer l’aide">${ico("x")}</button></div>
     <div class="hlog" id="hlog" aria-live="polite">${h.msgs.length ? "" : `<div class="hmsg ia"><small>Assistant GesCo</small>Bonjour${S && S.me ? " " + esc(S.me.name) : ""} ! Posez votre question sur l’application : je réponds tout de suite. Si besoin, je transmets à l’équipe BISMO Agency.</div>`}
-      ${h.msgs.map(m => `<div class="hmsg ${m.sender}${m.err ? " err" : ""}">${who[m.sender] ? `<small>${who[m.sender]}</small>` : ""}${esc(m.body).replace(/\n/g, "<br>")}</div>`).join("")}
+      ${h.msgs.map(m => `<div class="hmsg ${m.sender}${m.err ? " err" : ""}">${who[m.sender] ? `<small>${who[m.sender]}</small>` : ""}${helpMd(m.body)}</div>`).join("")}
       ${h.sending ? `<div class="hmsg ia typing"><i></i><i></i><i></i></div>` : ""}</div>
     ${h.msgs.length ? "" : `<div class="chips">${sug.map(q => `<button class="chip pick" data-a="helpSend" data-q="${esc(q)}">${esc(q)}</button>`).join("")}</div>`}
     <div class="row hin"><input id="hq" data-k="hq" data-enter="helpSend" value="${val("hq")}" placeholder="Écrivez votre question…" maxlength="1500" autocomplete="off" aria-label="Votre question"><button class="btn" data-a="helpSend" ${h.sending ? "disabled" : ""} aria-label="Envoyer">${ico("send")}</button></div>

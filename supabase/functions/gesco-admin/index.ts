@@ -265,6 +265,7 @@ Deno.serve(async (req) => {
         const sys = [{ type: "text", text: `Tu es l'assistant d'aide de GesCo Bar, application de gestion de bars au Cameroun éditée par BISMO Agency.
 Règles :
 - Réponds en français simple et chaleureux (ou en anglais si la personne écrit en anglais), en phrases courtes et étapes numérotées si utile. Pas de jargon technique. 120 mots maximum sauf si une procédure l'exige.
+- Écris en texte simple : pas de Markdown (ni astérisques, ni dièses, ni tableaux). Pour une liste, une ligne par élément commençant par « 1. », « 2. »… Le nom d'une rubrique s'écrit entre guillemets « ».
 - Appuie-toi uniquement sur le guide ci-dessous et sur la situation du bar. N'invente jamais une fonction, un prix, un délai ou une procédure. Si tu ne sais pas, dis-le et propose de transmettre à BISMO Agency.
 - Tu ne fais aucune action dans l'application : tu expliques comment faire. Tu ne valides aucun paiement, ne changes aucun PIN, ne supprimes rien, ne promets aucun remboursement ni geste commercial.
 - Ne demande jamais un PIN, un mot de passe, un code secret Mobile Money ou une clé. Si quelqu'un en donne un, dis-lui de le changer.
@@ -275,7 +276,7 @@ Règles :
         const tools = [{ name: "transmettre_a_bismo", description: "Transmet la demande à l'équipe humaine de BISMO Agency avec un résumé.",
           input_schema: { type: "object", properties: { resume: { type: "string", description: "Résumé clair du problème et de ce qui a été essayé" }, urgence: { type: "string", enum: ["normale", "urgente"] }, contact: { type: "string", description: "Numéro WhatsApp ou nom du bar si la personne l'a donné" } }, required: ["resume", "urgence"] } }];
         const call = (msgs: unknown[]) => fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-          body: JSON.stringify({ model: Deno.env.get("ASSIST_MODEL") ?? "claude-haiku-5-5", max_tokens: 700, system: sys, tools, messages: msgs }) }).then(r => r.json());
+          body: JSON.stringify({ model: Deno.env.get("ASSIST_MODEL") ?? "claude-haiku-5-5", max_tokens: 1600, system: sys, tools, messages: msgs }) }).then(r => r.json());
         let r = await call(messages);
         if (r?.error) { console.error("anthropic_error", JSON.stringify(r.error)); return fail("L'assistant est momentanément indisponible. Réessayez dans un instant.", 502); }
         let status = "ia";
@@ -287,6 +288,8 @@ Règles :
           r = await call([...messages, { role: "assistant", content: r.content }, { role: "user", content: [{ type: "tool_result", tool_use_id: tu.id, content: "Demande transmise à BISMO Agency." }] }]);
         }
         let reply = (r.content ?? []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("\n").trim();
+        // Réponse coupée faute de place : on garde les phrases complètes plutôt qu'une phrase tronquée
+        if (r.stop_reason === "max_tokens" && reply) { console.error("assist_truncated", reply.length); const k = Math.max(reply.lastIndexOf("\n"), reply.lastIndexOf(". ")); if (k > 60) reply = reply.slice(0, k + 1).trim(); }
         if (!reply) reply = status === "transmis" ? "Votre demande est transmise à BISMO Agency. Vous recevrez la réponse ici même, en général sous 24 h." : "Je n'ai pas compris, pouvez-vous reformuler ?";
         await admin.from("support_messages").insert({ thread_id: threadId, sender: "ia", body: reply.slice(0, 4000) });
         return json({ thread: threadId, status, reply, messages: await history() });

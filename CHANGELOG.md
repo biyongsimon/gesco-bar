@@ -2,6 +2,12 @@
 
 Les changements les plus récents en haut. Chaque entrée dit ce qui change pour l'utilisateur, puis les migrations et fonctions concernées.
 
+## v4.44 — Assistant mieux formaté et plus complet, clavier qui ne surgit plus, page protégée (18 décembre 2026)
+- **Assistant IA** : réponses en texte simple (plus d'astérisques) ; l'application affiche proprement le gras et les listes si besoin. Réponses plus longues possibles (plus de réponse coupée au milieu d'une phrase). Base de connaissances déployée avec une rubrique « Suivre l'activité de chaque serveuse » (Supervision, Contrôle, rapport par serveuse, Présences), les nouvelles formules et la nouvelle adresse.
+- **Clavier** : après une réponse de l'assistant, le curseur ne revient plus dans la saisie sur téléphone (le clavier s'ouvrait tout seul) ; il y revient seulement sur ordinateur.
+- **Page de présentation protégée** : plus de sélection ni de copie du texte, pas de clic droit ni d'appui long pour enregistrer les images, vidéo sans bouton de téléchargement ni image dans l'image.
+- Tests : assistant (mise en forme, clavier) et protection de la page (40 au total).
+
 ## v4.43 — Vidéo en motion design, photos réelles de service, démo avec les photos des produits (18 décembre 2026)
 - **Nouvelle vidéo de présentation (52 s)** en motion design : chaque phrase de la voix off est montrée à l'écran avec les vrais écrans de l'application filmés (la serveuse touche les bouteilles et les plats puis envoie, le ticket part vers la caisse, la caissière valide le Mobile Money et le reliquat, la cuisine passe le plat « Prêt » et seule Brigitte est prévenue, le patron suit tout à 12 km, le service continue sans internet).
 - **Accroche** : photo de Florence, serveuse de snack-bar, avec l'interface GesCo incrustée sur sa tablette.

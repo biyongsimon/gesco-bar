@@ -664,6 +664,8 @@ async function tousLesOnglets(page) {
     ok(/wa\.me\/237673383951/.test(await page.getAttribute("#waFloat", "href")) && !!(await page.$("#toTop")), "bulle WhatsApp ou retour en haut absent");
     ok((await page.$$("#stage .scr img")).length === 4 && !!(await page.$("#cuisine .klist")), "écran qui change ou section cuisine absente");
     ok((await page.$$("#gvid source")).length === 2 && ["gescobar-16x9.mp4", "gescobar-9x16.mp4", "video-16x9.jpg", "video-9x16.jpg"].every(f => fs.existsSync(path.resolve(__dirname, "../dist/web/site/" + f))), "vidéo de présentation absente");
+    ok(await page.evaluate(() => { const ev = new MouseEvent("contextmenu", { bubbles: true, cancelable: true }); document.querySelector("#stage img").dispatchEvent(ev); const c = new Event("copy", { bubbles: true, cancelable: true }); document.querySelector("h1").dispatchEvent(c);
+      return ev.defaultPrevented && c.defaultPrevented && getComputedStyle(document.body).userSelect === "none" && /nodownload/.test(document.getElementById("gvid").getAttribute("controlslist")); }), "protection du contenu (copie, clic droit, téléchargement de la vidéo)");
     await page.evaluate(async () => { try { await B.logout(); } catch (e) {} }).catch(() => {});
     await page.goto("file://" + path.resolve(__dirname, "../dist/demo.html") + "?creer=1");
     await page.waitForFunction(() => typeof V !== "undefined" && V.screen === "login", null, { timeout: 8000 }).catch(() => {});
@@ -679,6 +681,14 @@ async function tousLesOnglets(page) {
     await login(page, "Marcel");
     ok(await page.evaluate(() => document.body.classList.contains("has-nav") && parseFloat(getComputedStyle(document.getElementById("app")).paddingLeft) > 200), "place du menu latéral absente une fois connecté");
   }, { ctx: PC });
+
+  await test("Assistant : réponses mises en forme sans astérisques ; sur téléphone, le clavier ne s'ouvre pas tout seul", async page => {
+    await login(page, "Hervé");
+    await page.evaluate(() => { B.assistHistory = async () => ({}); B.assist = async (m) => ({ thread: "t1", status: "ia", messages: [{ sender: "client", body: m }, { sender: "ia", body: "Oui :\n1. **Supervision** : les ventes par serveuse\n- **Contrôle** : le score" }] }); A.help(); });
+    await page.waitForSelector("#hq"); await page.evaluate(() => A.helpSend({ q: "Suivre les serveuses ?" })); await page.waitForTimeout(300);
+    const r = await page.evaluate(() => { const l = document.getElementById("hlog"); return { b: l.querySelectorAll("b").length, star: /\*\*/.test(l.textContent), focus: document.activeElement && document.activeElement.id }; });
+    ok(r.b >= 2 && !r.star, "mise en forme de la réponse : " + JSON.stringify(r)); ok(r.focus !== "hq", "le champ de saisie reprend le focus (clavier qui surgit) sur téléphone");
+  }, { ctx: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } });
 
   await test("Rôles : le PDG sans cuisine ni courses, le directeur gère le stock sans payer l'abonnement", async page => {
     await login(page, "Marcel");
